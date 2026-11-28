@@ -32,6 +32,8 @@ public class PlayerDialogsController {
     private final Activity activity;
     private AlertDialog currentErrorDialog;
     private SettingsBottomSheet currentSettingsBottomSheet;
+    private BugReportBottomSheet currentBugReportBottomSheet;
+    private TitleWebViewBottomSheet currentTitleWebViewBottomSheet;
 
     public interface DialogCallback {
         PlayersManager getPlayersManager();
@@ -52,12 +54,43 @@ public class PlayerDialogsController {
     }
 
     public void dismissErrorDialog() {
-        if (currentErrorDialog != null && currentErrorDialog.isShowing()) {
+        if (currentErrorDialog != null) {
             try {
-                currentErrorDialog.dismiss();
+                if (currentErrorDialog.isShowing()) {
+                    currentErrorDialog.dismiss();
+                }
             } catch (Exception ignored) {}
             currentErrorDialog = null;
         }
+    }
+
+    public void dismissBugReportBottomSheet() {
+        if (currentBugReportBottomSheet != null) {
+            try {
+                if (currentBugReportBottomSheet.isShowing()) {
+                    currentBugReportBottomSheet.dismiss();
+                }
+            } catch (Exception ignored) {}
+            currentBugReportBottomSheet = null;
+        }
+    }
+
+    public void dismissTitleWebViewBottomSheet() {
+        if (currentTitleWebViewBottomSheet != null) {
+            try {
+                if (currentTitleWebViewBottomSheet.isShowing()) {
+                    currentTitleWebViewBottomSheet.dismiss();
+                }
+            } catch (Exception ignored) {}
+            currentTitleWebViewBottomSheet = null;
+        }
+    }
+
+    public void dismissAllDialogs() {
+        dismissErrorDialog();
+        dismissSettingsBottomSheet();
+        dismissBugReportBottomSheet();
+        dismissTitleWebViewBottomSheet();
     }
 
     public void showVideoErrorDialog(String title, String message, Runnable retryAction) {
@@ -69,9 +102,10 @@ public class PlayerDialogsController {
     }
 
     public void showVideoErrorDialog(String title, String message, @Nullable String logDetails, Runnable retryAction, boolean isVoiceoverError) {
-        if (activity == null || activity.isFinishing()) return;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
 
         Runnable action = () -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
             dismissErrorDialog();
 
             if (callback != null) {
@@ -159,8 +193,11 @@ public class PlayerDialogsController {
             if (reportBugBtn != null) {
                 reportBugBtn.setOnClickListener(v -> {
                     dismissErrorDialog();
-                    BugReportBottomSheet bugReportBottomSheet = new BugReportBottomSheet(activity, title, fullLogString);
-                    bugReportBottomSheet.show();
+                    dismissBugReportBottomSheet();
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        currentBugReportBottomSheet = new BugReportBottomSheet(activity, title, fullLogString);
+                        currentBugReportBottomSheet.show();
+                    }
                 });
             }
 
@@ -221,8 +258,9 @@ public class PlayerDialogsController {
     public void showTitleWebViewBottomSheet(String titleName, String webUrl) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         try {
-            TitleWebViewBottomSheet bottomSheet = new TitleWebViewBottomSheet(activity, titleName, webUrl);
-            bottomSheet.show();
+            dismissTitleWebViewBottomSheet();
+            currentTitleWebViewBottomSheet = new TitleWebViewBottomSheet(activity, titleName, webUrl);
+            currentTitleWebViewBottomSheet.show();
         } catch (Exception e) {
             android.util.Log.e("PlayerDialogsCtrl", "Error showing TitleWebViewBottomSheet", e);
         }

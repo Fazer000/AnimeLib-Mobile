@@ -76,6 +76,8 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     @Nullable
     private UpdateInfo pendingNotifPermDownloadInfo;
     private boolean pendingNotifPermForceRedownload = false;
+    @Nullable
+    private android.app.Dialog activeRollbackDialog;
 
     public static void start(Context context, @Nullable UpdateInfo updateInfo) {
         Intent intent = new Intent(context, UpdateActivity.class);
@@ -176,6 +178,27 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     protected void onStop() {
         AppUpdateDownloadService.removeListener(this);
         super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        dismissRollbackDialog();
+        if (isCheckingNetwork) {
+            UpdateManager.cancelActiveCheck();
+            isCheckingNetwork = false;
+        }
+        super.onDestroy();
+    }
+
+    private void dismissRollbackDialog() {
+        if (activeRollbackDialog != null) {
+            try {
+                if (activeRollbackDialog.isShowing()) {
+                    activeRollbackDialog.dismiss();
+                }
+            } catch (Exception ignored) {}
+            activeRollbackDialog = null;
+        }
     }
 
     private void readIntentExtras(@Nullable Intent intent) {
@@ -738,8 +761,10 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
 
     private void showCustomRollbackDialog(@NonNull UpdateInfo targetStable) {
         if (isFinishing() || isDestroyed()) return;
+        dismissRollbackDialog();
 
         final android.app.Dialog dialog = new android.app.Dialog(this);
+        activeRollbackDialog = dialog;
         dialog.setContentView(R.layout.dialog_confirm_rollback);
 
         if (dialog.getWindow() != null) {

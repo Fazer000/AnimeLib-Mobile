@@ -31,24 +31,12 @@ public class AppSettingsViewModel extends AndroidViewModel {
     }
 
     public void saveSettings(String siteUrl) {
-        isLoading.setValue(true);
-        new Thread(() -> {
-            try {
-                appSettingsDao.cleanupDuplicateSettings();
-                AppSettings currentSettings = appSettingsDao.getSettingsSync();
-                if (currentSettings != null) {
-                    currentSettings.setSiteUrl(siteUrl);
-                    appSettingsDao.update(currentSettings);
-                } else {
-                    AppSettings newSettings = new AppSettings();
-                    newSettings.setSiteUrl(siteUrl);
-                    appSettingsDao.insert(newSettings);
-                }
-                isLoading.postValue(false);
-            } catch (Exception e) {
-                isLoading.postValue(false);
-            }
-        }).start();
+        isLoading.postValue(true);
+        try {
+            com.example.animelib.data.DatabaseManager.getInstance(getApplication()).saveSiteUrl(siteUrl);
+        } finally {
+            isLoading.postValue(false);
+        }
     }
 
     public void updateSettings(String siteUrl) {

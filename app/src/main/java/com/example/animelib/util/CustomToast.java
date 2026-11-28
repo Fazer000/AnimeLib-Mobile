@@ -201,18 +201,25 @@ public class CustomToast {
                 .setInterpolator(new DecelerateInterpolator(1.8f))
                 .start();
 
+        final java.lang.ref.WeakReference<Activity> activityRef = new java.lang.ref.WeakReference<>(activity);
+        final java.lang.ref.WeakReference<ViewGroup> rootRef = new java.lang.ref.WeakReference<>(rootView);
+        final java.lang.ref.WeakReference<View> toastRef = new java.lang.ref.WeakReference<>(toastView);
+
         toastView.setOnClickListener(v -> {
-            dismissToast(rootView, toastView);
-            com.example.animelib.UpdateActivity.start(activity, updateInfo);
+            dismissToast(rootRef.get(), toastRef.get());
+            Activity targetActivity = activityRef.get();
+            if (targetActivity != null && !targetActivity.isFinishing() && !targetActivity.isDestroyed()) {
+                com.example.animelib.UpdateActivity.start(targetActivity, updateInfo);
+            }
         });
 
-        currentDismissRunnable = () -> dismissToast(rootView, toastView);
-        mainHandler.postDelayed(currentDismissRunnable, 10000);
+        scheduleDismiss(rootRef, toastRef, 10000);
 
         try {
             rootView.addView(toastView);
             lastToastViewRef = new java.lang.ref.WeakReference<>(toastView);
         } catch (Exception e) {
+            cancelScheduledDismiss();
             Log.e("CustomToast", "Failed to add update alert to rootView", e);
         }
     }
@@ -404,12 +411,14 @@ public class CustomToast {
                 .setInterpolator(new DecelerateInterpolator(1.8f))
                 .start();
 
+        final java.lang.ref.WeakReference<ViewGroup> rootRef = new java.lang.ref.WeakReference<>(rootView);
+        final java.lang.ref.WeakReference<View> toastRef = new java.lang.ref.WeakReference<>(toastView);
+
         // Скрытие по клику
-        toastView.setOnClickListener(v -> dismissToast(rootView, toastView));
+        toastView.setOnClickListener(v -> dismissToast(rootRef.get(), toastRef.get()));
 
         // Таймер скрытия через 3.2 секунды
-        currentDismissRunnable = () -> dismissToast(rootView, toastView);
-        mainHandler.postDelayed(currentDismissRunnable, 3200);
+        scheduleDismiss(rootRef, toastRef, 3200);
     }
 
     private static void applyToastSurfaceAndGlow(
@@ -655,13 +664,54 @@ public class CustomToast {
         return null;
     }
 
-    private static void dismissToast(ViewGroup rootView, View toastView) {
-        if (toastView == null) return;
-        
+    private static void cancelScheduledDismiss() {
         if (currentDismissRunnable != null) {
             mainHandler.removeCallbacks(currentDismissRunnable);
             currentDismissRunnable = null;
         }
+    }
+
+    private static void scheduleDismiss(
+            java.lang.ref.WeakReference<ViewGroup> rootRef,
+            java.lang.ref.WeakReference<View> toastRef,
+            long delayMs
+    ) {
+        cancelScheduledDismiss();
+        currentDismissRunnable = () -> {
+            currentDismissRunnable = null;
+            View toast = toastRef.get();
+            if (toast == null) {
+                return;
+            }
+            dismissToast(rootRef.get(), toast);
+        };
+        mainHandler.postDelayed(currentDismissRunnable, delayMs);
+    }
+
+    private static void dismissToast(ViewGroup rootView, View toastView) {
+        if (toastView == null) return;
+
+        cancelScheduledDismiss();
+
+        if (lastToastViewRef != null && lastToastViewRef.get() == toastView) {
+            lastToastViewRef = null;
+        }
+
+        if (!toastView.isAttachedToWindow()) {
+            try {
+                toastView.animate().cancel();
+                android.view.ViewParent parent = toastView.getParent();
+                if (parent instanceof ViewGroup) {
+                    ((ViewGroup) parent).removeView(toastView);
+                } else if (rootView != null) {
+                    rootView.removeView(toastView);
+                }
+            } catch (Exception ignored) {}
+            return;
+        }
+
+        final java.lang.ref.WeakReference<ViewGroup> rootRef = new java.lang.ref.WeakReference<>(rootView);
+        final java.lang.ref.WeakReference<View> toastRef = new java.lang.ref.WeakReference<>(toastView);
 
         float exitTranslationY = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, 36f, toastView.getContext().getResources().getDisplayMetrics());
@@ -672,12 +722,17 @@ public class CustomToast {
                 .setDuration(220)
                 .setInterpolator(new AccelerateInterpolator(1.5f))
                 .withEndAction(() -> {
+                    View targetToast = toastRef.get();
+                    if (targetToast == null) return;
                     try {
-                        android.view.ViewParent parent = toastView.getParent();
+                        android.view.ViewParent parent = targetToast.getParent();
                         if (parent instanceof ViewGroup) {
-                            ((ViewGroup) parent).removeView(toastView);
-                        } else if (rootView != null) {
-                            rootView.removeView(toastView);
+                            ((ViewGroup) parent).removeView(targetToast);
+                        } else {
+                            ViewGroup targetRoot = rootRef.get();
+                            if (targetRoot != null) {
+                                targetRoot.removeView(targetToast);
+                            }
                         }
                     } catch (Exception ignored) {}
                 })

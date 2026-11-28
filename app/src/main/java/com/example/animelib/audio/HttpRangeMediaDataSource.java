@@ -41,9 +41,14 @@ public final class HttpRangeMediaDataSource extends MediaDataSource {
     private static final long MAX_PREFETCH_WAIT_MS = 8_000L;
     private static final long MAX_NON_RANGE_SKIP_BYTES = 4L * 1024L * 1024L;
 
+    private static final String DEFAULT_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+    private static final String DEFAULT_REFERER = "https://animelib.org/";
+
     private final OkHttpClient client;
     private final String url;
     private final AudioPcmExtractor.CancelSignal cancelSignal;
+    private final Map<String, String> requestHeaders;
     private volatile long totalSize = -1L;
     private volatile boolean closed = false;
     private volatile long lastRequestedBlock = -2L;
@@ -71,10 +76,38 @@ public final class HttpRangeMediaDataSource extends MediaDataSource {
     public HttpRangeMediaDataSource(@NonNull OkHttpClient client,
                                     @NonNull String url,
                                     @NonNull AudioPcmExtractor.CancelSignal cancelSignal) {
+        this(client, url, cancelSignal, null);
+    }
+
+    public HttpRangeMediaDataSource(@NonNull OkHttpClient client,
+                                    @NonNull String url,
+                                    @NonNull AudioPcmExtractor.CancelSignal cancelSignal,
+                                    @androidx.annotation.Nullable Map<String, String> customHeaders) {
         this.client = client;
         this.url = url;
         this.cancelSignal = cancelSignal;
+        this.requestHeaders = customHeaders != null
+                ? new java.util.HashMap<>(customHeaders)
+                : java.util.Collections.emptyMap();
         this.cancelSignal.registerCloseable(this);
+    }
+
+    private Request buildRangeRequest(@NonNull String rangeHeaderValue) {
+        Request.Builder builder = new Request.Builder()
+                .url(url)
+                .header("User-Agent", DEFAULT_USER_AGENT)
+                .header("Referer", DEFAULT_REFERER);
+        if (!requestHeaders.isEmpty()) {
+            for (Map.Entry<String, String> entry : requestHeaders.entrySet()) {
+                String k = entry.getKey();
+                String v = entry.getValue();
+                if (k != null && !k.trim().isEmpty() && v != null) {
+                    builder.header(k.trim(), v);
+                }
+            }
+        }
+        builder.header("Range", rangeHeaderValue);
+        return builder.build();
     }
 
     private void checkNotCancelledOrFailed() throws IOException {
@@ -94,10 +127,7 @@ public final class HttpRangeMediaDataSource extends MediaDataSource {
             return totalSize;
         }
 
-        Request req = new Request.Builder()
-                .url(url)
-                .header("Range", "bytes=0-0")
-                .build();
+        Request req = buildRangeRequest("bytes=0-0");
         Call call = client.newCall(req);
         activeCalls.add(call);
         cancelSignal.registerCall(call);
@@ -288,10 +318,7 @@ public final class HttpRangeMediaDataSource extends MediaDataSource {
             return null;
         }
 
-        Request req = new Request.Builder()
-                .url(url)
-                .header("Range", "bytes=" + rangeStart + "-" + rangeEnd)
-                .build();
+        Request req = buildRangeRequest("bytes=" + rangeStart + "-" + rangeEnd);
         Call call = client.newCall(req);
         activeCalls.add(call);
         cancelSignal.registerCall(call);

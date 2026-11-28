@@ -35,6 +35,7 @@ public class PlayerChronologyController {
     private FranchiseResponse currentFranchiseResponse;
     private long currentShikimoriId = -1;
     private Runnable pendingPreloadRunnable;
+    private FranchiseMapBottomSheet currentFranchiseMapSheet;
 
     public PlayerChronologyController(ChronologyCallback callback) {
         this.callback = callback;
@@ -62,6 +63,22 @@ public class PlayerChronologyController {
             mainHandler.removeCallbacks(pendingPreloadRunnable);
             pendingPreloadRunnable = null;
         }
+    }
+
+    public void dismissFranchiseMapSheet() {
+        if (currentFranchiseMapSheet != null) {
+            try {
+                if (currentFranchiseMapSheet.isShowing()) {
+                    currentFranchiseMapSheet.dismiss();
+                }
+            } catch (Exception ignored) {}
+            currentFranchiseMapSheet = null;
+        }
+    }
+
+    public void cleanup() {
+        cancelPendingPreload();
+        dismissFranchiseMapSheet();
     }
 
     public void loadChronologyForAnime(AnimeInfoResponse animeInfo) {
@@ -147,10 +164,15 @@ public class PlayerChronologyController {
         if (callback == null) return;
         Context context = callback.getContext();
         if (context == null) return;
+        if (context instanceof android.app.Activity) {
+            android.app.Activity act = (android.app.Activity) context;
+            if (act.isFinishing() || act.isDestroyed()) return;
+        }
 
         try {
-            FranchiseMapBottomSheet sheet = new FranchiseMapBottomSheet(context, currentFranchiseResponse, currentShikimoriId);
-            sheet.show();
+            dismissFranchiseMapSheet();
+            currentFranchiseMapSheet = new FranchiseMapBottomSheet(context, currentFranchiseResponse, currentShikimoriId);
+            currentFranchiseMapSheet.show();
         } catch (Exception e) {
             Log.e(TAG, "Error showing FranchiseMapBottomSheet", e);
         }

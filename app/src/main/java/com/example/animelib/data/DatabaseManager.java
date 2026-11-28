@@ -1231,12 +1231,31 @@ public class DatabaseManager {
 
     // ========== Pending Sync Tasks операции ==========
 
-    public void savePendingSyncTask(com.example.animelib.data.entity.PendingSyncTaskEntity task) {
+    private static boolean isOnMainThread() {
         try {
-            db.pendingSyncTaskDao().insertTask(task);
-            Log.d(TAG, "Saved pending sync task: " + task.getTaskType());
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to save pending sync task", e);
+            android.os.Looper mainLooper = android.os.Looper.getMainLooper();
+            return mainLooper != null && android.os.Looper.myLooper() == mainLooper;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public void savePendingSyncTask(com.example.animelib.data.entity.PendingSyncTaskEntity task) {
+        if (task == null) return;
+        Runnable action = () -> {
+            try {
+                db.pendingSyncTaskDao().insertTask(task);
+                Log.d(TAG, "Saved pending sync task: " + task.getTaskType());
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to save pending sync task", e);
+            }
+        };
+        if (isOnMainThread()) {
+            synchronized (this) {
+                executor.execute(action);
+            }
+        } else {
+            action.run();
         }
     }
 
@@ -1259,19 +1278,38 @@ public class DatabaseManager {
     }
 
     public void deletePendingSyncTaskById(long id) {
-        try {
-            db.pendingSyncTaskDao().deleteTaskById(id);
-            Log.d(TAG, "Deleted pending sync task id: " + id);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to delete pending sync task id " + id, e);
+        Runnable action = () -> {
+            try {
+                db.pendingSyncTaskDao().deleteTaskById(id);
+                Log.d(TAG, "Deleted pending sync task id: " + id);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to delete pending sync task id " + id, e);
+            }
+        };
+        if (isOnMainThread()) {
+            synchronized (this) {
+                executor.execute(action);
+            }
+        } else {
+            action.run();
         }
     }
 
     public void updatePendingSyncTask(com.example.animelib.data.entity.PendingSyncTaskEntity task) {
-        try {
-            db.pendingSyncTaskDao().updateTask(task);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to update pending sync task", e);
+        if (task == null) return;
+        Runnable action = () -> {
+            try {
+                db.pendingSyncTaskDao().updateTask(task);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to update pending sync task", e);
+            }
+        };
+        if (isOnMainThread()) {
+            synchronized (this) {
+                executor.execute(action);
+            }
+        } else {
+            action.run();
         }
     }
 

@@ -78,6 +78,7 @@ public class AnixartImportManager {
     private final AtomicBoolean isRunning = new AtomicBoolean(false);
     private final AtomicBoolean isCancelled = new AtomicBoolean(false);
     private volatile boolean isShutdown = false;
+    private volatile Thread importThread = null;
 
     public AnixartImportManager(Context context) {
         this.apiService = new ApiService(context.getApplicationContext());
@@ -88,8 +89,14 @@ public class AnixartImportManager {
     }
 
     public void cancel() {
+        isCancelled.set(true);
+        Thread worker = importThread;
+        if (worker != null) {
+            try {
+                worker.interrupt();
+            } catch (Exception ignored) {}
+        }
         if (isRunning.get()) {
-            isCancelled.set(true);
             Log.d(TAG, "Import cancelled by user");
         }
     }
@@ -97,6 +104,12 @@ public class AnixartImportManager {
     public void shutdown() {
         isShutdown = true;
         isCancelled.set(true);
+        Thread worker = importThread;
+        if (worker != null) {
+            try {
+                worker.interrupt();
+            } catch (Exception ignored) {}
+        }
         mainHandler.removeCallbacksAndMessages(null);
         if (!executor.isShutdown()) {
             executor.shutdownNow();
@@ -131,6 +144,7 @@ public class AnixartImportManager {
         isCancelled.set(false);
 
         executor.execute(() -> {
+            importThread = Thread.currentThread();
             int total = entries.size();
             int successCount = 0;
             int alreadyExistsCount = 0;
@@ -273,6 +287,8 @@ public class AnixartImportManager {
                 Log.e(TAG, "Unexpected error in import loop", e);
                 postLog(listener, "Критическая ошибка импорта: " + e.getMessage());
             } finally {
+                importThread = null;
+                Thread.interrupted(); // clear interrupt flag for single-thread executor reuse
                 boolean cancelled = isCancelled.get();
                 isRunning.set(false);
                 int finalSuccess = successCount;

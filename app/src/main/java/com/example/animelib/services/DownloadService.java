@@ -1177,7 +1177,7 @@ public class DownloadService extends Service {
                 long now = System.currentTimeMillis();
                 if (now - lastNotifTime[0] > 500 || percent == 100 || percent == 0) {
                     lastNotifTime[0] = now;
-                    notificationManager.notify(PROGRESS_NOTIFICATION_ID, buildProgressNotification(taskTitle, percent));
+                    safeNotify(PROGRESS_NOTIFICATION_ID, buildProgressNotification(taskTitle, percent));
                 }
                 notifyProgressStatic(currentTaskIndex, totalTasks, percent, taskTitle);
             }
@@ -1299,7 +1299,20 @@ public class DownloadService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
 
-        notificationManager.notify(RESULT_NOTIFICATION_ID, builder.build());
+        safeNotify(RESULT_NOTIFICATION_ID, builder.build());
+    }
+
+    private void safeNotify(int notificationId, Notification notification) {
+        if (notificationManager == null || notification == null) {
+            return;
+        }
+        try {
+            notificationManager.notify(notificationId, notification);
+        } catch (SecurityException e) {
+            Log.w(TAG, "Notification permission not granted, skipping notify(" + notificationId + ")", e);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Failed to post notification(" + notificationId + ")", e);
+        }
     }
 
     private void stopAfterResult() {

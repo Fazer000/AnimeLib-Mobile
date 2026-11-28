@@ -25,7 +25,12 @@ import java.util.concurrent.Executors;
 public class CookieSyncManager {
     private static final String TAG = "CookieSyncManager";
 
-    private static final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private static final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "cookie-sync-worker");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final Object syncStateLock = new Object();
 
     private static volatile String savedAuthJson = null;
     private static volatile String lastSyncedCookieHash = "";
@@ -267,12 +272,24 @@ public class CookieSyncManager {
     public static void syncFromUrl(final String sourceUrl) {
         long now = System.currentTimeMillis();
         String normalizedSource = sourceUrl != null ? sourceUrl : "";
-        if ((now - lastSyncTimestamp < 1500) && normalizedSource.equals(lastSyncSourceUrl)) {
-            return;
+        synchronized (syncStateLock) {
+            if ((now - lastSyncTimestamp < 1500) && normalizedSource.equals(lastSyncSourceUrl)) {
+                return;
+            }
+            lastSyncSourceUrl = normalizedSource;
+            lastSyncTimestamp = now;
         }
-        lastSyncSourceUrl = normalizedSource;
 
         executor.execute(() -> syncFromUrlInternal(sourceUrl));
+    }
+
+    private static CookieManager safeGetCookieManager() {
+        try {
+            return CookieManager.getInstance();
+        } catch (Throwable t) {
+            Log.w(TAG, "WebView CookieManager is unavailable on this device", t);
+            return null;
+        }
     }
 
     private static void syncFromUrlInternal(final String sourceUrl) {
@@ -282,7 +299,7 @@ public class CookieSyncManager {
                 return;
             }
 
-            CookieManager cookieManager = CookieManager.getInstance();
+            CookieManager cookieManager = safeGetCookieManager();
             if (cookieManager == null) return;
 
             cookieManager.setAcceptCookie(true);
@@ -311,8 +328,10 @@ public class CookieSyncManager {
                 copyCookieStringToAllDomainsInternal(cookieManager, fullCookieStr);
             }
 
-            lastSyncTimestamp = System.currentTimeMillis();
-        } catch (Exception e) {
+            synchronized (syncStateLock) {
+                lastSyncTimestamp = System.currentTimeMillis();
+            }
+        } catch (Throwable e) {
             Log.e(TAG, "Error in async syncFromUrl", e);
         }
     }
@@ -330,12 +349,12 @@ public class CookieSyncManager {
                     return;
                 }
 
-                CookieManager cookieManager = CookieManager.getInstance();
+                CookieManager cookieManager = safeGetCookieManager();
                 if (cookieManager == null) return;
                 cookieManager.setAcceptCookie(true);
 
                 copyCookieStringToAllDomainsInternal(cookieManager, cookieHeader);
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 Log.e(TAG, "Error copying cookies to all domains", e);
             }
         });

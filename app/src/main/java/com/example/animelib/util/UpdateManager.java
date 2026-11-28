@@ -34,10 +34,21 @@ public class UpdateManager {
     private static volatile UpdateInfo cachedLatestStable = null;
     private static volatile UpdateInfo cachedLatestBeta = null;
     private static volatile UpdateInfo cachedCurrentBeta = null;
+    private static volatile Call activeCheckCall = null;
 
     public interface CheckUpdateCallback {
         void onUpdateCheckResult(boolean hasUpdate, UpdateInfo updateInfo, String currentVersion);
         void onError(String errorMessage);
+    }
+
+    public static void cancelActiveCheck() {
+        Call call = activeCheckCall;
+        activeCheckCall = null;
+        if (call != null) {
+            try {
+                call.cancel();
+            } catch (Exception ignored) {}
+        }
     }
 
     public static boolean isBetaUpdatesEnabled(Context context) {
@@ -88,7 +99,7 @@ public class UpdateManager {
         return cachedCurrentBeta != null ? cachedCurrentBeta : cachedLatestBeta;
     }
 
-    public static void checkForUpdates(Context context, OkHttpClient client, CheckUpdateCallback callback) {
+    public static Call checkForUpdates(Context context, OkHttpClient client, CheckUpdateCallback callback) {
         String currentVersion = getCurrentVersion(context);
         boolean allowBeta = isBetaUpdatesEnabled(context);
 
@@ -99,9 +110,14 @@ public class UpdateManager {
                 .header("Accept", "application/vnd.github.v3+json")
                 .build();
 
-        httpClient.newCall(request).enqueue(new Callback() {
+        Call call = httpClient.newCall(request);
+        activeCheckCall = call;
+        call.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                if (call.isCanceled()) {
+                    return;
+                }
                 Log.e(TAG, "Error fetching releases", e);
                 // Fallback attempt with releases/latest
                 fallbackToLatest(httpClient, currentVersion, callback);
@@ -109,6 +125,10 @@ public class UpdateManager {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                if (call.isCanceled()) {
+                    response.close();
+                    return;
+                }
                 try (Response res = response) {
                     if (!res.isSuccessful()) {
                         if (res.code() == 404) {
@@ -197,18 +217,19 @@ public class UpdateManager {
 
                         boolean hasUpdate = targetUpdate != null && isUpdateAvailable(currentVersion, targetUpdate.getTagName());
 
-                        if (callback != null) {
+                        if (callback != null && !call.isCanceled()) {
                             callback.onUpdateCheckResult(hasUpdate, targetUpdate, currentVersion);
                         }
                     } catch (Exception e) {
                         Log.e(TAG, "Failed to parse releases response", e);
-                        if (callback != null) {
+                        if (callback != null && !call.isCanceled()) {
                             callback.onError("Ошибка чтения данных обновления");
                         }
                     }
                 }
             }
         });
+        return call;
     }
 
     private static void fallbackToLatest(OkHttpClient client, String currentVersion, CheckUpdateCallback callback) {
@@ -218,9 +239,14 @@ public class UpdateManager {
                 .header("Accept", "application/vnd.github.v3+json")
                 .build();
 
-        client.newCall(request).enqueue(new Callback() {
+        Call fallbackCall = client.newCall(request);
+        activeCheckCall = fallbackCall;
+        fallbackCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                if (call.isCanceled()) {
+                    return;
+                }
                 if (callback != null) {
                     callback.onError("Ошибка сети при проверке обновлений");
                 }
@@ -228,6 +254,10 @@ public class UpdateManager {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                if (call.isCanceled()) {
+                    response.close();
+                    return;
+                }
                 try (Response res = response) {
                     if (!res.isSuccessful()) {
                         if (callback != null) {
@@ -253,15 +283,15 @@ public class UpdateManager {
                         if (updateInfo != null) {
                             cachedLatestStable = updateInfo;
                             boolean hasUpdate = isUpdateAvailable(currentVersion, updateInfo.getTagName());
-                            if (callback != null) {
+                            if (callback != null && !call.isCanceled()) {
                                 callback.onUpdateCheckResult(hasUpdate, updateInfo, currentVersion);
                             }
-                        } else if (callback != null) {
+                        } else if (callback != null && !call.isCanceled()) {
                             callback.onUpdateCheckResult(false, null, currentVersion);
                         }
                     } catch (Exception e) {
                         Log.e(TAG, "Error in fallback release parse", e);
-                        if (callback != null) {
+                        if (callback != null && !call.isCanceled()) {
                             callback.onError("Ошибка чтения данных обновления");
                         }
                     }

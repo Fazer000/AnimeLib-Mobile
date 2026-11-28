@@ -91,7 +91,13 @@ public class SearchFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_search, container, false);
 
+        if (apiService != null) {
+            apiService.shutdown();
+        }
         apiService = new ApiService(requireContext());
+        if (searchHandler != null) {
+            searchHandler.removeCallbacksAndMessages(null);
+        }
         searchHandler = new Handler(Looper.getMainLooper());
 
         if (getArguments() != null) {
@@ -132,7 +138,31 @@ public class SearchFragment extends Fragment {
         if (searchHandler != null) {
             searchHandler.removeCallbacksAndMessages(null);
         }
+        searchRunnable = null;
         closeKeyboard();
+
+        if (searchResults != null) {
+            searchResults.setAdapter(null);
+        }
+        adapter = null;
+        searchRootLayout = null;
+        searchCardContainer = null;
+        searchHeaderSubtitle = null;
+        searchInput = null;
+        clearButton = null;
+        closeButton = null;
+        searchTabLayout = null;
+        searchResults = null;
+        emptyState = null;
+        emptyStateTitle = null;
+        emptyStateSubtitle = null;
+        tipClickRow = null;
+        tipPlayerRow = null;
+        noResultsState = null;
+        noResultsTitle = null;
+        noResultsSubtitle = null;
+        loadingIndicator = null;
+
         super.onDestroyView();
     }
 
@@ -487,6 +517,9 @@ public class SearchFragment extends Fragment {
 
     private void performSearch(String query) {
         cancelActiveSearchRequest();
+        if (apiService == null) {
+            return;
+        }
         if (query.trim().isEmpty()) {
             showEmptyState();
             return;
@@ -502,7 +535,7 @@ public class SearchFragment extends Fragment {
                 if (getActivity() == null || !isAdded() || getView() == null) return;
 
                 getActivity().runOnUiThread(() -> {
-                    if (!isAdded() || getView() == null || requestedTab != currentTabPosition) {
+                    if (!isAdded() || getView() == null || adapter == null || requestedTab != currentTabPosition) {
                         return;
                     }
                     String activeInput = searchInput != null ? searchInput.getText().toString().trim() : "";

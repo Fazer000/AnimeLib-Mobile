@@ -78,7 +78,11 @@ public class PlayerSubtitlesController {
 
     private final SubtitlesCallback callback;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final ExecutorService assLoadExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService assLoadExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "player-ass-loader");
+        t.setDaemon(true);
+        return t;
+    });
     private final AtomicLong assLoadGeneration = new AtomicLong(0L);
 
     private boolean subtitlesEnabled = true;
@@ -100,6 +104,32 @@ public class PlayerSubtitlesController {
 
     public PlayerSubtitlesController(SubtitlesCallback callback) {
         this.callback = callback;
+    }
+
+    public void cleanup() {
+        assLoadGeneration.incrementAndGet();
+        mainHandler.removeCallbacksAndMessages(null);
+        try {
+            assLoadExecutor.shutdownNow();
+        } catch (Exception ignored) {}
+        if (attachedListenerPlayer != null && activePlayerListener != null) {
+            try {
+                attachedListenerPlayer.removeListener(activePlayerListener);
+            } catch (Exception ignored) {}
+        }
+        attachedListenerPlayer = null;
+        activePlayerListener = null;
+        if (assOverlayView != null) {
+            try {
+                assOverlayView.stopRenderLoop();
+                assOverlayView.setPlayer(null);
+                assOverlayView.setAssScript(null);
+            } catch (Exception ignored) {}
+            assOverlayView = null;
+        }
+        activeAssScript = null;
+        activeAssSourceKey = null;
+        nativeAssActive = false;
     }
 
     public void loadSettingsFromApi(ApiService apiService) {

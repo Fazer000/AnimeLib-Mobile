@@ -187,6 +187,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
     private ApiService apiService;
     private DatabaseManager databaseManager;
+    private androidx.appcompat.app.AlertDialog activeErrorDialog;
     private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "download-bs-worker");
         t.setDaemon(true);
@@ -296,7 +297,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         if (btnSelectAll != null) {
             btnSelectAll.setOnClickListener(v -> {
                 for (EpisodeCheckItem item : checkItems) {
-                    if (item.isAvailable && !item.isAlreadyDownloaded) {
+                    if (item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading) {
                         item.isChecked = true;
                     }
                 }
@@ -318,7 +319,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         if (btnInvertSelection != null) {
             btnInvertSelection.setOnClickListener(v -> {
                 for (EpisodeCheckItem item : checkItems) {
-                    if (item.isAvailable && !item.isAlreadyDownloaded) {
+                    if (item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading) {
                         item.isChecked = !item.isChecked;
                     }
                 }
@@ -339,13 +340,39 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     }
 
     @Override
+    public void onDestroyView() {
+        dismissActiveErrorDialog();
+        for (ExpressivePillState state : expressiveChipStates.values()) {
+            if (state != null && state.animator != null) {
+                state.animator.cancel();
+                state.animator = null;
+            }
+        }
+        expressiveChipStates.clear();
+        super.onDestroyView();
+    }
+
+    @Override
     public void onDestroy() {
+        dismissActiveErrorDialog();
         backgroundExecutor.shutdownNow();
         if (apiService != null) {
             apiService.shutdown();
             apiService = null;
         }
         super.onDestroy();
+    }
+
+    private void dismissActiveErrorDialog() {
+        if (activeErrorDialog != null) {
+            try {
+                if (activeErrorDialog.isShowing()) {
+                    activeErrorDialog.dismiss();
+                }
+            } catch (Exception ignored) {
+            }
+            activeErrorDialog = null;
+        }
     }
 
     @Override
@@ -973,9 +1000,16 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             if (messageTv != null && message != null) messageTv.setText(message);
             if (detailsTv != null) detailsTv.setVisibility(View.GONE);
 
+            dismissActiveErrorDialog();
             androidx.appcompat.app.AlertDialog.Builder builder = new androidx.appcompat.app.AlertDialog.Builder(requireContext());
             builder.setView(dialogView);
             androidx.appcompat.app.AlertDialog dialog = builder.create();
+            activeErrorDialog = dialog;
+            dialog.setOnDismissListener(d -> {
+                if (activeErrorDialog == dialog) {
+                    activeErrorDialog = null;
+                }
+            });
 
             if (dialog.getWindow() != null) {
                 dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
@@ -1005,21 +1039,35 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     }
 
     private void checkVoiceoverAvailability(VoiceoverOption option) {
+        if (option == null) return;
         if (pbLoading != null) pbLoading.setVisibility(View.VISIBLE);
         if (backgroundExecutor.isShutdown()) return;
+
+        // Snapshot list on UI thread to avoid ConcurrentModificationException and field races
+        final List<EpisodeCheckItem> snapshot = new ArrayList<>(checkItems);
+        final String targetAnimeId = animeId;
+        final String targetTeamName = option.teamName;
+
         backgroundExecutor.execute(() -> {
             List<DownloadService.TaskProgressItem> activeTasks = DownloadService.getActiveTaskItems();
+            int size = snapshot.size();
+            boolean[] downloadedFlags = new boolean[size];
+            boolean[] downloadingFlags = new boolean[size];
 
-            for (EpisodeCheckItem item : checkItems) {
+            for (int i = 0; i < size; i++) {
+                EpisodeCheckItem item = snapshot.get(i);
+                if (item == null || item.episode == null) continue;
                 int epId = item.episode.getId();
                 String epNum = item.episode.getNumber();
-                DownloadedEpisodeEntity downloaded = databaseManager.findDownloadedEpisode(animeId, epId, epNum, option.teamName);
+                DownloadedEpisodeEntity downloaded = databaseManager != null
+                        ? databaseManager.findDownloadedEpisode(targetAnimeId, epId, epNum, targetTeamName)
+                        : null;
 
                 boolean isDownloadingOrQueued = false;
                 if (activeTasks != null) {
                     for (DownloadService.TaskProgressItem activeItem : activeTasks) {
                         if (activeItem.task != null &&
-                            java.util.Objects.equals(activeItem.task.getAnimeId(), animeId) &&
+                            java.util.Objects.equals(activeItem.task.getAnimeId(), targetAnimeId) &&
                             (activeItem.task.getEpisodeId() == epId || java.util.Objects.equals(activeItem.task.getEpisodeNumber(), epNum)) &&
                             (activeItem.status == DownloadService.TaskProgressItem.STATUS_WAITING ||
                              activeItem.status == DownloadService.TaskProgressItem.STATUS_DOWNLOADING)) {
@@ -1035,15 +1083,21 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                     hasValidFile = localFile.exists() && localFile.length() > 0;
                 }
 
-                item.isAlreadyDownloaded = hasValidFile;
-                item.isDownloading = isDownloadingOrQueued;
-                item.isAvailable = true; // By default available
-                item.isChecked = item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading;
+                downloadedFlags[i] = hasValidFile;
+                downloadingFlags[i] = isDownloadingOrQueued;
             }
 
             if (isAdded() && getActivity() != null) {
                 getActivity().runOnUiThread(() -> {
                     if (!isAdded()) return;
+                    for (int i = 0; i < size; i++) {
+                        EpisodeCheckItem item = snapshot.get(i);
+                        if (item == null) continue;
+                        item.isAlreadyDownloaded = downloadedFlags[i];
+                        item.isDownloading = downloadingFlags[i];
+                        item.isAvailable = true; // By default available
+                        item.isChecked = item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading;
+                    }
                     if (pbLoading != null) pbLoading.setVisibility(View.GONE);
                     if (episodeAdapter != null) episodeAdapter.notifyDataSetChanged();
                     updateDownloadButtonText();

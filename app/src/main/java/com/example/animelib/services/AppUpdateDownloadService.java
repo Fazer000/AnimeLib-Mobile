@@ -146,7 +146,7 @@ public class AppUpdateDownloadService extends Service {
 
     private NotificationManager notificationManager;
     private PowerManager.WakeLock wakeLock;
-    private Thread downloadThread;
+    private static volatile Thread activeDownloadThread;
 
     // ==================== Static Control API ====================
 
@@ -175,6 +175,12 @@ public class AppUpdateDownloadService extends Service {
         if (call != null) {
             try {
                 call.cancel();
+            } catch (Exception ignored) {}
+        }
+        Thread worker = activeDownloadThread;
+        if (worker != null) {
+            try {
+                worker.interrupt();
             } catch (Exception ignored) {}
         }
         Context appContext = context.getApplicationContext();
@@ -438,6 +444,13 @@ public class AppUpdateDownloadService extends Service {
                 call.cancel();
             } catch (Exception ignored) {}
         }
+        Thread prevThread = activeDownloadThread;
+        activeDownloadThread = null;
+        if (prevThread != null) {
+            try {
+                prevThread.interrupt();
+            } catch (Exception ignored) {}
+        }
 
         UpdateInfo target = currentSnapshot.targetInfo;
         publishSnapshot(new DownloadSnapshot(
@@ -478,6 +491,13 @@ public class AppUpdateDownloadService extends Service {
             } catch (Exception ignored) {}
             activeCall = null;
         }
+        Thread prevThread = activeDownloadThread;
+        if (prevThread != null) {
+            try {
+                prevThread.interrupt();
+            } catch (Exception ignored) {}
+            activeDownloadThread = null;
+        }
 
         if (forceRedownload) {
             clearDownloadedApkRecord(this);
@@ -495,8 +515,9 @@ public class AppUpdateDownloadService extends Service {
                 State.CONNECTING, targetInfo, 0, 0L, targetInfo.getApkSize(), null, null, false
         ));
 
-        downloadThread = new Thread(() -> runDownloadWorker(targetInfo, myGeneration), "app-update-download");
-        downloadThread.start();
+        Thread worker = new Thread(() -> runDownloadWorker(targetInfo, myGeneration), "app-update-download-" + myGeneration);
+        activeDownloadThread = worker;
+        worker.start();
     }
 
     private void runDownloadWorker(@NonNull UpdateInfo targetInfo, int myGeneration) {
@@ -514,15 +535,19 @@ public class AppUpdateDownloadService extends Service {
                 targetDir.mkdirs();
             }
 
+            if (isStaleOrCancelled(myGeneration)) {
+                return;
+            }
+
             cleanupOldUpdateFiles(targetDir);
 
             String baseFileName = buildApkFileName(targetInfo);
             finalFile = new File(targetDir, baseFileName);
-            partFile = new File(targetDir, baseFileName + ".part");
+            partFile = new File(targetDir, baseFileName + "." + myGeneration + ".part");
             if (partFile.exists()) {
                 partFile.delete();
             }
-            if (finalFile.exists()) {
+            if (finalFile.exists() && generationCounter.get() == myGeneration) {
                 finalFile.delete();
             }
 
@@ -652,18 +677,22 @@ public class AppUpdateDownloadService extends Service {
             Log.e(TAG, "Error downloading app update APK", e);
             failDownload(targetInfo, myGeneration, "Ошибка скачивания файла");
         } finally {
-            if (activeCall != null && generationCounter.get() == myGeneration) {
+            boolean isCurrentGeneration = (generationCounter.get() == myGeneration);
+            if (isCurrentGeneration) {
                 activeCall = null;
+                activeDownloadThread = null;
             }
             if (!completedSuccessfully) {
+                // partFile уникален для каждого myGeneration, поэтому его удаление всегда безопасно
                 if (partFile != null && partFile.exists()) {
                     try { partFile.delete(); } catch (Exception ignored) {}
                 }
-                if (finalFile != null && finalFile.exists()) {
+                // finalFile удаляем только если не стартовала более новая загрузка
+                if (isCurrentGeneration && finalFile != null && finalFile.exists()) {
                     try { finalFile.delete(); } catch (Exception ignored) {}
                 }
             }
-            if (generationCounter.get() == myGeneration) {
+            if (isCurrentGeneration) {
                 releaseWakeLock();
             }
         }
@@ -917,6 +946,22 @@ public class AppUpdateDownloadService extends Service {
 
     @Override
     public void onDestroy() {
+        cancelFlag = true;
+        generationCounter.incrementAndGet();
+        Call call = activeCall;
+        activeCall = null;
+        if (call != null) {
+            try {
+                call.cancel();
+            } catch (Exception ignored) {}
+        }
+        Thread worker = activeDownloadThread;
+        activeDownloadThread = null;
+        if (worker != null) {
+            try {
+                worker.interrupt();
+            } catch (Exception ignored) {}
+        }
         releaseWakeLock();
         super.onDestroy();
     }

@@ -64,6 +64,8 @@ public class PlayerRelatedTitlesController {
     private String currentRelatedFilter = "all";
 
     private final List<com.example.animelib.util.SkeletonHelper.SkeletonShimmerDrawable> activeShimmers = new ArrayList<>();
+    private com.example.animelib.api.ApiClientCore.RequestHandle activeRelatedTitlesHandle;
+    private android.widget.PopupWindow activeFilterPopupWindow;
 
     private String lastAnimeId;
     private String lastAnimeUrl;
@@ -72,6 +74,32 @@ public class PlayerRelatedTitlesController {
 
     public PlayerRelatedTitlesController(RelatedTitlesCallback callback) {
         this.callback = callback;
+    }
+
+    public void cleanup() {
+        stopSkeletonShimmer();
+        if (activeRelatedTitlesHandle != null) {
+            try {
+                activeRelatedTitlesHandle.cancel();
+            } catch (Exception ignored) {}
+            activeRelatedTitlesHandle = null;
+        }
+        dismissFilterPopup();
+        if (relatedTitlesOverlay != null) {
+            relatedTitlesOverlay.animate().cancel();
+        }
+        isLoading = false;
+    }
+
+    private void dismissFilterPopup() {
+        if (activeFilterPopupWindow != null) {
+            try {
+                if (activeFilterPopupWindow.isShowing()) {
+                    activeFilterPopupWindow.dismiss();
+                }
+            } catch (Exception ignored) {}
+            activeFilterPopupWindow = null;
+        }
     }
 
     public RelatedTitlesManager getRelatedTitlesManager() {
@@ -408,7 +436,12 @@ public class PlayerRelatedTitlesController {
             return;
         }
 
-        apiService.getRelatedTitles(animeSlug, new ApiService.RelatedTitlesCallback() {
+        if (activeRelatedTitlesHandle != null) {
+            activeRelatedTitlesHandle.cancel();
+            activeRelatedTitlesHandle = null;
+        }
+
+        activeRelatedTitlesHandle = apiService.getRelatedTitles(animeSlug, new ApiService.RelatedTitlesCallback() {
             @Override
             public void onRelatedTitlesReceived(RelatedTitlesResponse response) {
                 isLoading = false;
@@ -554,6 +587,7 @@ public class PlayerRelatedTitlesController {
         }
 
         try {
+            dismissFilterPopup();
             View popupView = android.view.LayoutInflater.from(context).inflate(R.layout.popup_related_filter, null);
             int popupWidth = dpToPx(context, 165);
             android.widget.PopupWindow popupWindow = new android.widget.PopupWindow(
@@ -562,6 +596,7 @@ public class PlayerRelatedTitlesController {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     true
             );
+            activeFilterPopupWindow = popupWindow;
 
             popupWindow.setOutsideTouchable(true);
             popupWindow.setFocusable(true);

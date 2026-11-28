@@ -2297,12 +2297,21 @@ public class VideoPlayerActivity extends AppCompatActivity {
             playerDownloadController.cleanup();
             playerDownloadController = null;
         }
+        if (playerSubtitlesController != null) {
+            playerSubtitlesController.cleanup();
+            playerSubtitlesController = null;
+        }
+        if (playerRelatedTitlesController != null) {
+            playerRelatedTitlesController.cleanup();
+            playerRelatedTitlesController = null;
+        }
         if (playerChronologyController != null) {
-            playerChronologyController.cancelPendingPreload();
+            playerChronologyController.cleanup();
+            playerChronologyController = null;
         }
         if (playerDialogsController != null) {
-            playerDialogsController.dismissErrorDialog();
-            playerDialogsController.dismissSettingsBottomSheet();
+            playerDialogsController.dismissAllDialogs();
+            playerDialogsController = null;
         }
     }
 

@@ -89,7 +89,7 @@ public class OfflineSyncManager {
     private final Object syncExecutionLock = new Object();
     private final AtomicBoolean isAsyncSyncing = new AtomicBoolean(false);
     private final AtomicBoolean pendingAsyncResync = new AtomicBoolean(false);
-    private boolean isNetworkCallbackRegistered = false;
+    private volatile boolean isNetworkCallbackRegistered = false;
 
     private OfflineSyncManager(Context context) {
         this.context = context.getApplicationContext();
@@ -246,12 +246,12 @@ public class OfflineSyncManager {
             Network activeNetwork = cm.getActiveNetwork();
             if (activeNetwork == null) return false;
             NetworkCapabilities capabilities = cm.getNetworkCapabilities(activeNetwork);
-            return capabilities != null &&
-                    (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
-                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
-                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
+            return capabilities != null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                    || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                    || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
         } catch (Exception e) {
             safeLogError("Error checking network availability", e);
             return false;
@@ -379,11 +379,24 @@ public class OfflineSyncManager {
         clearPendingBookmarkTasksForTitle(mediaSlug);
     }
 
+    private static boolean isOnMainThread() {
+        try {
+            android.os.Looper mainLooper = android.os.Looper.getMainLooper();
+            return mainLooper != null && android.os.Looper.myLooper() == mainLooper;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     public void clearPendingBookmarkTasksForTitle(@Nullable String animeIdOrSlug) {
         if (animeIdOrSlug == null || animeIdOrSlug.trim().isEmpty()) {
             return;
         }
-        executor.execute(() -> coordinator.clearPendingBookmarkTasksForTitle(animeIdOrSlug));
+        if (isOnMainThread()) {
+            executor.execute(() -> coordinator.clearPendingBookmarkTasksForTitle(animeIdOrSlug));
+        } else {
+            coordinator.clearPendingBookmarkTasksForTitle(animeIdOrSlug);
+        }
     }
 
     public void clearPendingBookmarkTasksForTitleBlocking(@Nullable String animeIdOrSlug) {
@@ -455,7 +468,7 @@ public class OfflineSyncManager {
         }
     }
 
-    private void registerNetworkCallback() {
+    private synchronized void registerNetworkCallback() {
         if (isNetworkCallbackRegistered) return;
         try {
             ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -532,7 +545,9 @@ public class OfflineSyncManager {
             }
 
             // Интернет есть даже при запуске офлайн-плеера: пробуем сразу отправить на API без очереди воркера
-            clearPendingBookmarkTasksLocked(titleKey);
+            synchronized (dbLock) {
+                clearPendingBookmarkTasksLocked(titleKey);
+            }
             if (gateway.wasOnlineBookmarkSavedAfter(candidate.getAnimeId(), candidate.getMediaSlug(), candidate.getCreatedAt())) {
                 return;
             }

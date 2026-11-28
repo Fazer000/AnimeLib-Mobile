@@ -17,6 +17,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import java.lang.ref.WeakReference;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -172,10 +173,21 @@ public class LatestViewsManager {
     public static void enrichIncompleteLatestViewsAsync(@Nullable Context context, @Nullable WebView webViewToRefresh) {
         if (context == null) return;
         final Context appContext = context.getApplicationContext();
+        final WeakReference<WebView> webViewRef = webViewToRefresh != null
+                ? new WeakReference<>(webViewToRefresh)
+                : null;
         ENRICH_EXECUTOR.execute(() -> {
             boolean updated = enrichIncompleteLatestViewsSync(appContext);
-            if (updated && webViewToRefresh != null) {
-                webViewToRefresh.post(() -> injectLatestViewsToWebViewInternal(webViewToRefresh, false));
+            if (updated && webViewRef != null) {
+                WebView target = webViewRef.get();
+                if (target != null && target.isAttachedToWindow()) {
+                    target.post(() -> {
+                        WebView attached = webViewRef.get();
+                        if (attached != null && attached.isAttachedToWindow()) {
+                            injectLatestViewsToWebViewInternal(attached, false);
+                        }
+                    });
+                }
             }
         });
     }
@@ -193,17 +205,21 @@ public class LatestViewsManager {
             // 2. Если остались неполные записи и сеть доступна — подтягиваем полную карточку тайтла с API
             if (hasIncompleteEntries(appContext) && OfflineSyncManager.isNetworkAvailable(appContext)) {
                 ApiService apiService = new ApiService(appContext);
-                boolean remoteUpdated = enrichIncompleteEntriesWithFetcher(
-                        appContext,
-                        animeIdOrSlug -> {
-                            ApiService.AnimeInfoSyncResult res = apiService.fetchAnimeInfoSync(animeIdOrSlug);
-                            if (res != null && res.success && res.response != null) {
-                                return res.response.getData();
+                try {
+                    boolean remoteUpdated = enrichIncompleteEntriesWithFetcher(
+                            appContext,
+                            animeIdOrSlug -> {
+                                ApiService.AnimeInfoSyncResult res = apiService.fetchAnimeInfoSync(animeIdOrSlug);
+                                if (res != null && res.success && res.response != null) {
+                                    return res.response.getData();
+                                }
+                                return null;
                             }
-                            return null;
-                        }
-                );
-                updated = updated || remoteUpdated;
+                    );
+                    updated = updated || remoteUpdated;
+                } finally {
+                    apiService.shutdown();
+                }
             }
             return updated;
         } catch (Exception e) {

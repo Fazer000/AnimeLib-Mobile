@@ -53,6 +53,7 @@ public class AssSubtitleOverlayView extends View {
     private final List<RectF> occupiedBoxes = new ArrayList<>();
     private final Map<Integer, RectF> placedRectsByEventIndex = new HashMap<>();
     private final LruCache<Typeface, Float> fontMetricRatioCache = new LruCache<>(32);
+    private final LruCache<Integer, BlurMaskFilter> blurFilterCache = new LruCache<>(64);
 
     // Reusable drawing primitives to avoid allocations in onDraw
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
@@ -506,6 +507,18 @@ public class AssSubtitleOverlayView extends View {
         }
     }
 
+    @Nullable
+    private BlurMaskFilter getCachedBlurMaskFilter(float blurPx) {
+        if (blurPx <= 0.2f) return null;
+        int quantizedKey = Math.max(2, Math.round(blurPx * 10f));
+        BlurMaskFilter cached = blurFilterCache.get(quantizedKey);
+        if (cached == null) {
+            cached = new BlurMaskFilter(quantizedKey / 10f, BlurMaskFilter.Blur.NORMAL);
+            blurFilterCache.put(quantizedKey, cached);
+        }
+        return cached;
+    }
+
     private void drawTransformedVectorPath(Canvas canvas,
                                            Path transformedPath,
                                            AssScript.SegmentStyle st,
@@ -515,7 +528,7 @@ public class AssSubtitleOverlayView extends View {
         float avgBorder = (st.borderX + st.borderY) * 0.5f;
         float strokeWidthPx = avgBorder * ((borderScaleX + borderScaleY) * 0.5f) * 2f;
         float blurPx = st.blur > 0.1f ? Math.min(24f, st.blur * ((borderScaleX + borderScaleY) * 0.5f)) : 0f;
-        BlurMaskFilter blurFilter = blurPx > 0.2f ? new BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL) : null;
+        BlurMaskFilter blurFilter = getCachedBlurMaskFilter(blurPx);
 
         int fillColor = AssScript.multiplyAlpha(st.primaryColor, fadeFactor);
         int outlineColor = AssScript.multiplyAlpha(st.outlineColor, fadeFactor);
@@ -1196,7 +1209,7 @@ public class AssSubtitleOverlayView extends View {
                     float avgBorder = (st.borderX + st.borderY) * 0.5f;
                     float strokeWidthPx = avgBorder * borderAvgScale * 2f;
                     float blurPx = st.blur > 0.1f ? Math.min(24f, st.blur * borderAvgScale) : 0f;
-                    BlurMaskFilter blurFilter = blurPx > 0.2f ? new BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL) : null;
+                    BlurMaskFilter blurFilter = getCachedBlurMaskFilter(blurPx);
 
                     if (pass == PASS_SHADOW) {
                         int shadowColor = AssScript.multiplyAlpha(st.backColor, fadeFactor);
@@ -1242,7 +1255,7 @@ public class AssSubtitleOverlayView extends View {
                 float avgBorder = (st.borderX + st.borderY) * 0.5f;
                 float strokeWidthPx = avgBorder * borderAvgScale * 2f;
                 float blurPx = st.blur > 0.1f ? Math.min(20f, st.blur * borderAvgScale) : 0f;
-                BlurMaskFilter blurFilter = blurPx > 0.2f ? new BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL) : null;
+                BlurMaskFilter blurFilter = getCachedBlurMaskFilter(blurPx);
 
                 boolean hasScaleY = Math.abs(run.scaleYRatio - 1f) > 0.01f;
                 int runSave = hasScaleY ? canvas.save() : -1;

@@ -139,21 +139,32 @@ public class UrlInputActivity extends AppCompatActivity {
         tvOtherBadge = findViewById(R.id.tvOtherBadge);
         saveButton = findViewById(R.id.saveButton);
 
-        new Thread(() -> {
-            String currentUrl = getIntent().getStringExtra("current_url");
+        final String intentUrl = getIntent() != null ? getIntent().getStringExtra("current_url") : null;
+        final android.content.Context appContext = getApplicationContext();
+        Thread initThread = new Thread(() -> {
+            String currentUrl = intentUrl;
             if (currentUrl == null || currentUrl.isEmpty()) {
                 currentUrl = databaseManager.getSiteUrl();
             }
 
             String siteKey = SiteUtils.getSiteKey(currentUrl);
-            selectedIsOther = SiteUtils.isOtherRegion(currentUrl, this);
+            final boolean resolvedIsOther = SiteUtils.isOtherRegion(currentUrl, appContext);
+            final String resolvedCis = SiteUtils.getUrlForSiteAndRegion(siteKey, false);
+            final String resolvedOther = SiteUtils.getUrlForSiteAndRegion(siteKey, true);
+            final String resolvedSelected = resolvedIsOther ? resolvedOther : resolvedCis;
 
-            urlCis = SiteUtils.getUrlForSiteAndRegion(siteKey, false);
-            urlOther = SiteUtils.getUrlForSiteAndRegion(siteKey, true);
-
-            selectedUrl = selectedIsOther ? urlOther : urlCis;
-
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                selectedIsOther = resolvedIsOther;
+                urlCis = resolvedCis;
+                urlOther = resolvedOther;
+                selectedUrl = resolvedSelected;
+
                 if (tvCisBadge != null) {
                     tvCisBadge.setText(SiteUtils.getDomainHost(urlCis));
                 }
@@ -162,7 +173,9 @@ public class UrlInputActivity extends AppCompatActivity {
                 }
                 updateSelectionUi(false);
             });
-        }).start();
+        }, "url-input-init");
+        initThread.setDaemon(true);
+        initThread.start();
 
         if (saveButton != null) {
             saveButton.setEnabled(true);
@@ -266,7 +279,6 @@ public class UrlInputActivity extends AppCompatActivity {
     private void saveUrl() {
         try {
             SiteUtils.setSavedRegionOther(this, selectedIsOther);
-            viewModel.saveSettings(selectedUrl);
             databaseManager.saveSiteUrl(selectedUrl);
 
             Log.d("UrlInputActivity", "Region domain saved: " + selectedUrl + ", selectedIsOther=" + selectedIsOther);

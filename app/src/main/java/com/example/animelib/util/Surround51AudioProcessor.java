@@ -28,14 +28,14 @@ public class Surround51AudioProcessor implements AudioProcessor {
     public static final int MODE_VOICE_3D = 1;    // Четкая Озвучка 3D (Фокус на голосах)
     public static final int MODE_CONCERT_3D = 2;  // Концерт & OST 3D (Широкое стерео, опенинги)
 
-    private boolean enabled = true;
+    private volatile boolean enabled = true;
 
-    private int spatialMode = MODE_CINEMA_3D;
-    private float spatialWidth = 1.0f;       // 0.5f (Narrow) .. 2.0f (Ultra Wide)
-    private float dialogueBoost = 1.0f;      // 0.5f (Normal) .. 2.0f (Max Clarity)
-    private float bassBoostLevel = 1.0f;     // 0.5f (Soft) .. 2.0f (Heavy LFE)
-    private float midBoostLevel = 1.0f;      // 0.5f (Soft) .. 2.0f (Warm/Punchy Mids)
-    private float trebleBoostLevel = 1.0f;   // 0.5f (Soft) .. 2.0f (High Air/Treble)
+    private volatile int spatialMode = MODE_CINEMA_3D;
+    private volatile float spatialWidth = 1.0f;       // 0.5f (Narrow) .. 2.0f (Ultra Wide)
+    private volatile float dialogueBoost = 1.0f;      // 0.5f (Normal) .. 2.0f (Max Clarity)
+    private volatile float bassBoostLevel = 1.0f;     // 0.5f (Soft) .. 2.0f (Heavy LFE)
+    private volatile float midBoostLevel = 1.0f;      // 0.5f (Soft) .. 2.0f (Warm/Punchy Mids)
+    private volatile float trebleBoostLevel = 1.0f;   // 0.5f (Soft) .. 2.0f (High Air/Treble)
 
     private AudioFormat inputAudioFormat = AudioFormat.NOT_SET;
     private AudioFormat outputAudioFormat = AudioFormat.NOT_SET;
@@ -153,7 +153,9 @@ public class Surround51AudioProcessor implements AudioProcessor {
 
     @Override
     public AudioFormat configure(AudioFormat inputAudioFormat) throws UnhandledAudioFormatException {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT
+                || inputAudioFormat.sampleRate <= 0
+                || inputAudioFormat.channelCount <= 0) {
             throw new UnhandledAudioFormatException(inputAudioFormat);
         }
 
@@ -167,33 +169,44 @@ public class Surround51AudioProcessor implements AudioProcessor {
 
         int sampleRate = inputAudioFormat.sampleRate;
         // Allocate 70ms ring buffer history in sample frames for deep 3D room reflection
-        this.ringBufferSize = (int) (sampleRate * 0.070f);
+        this.ringBufferSize = Math.max(0, (int) (sampleRate * 0.070f));
         if (ringBufferSize > 0) {
             this.midRingBuffer = new float[ringBufferSize];
             this.surroundRingBuffer = new float[ringBufferSize];
             this.leftRingBuffer = new float[ringBufferSize];
             this.rightRingBuffer = new float[ringBufferSize];
             this.ringIndex = 0;
+
+            int maxTap = Math.max(0, ringBufferSize - 1);
+            // Multi-tap surround delays & crossfeed offsets
+            this.tap1Samples = Math.min(maxTap, Math.max(0, (int) (sampleRate * 0.014f))); // ~14ms
+            this.tap2Samples = Math.min(maxTap, Math.max(0, (int) (sampleRate * 0.026f))); // ~26ms
+            this.tap3Samples = Math.min(maxTap, Math.max(0, (int) (sampleRate * 0.040f))); // ~40ms
+            this.tap4Samples = Math.min(maxTap, Math.max(0, (int) (sampleRate * 0.056f))); // ~56ms (Deep 3D Room Reflection)
+            this.crossfeedSamples = Math.min(maxTap, Math.max(1, (int) (sampleRate * 0.00028f))); // ~0.28ms (Interaural Head Distance)
+        } else {
+            this.midRingBuffer = new float[0];
+            this.surroundRingBuffer = new float[0];
+            this.leftRingBuffer = new float[0];
+            this.rightRingBuffer = new float[0];
+            this.ringIndex = 0;
+            this.tap1Samples = 0;
+            this.tap2Samples = 0;
+            this.tap3Samples = 0;
+            this.tap4Samples = 0;
+            this.crossfeedSamples = 0;
         }
 
-        // Multi-tap surround delays & crossfeed offsets
-        this.tap1Samples = (int) (sampleRate * 0.014f); // ~14ms
-        this.tap2Samples = (int) (sampleRate * 0.026f); // ~26ms
-        this.tap3Samples = (int) (sampleRate * 0.040f); // ~40ms
-        this.tap4Samples = (int) (sampleRate * 0.056f); // ~56ms (Deep 3D Room Reflection)
-        this.crossfeedSamples = Math.max(1, (int) (sampleRate * 0.00028f)); // ~0.28ms (Interaural Head Distance)
-
         // Low-pass coefficient for sub-bass LFE (< 85 Hz)
-        this.alphaLfe = (float) (2.0 * Math.PI * 85.0 / sampleRate);
-        if (alphaLfe > 0.5f) alphaLfe = 0.5f;
+        this.alphaLfe = computeFilterAlpha(85.0, sampleRate, 0.5f);
 
         // Bandpass coefficients for Dialogue (800Hz - 3.8kHz)
-        this.alphaVocalLow = (float) (2.0 * Math.PI * 800.0 / sampleRate);
-        this.alphaVocalHigh = (float) (2.0 * Math.PI * 3800.0 / sampleRate);
+        this.alphaVocalLow = computeFilterAlpha(800.0, sampleRate, 0.95f);
+        this.alphaVocalHigh = computeFilterAlpha(3800.0, sampleRate, 0.95f);
 
         // Bandpass coefficients for Mids & Body (350Hz - 2.5kHz)
-        this.alphaMidLow = (float) (2.0 * Math.PI * 350.0 / sampleRate);
-        this.alphaMidHigh = (float) (2.0 * Math.PI * 2500.0 / sampleRate);
+        this.alphaMidLow = computeFilterAlpha(350.0, sampleRate, 0.95f);
+        this.alphaMidHigh = computeFilterAlpha(2500.0, sampleRate, 0.95f);
 
         Log.d(TAG, "Configured 3D Spatial AudioProcessor: inCh=" + inputAudioFormat.channelCount
                 + ", sampleRate=" + sampleRate + "Hz, ringBufferSize=" + ringBufferSize);
@@ -201,9 +214,18 @@ public class Surround51AudioProcessor implements AudioProcessor {
         return outputAudioFormat;
     }
 
+    private static float computeFilterAlpha(double cutoffHz, int sampleRate, float maxAlpha) {
+        if (sampleRate <= 0) {
+            return Math.min(0.1f, maxAlpha);
+        }
+        float raw = (float) (2.0 * Math.PI * cutoffHz / sampleRate);
+        return clamp(raw, 0.0001f, maxAlpha);
+    }
+
     @Override
     public boolean isActive() {
-        return inputAudioFormat.sampleRate != AudioFormat.NOT_SET.sampleRate;
+        return inputAudioFormat.sampleRate != AudioFormat.NOT_SET.sampleRate
+                && inputAudioFormat.channelCount > 0;
     }
 
     @Override
@@ -217,8 +239,14 @@ public class Surround51AudioProcessor implements AudioProcessor {
         }
 
         int channelCount = inputAudioFormat.channelCount;
+        if (channelCount <= 0) {
+            return;
+        }
         int frameSize = channelCount * 2; // 2 bytes per 16-bit PCM sample
         int frames = remaining / frameSize;
+        if (frames <= 0) {
+            return;
+        }
         int outputBytes = frames * 4; // 2 output channels * 2 bytes = 4 bytes per frame
 
         if (buffer.capacity() < outputBytes) {
@@ -227,7 +255,9 @@ public class Surround51AudioProcessor implements AudioProcessor {
             buffer.clear();
         }
 
-        if (!enabled) {
+        // Snapshot volatile parameters once per buffer for consistent lock-free audio processing
+        final boolean isEnabled = this.enabled;
+        if (!isEnabled) {
             // Downmix to stereo directly if processor is disabled
             for (int i = 0; i < frames; i++) {
                 short left = inputBuffer.getShort();
@@ -243,6 +273,13 @@ public class Surround51AudioProcessor implements AudioProcessor {
             return;
         }
 
+        final int mode = this.spatialMode;
+        final float width = this.spatialWidth;
+        final float dialogue = this.dialogueBoost;
+        final float bass = this.bassBoostLevel;
+        final float midLevel = this.midBoostLevel;
+        final float treble = this.trebleBoostLevel;
+
         // Apply profile parameters based on spatialMode
         float modeSurroundGain;
         float modeVocalGain;
@@ -251,33 +288,33 @@ public class Surround51AudioProcessor implements AudioProcessor {
         float modeXfeedGain;
         float modeAirGain;
 
-        switch (spatialMode) {
+        switch (mode) {
             case MODE_VOICE_3D:
-                modeSurroundGain = 0.85f * spatialWidth;
-                modeVocalGain = 2.45f * dialogueBoost; // Powerful voice & seiyuu boost
-                modeBassGain = 0.50f * bassBoostLevel; // Clean low end
-                modeMidGain = 1.35f * midBoostLevel;
+                modeSurroundGain = 0.85f * width;
+                modeVocalGain = 2.45f * dialogue; // Powerful voice & seiyuu boost
+                modeBassGain = 0.50f * bass; // Clean low end
+                modeMidGain = 1.35f * midLevel;
                 modeXfeedGain = 0.15f;
-                modeAirGain = 0.35f * trebleBoostLevel;
+                modeAirGain = 0.35f * treble;
                 break;
 
             case MODE_CONCERT_3D:
-                modeSurroundGain = 1.75f * spatialWidth; // Wide acoustic stage
-                modeVocalGain = 0.90f * dialogueBoost;
-                modeBassGain = 1.20f * bassBoostLevel;
-                modeMidGain = 1.10f * midBoostLevel;
+                modeSurroundGain = 1.75f * width; // Wide acoustic stage
+                modeVocalGain = 0.90f * dialogue;
+                modeBassGain = 1.20f * bass;
+                modeMidGain = 1.10f * midLevel;
                 modeXfeedGain = 0.35f;
-                modeAirGain = 0.75f * trebleBoostLevel; // High air sparkle for soundtracks & openings
+                modeAirGain = 0.75f * treble; // High air sparkle for soundtracks & openings
                 break;
 
             case MODE_CINEMA_3D:
             default:
-                modeSurroundGain = 1.45f * spatialWidth; // Deep cinematic spatial stage
-                modeVocalGain = 1.25f * dialogueBoost;
-                modeBassGain = 1.65f * bassBoostLevel; // Punchy LFE action sub-bass
-                modeMidGain = 1.15f * midBoostLevel;
+                modeSurroundGain = 1.45f * width; // Deep cinematic spatial stage
+                modeVocalGain = 1.25f * dialogue;
+                modeBassGain = 1.65f * bass; // Punchy LFE action sub-bass
+                modeMidGain = 1.15f * midLevel;
                 modeXfeedGain = 0.28f;
-                modeAirGain = 0.40f * trebleBoostLevel;
+                modeAirGain = 0.40f * treble;
                 break;
         }
 
@@ -453,13 +490,18 @@ public class Surround51AudioProcessor implements AudioProcessor {
         buffer = EMPTY_BUFFER;
         inputAudioFormat = AudioFormat.NOT_SET;
         outputAudioFormat = AudioFormat.NOT_SET;
+        midRingBuffer = new float[0];
         surroundRingBuffer = new float[0];
         leftRingBuffer = new float[0];
         rightRingBuffer = new float[0];
         ringBufferSize = 0;
+        ringIndex = 0;
     }
 
     private static float softLimit(float x) {
+        if (!Float.isFinite(x)) {
+            return 0f;
+        }
         if (x > 0.82f) {
             return 0.82f + (float) Math.tanh((x - 0.82f) * 1.4f) * 0.16f;
         } else if (x < -0.82f) {

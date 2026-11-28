@@ -107,6 +107,9 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
     private final Map<String, Integer> animeEpisodeCountsMap = new ConcurrentHashMap<>();
 
     private String currentSortType = "date"; // "date", "name", "size"
+    private PopupWindow activeSortPopupWindow;
+    private PopupWindow activeItemOptionsPopupWindow;
+    private AlertDialog activeDeleteDialog;
 
     public static void start(Context context) {
         Intent intent = new Intent(context, DownloadsActivity.class);
@@ -370,7 +373,6 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                     if (list != null) {
                         for (DownloadedAnimeEntity anime : list) {
                             if (isFinishing() || isDestroyed()) return;
-                            ensureLocalPoster(anime);
                             List<DownloadedEpisodeEntity> episodes = databaseManager.getEpisodesForAnimeSync(anime.getAnimeId());
                             long totalBytes = 0;
                             int epCount = 0;
@@ -401,6 +403,12 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                             applyFilterAndSort();
                         }
                     });
+                    if (list != null) {
+                        for (DownloadedAnimeEntity anime : list) {
+                            if (isFinishing() || isDestroyed()) return;
+                            ensureLocalPoster(anime);
+                        }
+                    }
                 });
             }
         });
@@ -437,7 +445,41 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         applyFilterAndSort();
     }
 
+    private void dismissActivePopupsAndDialogs() {
+        if (activeSortPopupWindow != null) {
+            try {
+                if (activeSortPopupWindow.isShowing()) {
+                    activeSortPopupWindow.dismiss();
+                }
+            } catch (Exception ignored) {}
+            activeSortPopupWindow = null;
+        }
+        if (activeItemOptionsPopupWindow != null) {
+            try {
+                if (activeItemOptionsPopupWindow.isShowing()) {
+                    activeItemOptionsPopupWindow.dismiss();
+                }
+            } catch (Exception ignored) {}
+            activeItemOptionsPopupWindow = null;
+        }
+        if (activeDeleteDialog != null) {
+            try {
+                if (activeDeleteDialog.isShowing()) {
+                    activeDeleteDialog.dismiss();
+                }
+            } catch (Exception ignored) {}
+            activeDeleteDialog = null;
+        }
+    }
+
     private void showSortOptionsPopup(View anchorView) {
+        if (isFinishing() || isDestroyed() || anchorView == null || !anchorView.isAttachedToWindow()) return;
+        if (activeSortPopupWindow != null) {
+            try {
+                if (activeSortPopupWindow.isShowing()) activeSortPopupWindow.dismiss();
+            } catch (Exception ignored) {}
+            activeSortPopupWindow = null;
+        }
         View popupView = LayoutInflater.from(this).inflate(R.layout.popup_downloads_sort, null);
 
         PopupWindow popupWindow = new PopupWindow(
@@ -446,6 +488,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 true
         );
+        activeSortPopupWindow = popupWindow;
 
         popupWindow.setOutsideTouchable(true);
         popupWindow.setFocusable(true);
@@ -577,6 +620,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
 
     @Override
     protected void onDestroy() {
+        dismissActivePopupsAndDialogs();
         backgroundExecutor.shutdownNow();
         if (apiService != null) {
             apiService.shutdown();
@@ -857,7 +901,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
     }
 
     private void ensureLocalPoster(DownloadedAnimeEntity anime) {
-        if (anime == null) return;
+        if (anime == null || isFinishing() || isDestroyed()) return;
         String animeId = anime.getAnimeId();
         if (animeId == null || animeId.isEmpty()) return;
 
@@ -873,9 +917,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             String path = internalPosterFile.getAbsolutePath();
             if (!path.equals(anime.getPosterUrl())) {
                 anime.setPosterUrl(path);
-                if (!backgroundExecutor.isShutdown()) {
-                    backgroundExecutor.execute(() -> databaseManager.saveDownloadedAnime(anime));
-                }
+                databaseManager.saveDownloadedAnime(anime);
             }
             return;
         }
@@ -884,10 +926,12 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             String path = externalPosterFile.getAbsolutePath();
             if (!path.equals(anime.getPosterUrl())) {
                 anime.setPosterUrl(path);
-                if (!backgroundExecutor.isShutdown()) {
-                    backgroundExecutor.execute(() -> databaseManager.saveDownloadedAnime(anime));
-                }
+                databaseManager.saveDownloadedAnime(anime);
             }
+            return;
+        }
+
+        if (!com.example.animelib.managers.OfflineSyncManager.isNetworkAvailable(DownloadsActivity.this)) {
             return;
         }
 
@@ -895,42 +939,25 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         boolean needsTitle = anime.getTitle() == null || anime.getTitle().equals("Аниме") ||
                 anime.getTitle().equals("Загрузка") || anime.getTitle().startsWith("Аниме #");
 
-        if (backgroundExecutor.isShutdown()) return;
-        backgroundExecutor.execute(() -> {
-            try {
-                if (isFinishing() || isDestroyed()) return;
-                String url = posterUrl;
-                if (needsTitle || url == null || url.trim().isEmpty() || !url.startsWith("http")) {
-                    final String[] fetchedCover = new String[1];
-                    final String[] fetchedTitle = new String[1];
-                    CountDownLatch latch = new CountDownLatch(1);
-                    getOrCreateApiService().fetchAnimeInfo(anime.getAnimeId(), new ApiService.AnimeInfoCallback() {
-                        @Override
-                        public void onAnimeInfoReceived(AnimeInfoResponse response) {
-                            if (response != null && response.getData() != null) {
-                                if (response.getData().getCover() != null) {
-                                    fetchedCover[0] = response.getData().getCover().getDefaultUrl();
-                                }
-                                if (response.getData().getRus_name() != null && !response.getData().getRus_name().trim().isEmpty()) {
-                                    fetchedTitle[0] = response.getData().getRus_name().trim();
-                                } else if (response.getData().getName() != null && !response.getData().getName().trim().isEmpty()) {
-                                    fetchedTitle[0] = response.getData().getName().trim();
-                                }
-                            }
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(String error) {
-                            latch.countDown();
-                        }
-                    });
-                    latch.await(5, TimeUnit.SECONDS);
-                    if (fetchedCover[0] != null && !fetchedCover[0].trim().isEmpty()) {
-                        url = fetchedCover[0];
+        try {
+            if (isFinishing() || isDestroyed()) return;
+            String url = posterUrl;
+            if (needsTitle || url == null || url.trim().isEmpty() || !url.startsWith("http")) {
+                ApiService.AnimeInfoSyncResult syncRes = getOrCreateApiService().fetchAnimeInfoSync(anime.getAnimeId());
+                if (syncRes != null && syncRes.success && syncRes.response != null && syncRes.response.getData() != null) {
+                    AnimeInfoResponse.Data data = syncRes.response.getData();
+                    String fetchedCover = data.getCover() != null ? data.getCover().getDefaultUrl() : null;
+                    String fetchedTitle = null;
+                    if (data.getRus_name() != null && !data.getRus_name().trim().isEmpty()) {
+                        fetchedTitle = data.getRus_name().trim();
+                    } else if (data.getName() != null && !data.getName().trim().isEmpty()) {
+                        fetchedTitle = data.getName().trim();
                     }
-                    if (fetchedTitle[0] != null && !fetchedTitle[0].trim().isEmpty()) {
-                        anime.setTitle(fetchedTitle[0]);
+                    if (fetchedCover != null && !fetchedCover.trim().isEmpty()) {
+                        url = fetchedCover;
+                    }
+                    if (fetchedTitle != null && !fetchedTitle.trim().isEmpty()) {
+                        anime.setTitle(fetchedTitle);
                         databaseManager.saveDownloadedAnime(anime);
                         runOnUiThread(() -> {
                             if (!isFinishing() && !isDestroyed() && animeAdapter != null) {
@@ -939,41 +966,41 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                         });
                     }
                 }
+            }
 
-                if (url != null && !url.trim().isEmpty()) {
-                    if (url.startsWith("//")) url = "https:" + url;
-                    else if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://animelib.me" + (url.startsWith("/") ? "" : "/") + url;
+            if (url != null && !url.trim().isEmpty()) {
+                if (url.startsWith("//")) url = "https:" + url;
+                else if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://animelib.me" + (url.startsWith("/") ? "" : "/") + url;
 
-                    Request request = new Request.Builder().url(url).build();
-                    try (Response response = ApiClientCore.getSharedHttpClient().newCall(request).execute()) {
-                        if (response.isSuccessful() && response.body() != null) {
-                            byte[] bytes = response.body().bytes();
-                            if (bytes != null && bytes.length > 0) {
-                                try (FileOutputStream fos = new FileOutputStream(internalPosterFile)) {
+                Request request = new Request.Builder().url(url).build();
+                try (Response response = ApiClientCore.getSharedHttpClient().newCall(request).execute()) {
+                    if (response.isSuccessful() && response.body() != null) {
+                        byte[] bytes = response.body().bytes();
+                        if (bytes != null && bytes.length > 0) {
+                            try (FileOutputStream fos = new FileOutputStream(internalPosterFile)) {
+                                fos.write(bytes);
+                                fos.flush();
+                            }
+                            if (externalPosterFile != null) {
+                                try (FileOutputStream fos = new FileOutputStream(externalPosterFile)) {
                                     fos.write(bytes);
                                     fos.flush();
-                                }
-                                if (externalPosterFile != null) {
-                                    try (FileOutputStream fos = new FileOutputStream(externalPosterFile)) {
-                                        fos.write(bytes);
-                                        fos.flush();
-                                    } catch (Exception ignored) {}
-                                }
-                                anime.setPosterUrl(internalPosterFile.getAbsolutePath());
-                                databaseManager.saveDownloadedAnime(anime);
-                                runOnUiThread(() -> {
-                                    if (!isFinishing() && !isDestroyed() && animeAdapter != null) {
-                                        animeAdapter.notifyDataSetChanged();
-                                    }
-                                });
+                                } catch (Exception ignored) {}
                             }
+                            anime.setPosterUrl(internalPosterFile.getAbsolutePath());
+                            databaseManager.saveDownloadedAnime(anime);
+                            runOnUiThread(() -> {
+                                if (!isFinishing() && !isDestroyed() && animeAdapter != null) {
+                                    animeAdapter.notifyDataSetChanged();
+                                }
+                            });
                         }
                     }
                 }
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to cache poster offline: " + e.getMessage());
             }
-        });
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to cache poster offline: " + e.getMessage());
+        }
     }
 
     private static String formatFileSize(long bytes) {
@@ -1081,6 +1108,13 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         }
 
         private void showAnimeOptionsMenu(View anchorView, DownloadedAnimeEntity anime) {
+            if (isFinishing() || isDestroyed() || anchorView == null || !anchorView.isAttachedToWindow()) return;
+            if (activeItemOptionsPopupWindow != null) {
+                try {
+                    if (activeItemOptionsPopupWindow.isShowing()) activeItemOptionsPopupWindow.dismiss();
+                } catch (Exception ignored) {}
+                activeItemOptionsPopupWindow = null;
+            }
             View popupView = LayoutInflater.from(DownloadsActivity.this).inflate(R.layout.popup_download_item_options, null);
 
             PopupWindow popupWindow = new PopupWindow(
@@ -1089,6 +1123,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     true
             );
+            activeItemOptionsPopupWindow = popupWindow;
 
             popupWindow.setOutsideTouchable(true);
             popupWindow.setFocusable(true);
@@ -1120,9 +1155,10 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                     boolean hasInternet = com.example.animelib.managers.OfflineSyncManager.isNetworkAvailable(DownloadsActivity.this);
                     boolean allowOfflineDbFallback = !hasInternet;
 
-                    if (hasInternet && apiService != null && apiService.isAuthorized()) {
+                    ApiService api = hasInternet ? getOrCreateApiService() : null;
+                    if (hasInternet && api != null && api.isAuthorized()) {
                         ApiService.BookmarkFetchSyncResult apiResult =
-                                apiService.fetchAnimeBookmarkWithStatusSync(anime.getAnimeId(), true);
+                                api.fetchAnimeBookmarkWithStatusSync(anime.getAnimeId(), true);
                         if (apiResult != null && apiResult.serverResponded) {
                             com.example.animelib.models.AnimeBookmarkResponse.BookmarkData apiBm =
                                     apiResult.response != null ? apiResult.response.getData() : null;
@@ -1204,7 +1240,14 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         }
 
         private void confirmDeleteAnime(DownloadedAnimeEntity anime) {
+            if (isFinishing() || isDestroyed()) return;
             try {
+                if (activeDeleteDialog != null) {
+                    try {
+                        if (activeDeleteDialog.isShowing()) activeDeleteDialog.dismiss();
+                    } catch (Exception ignored) {}
+                    activeDeleteDialog = null;
+                }
                 View dialogView = LayoutInflater.from(DownloadsActivity.this).inflate(R.layout.dialog_delete_anime, null);
                 TextView tvTitle = dialogView.findViewById(R.id.dialogTitle);
                 TextView tvMessage = dialogView.findViewById(R.id.dialogMessage);
@@ -1220,6 +1263,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                 AlertDialog dialog = new AlertDialog.Builder(DownloadsActivity.this)
                         .setView(dialogView)
                         .create();
+                activeDeleteDialog = dialog;
 
                 if (dialog.getWindow() != null) {
                     dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
