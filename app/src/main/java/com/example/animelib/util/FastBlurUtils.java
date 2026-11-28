@@ -15,14 +15,14 @@ package com.example.animelib.util;
  */
 public class FastBlurUtils {
 
-    public static final int GLOW_WIDTH = 96;
-    public static final int GLOW_HEIGHT = 72;
+    public static final int GLOW_WIDTH = 48;
+    public static final int GLOW_HEIGHT = 36;
 
     private static final int GLOW_PIXELS = GLOW_WIDTH * GLOW_HEIGHT;
-    private static final int THIRD_W = GLOW_WIDTH / 3;   // 32
-    private static final int TWO_THIRD_W = THIRD_W * 2;  // 64
-    private static final int THIRD_H = GLOW_HEIGHT / 3;  // 24
-    private static final int TWO_THIRD_H = THIRD_H * 2;  // 48
+    private static final int THIRD_W = GLOW_WIDTH / 3;   // 16
+    private static final int TWO_THIRD_W = THIRD_W * 2;  // 32
+    private static final int THIRD_H = GLOW_HEIGHT / 3;  // 12
+    private static final int TWO_THIRD_H = THIRD_H * 2;  // 24
 
     private static final int MAX_EDGE_ALPHA = 248;
     private static final float MIN_OUTER_FALLOFF = 0.31f;
@@ -31,12 +31,12 @@ public class FastBlurUtils {
     // Порог среднего изменения по всему периметру для мгновенной реакции на смену сцены
     private static final float SCENE_CUT_MEAN_DIFF = 26.0f;
 
-    // 4-пиксельные мягкие веса отбора вдоль границ кадра (сглаживают тёмные рамки и резкий лайн-арт)
-    private static final float[] EDGE_DEPTH_WEIGHTS = {0.46f, 0.28f, 0.16f, 0.10f};
+    // 3-пиксельные мягкие веса отбора вдоль границ кадра (оптимально для сэмпла 48x27)
+    private static final float[] EDGE_DEPTH_WEIGHTS = {0.50f, 0.32f, 0.18f};
 
-    // Радиусы 2D-диффузии по 96x72 сетке (2 прохода sliding-box ≈ Гаусс без швов между 9 зонами)
-    private static final int DIFFUSE_2D_RADIUS_X = 5;
-    private static final int DIFFUSE_2D_RADIUS_Y = 4;
+    // Радиусы 1-проходной 2D-диффузии по 48x36 сетке (в 8x быстрее 2 проходов по 96x72)
+    private static final int DIFFUSE_2D_RADIUS_X = 3;
+    private static final int DIFFUSE_2D_RADIUS_Y = 2;
 
     // Матрица 4x4 упорядоченного Байер-дизеринга (среднее = 0, диапазон [-0.46875 .. +0.46875])
     private static final int[] BAYER_4X4 = {
@@ -338,21 +338,21 @@ public class FastBlurUtils {
         int vertMidR   = Math.max(3, Math.round(sampleHeight * 0.185f)); // ~10
         int vertFarR   = Math.max(5, Math.round(sampleHeight * 0.35f));  // ~19
 
-        smoothStrip1DBox(topNearR, topNearG, topNearB, sampleWidth, horizNearR, 2);
-        smoothStrip1DBox(topMidR, topMidG, topMidB, sampleWidth, horizMidR, 3);
-        smoothStrip1DBox(topFarR, topFarG, topFarB, sampleWidth, horizFarR, 3);
+        smoothStrip1DBox(topNearR, topNearG, topNearB, sampleWidth, horizNearR, 1);
+        smoothStrip1DBox(topMidR, topMidG, topMidB, sampleWidth, horizMidR, 2);
+        smoothStrip1DBox(topFarR, topFarG, topFarB, sampleWidth, horizFarR, 2);
 
-        smoothStrip1DBox(bottomNearR, bottomNearG, bottomNearB, sampleWidth, horizNearR, 2);
-        smoothStrip1DBox(bottomMidR, bottomMidG, bottomMidB, sampleWidth, horizMidR, 3);
-        smoothStrip1DBox(bottomFarR, bottomFarG, bottomFarB, sampleWidth, horizFarR, 3);
+        smoothStrip1DBox(bottomNearR, bottomNearG, bottomNearB, sampleWidth, horizNearR, 1);
+        smoothStrip1DBox(bottomMidR, bottomMidG, bottomMidB, sampleWidth, horizMidR, 2);
+        smoothStrip1DBox(bottomFarR, bottomFarG, bottomFarB, sampleWidth, horizFarR, 2);
 
-        smoothStrip1DBox(leftNearR, leftNearG, leftNearB, sampleHeight, vertNearR, 2);
-        smoothStrip1DBox(leftMidR, leftMidG, leftMidB, sampleHeight, vertMidR, 3);
-        smoothStrip1DBox(leftFarR, leftFarG, leftFarB, sampleHeight, vertFarR, 3);
+        smoothStrip1DBox(leftNearR, leftNearG, leftNearB, sampleHeight, vertNearR, 1);
+        smoothStrip1DBox(leftMidR, leftMidG, leftMidB, sampleHeight, vertMidR, 2);
+        smoothStrip1DBox(leftFarR, leftFarG, leftFarB, sampleHeight, vertFarR, 2);
 
-        smoothStrip1DBox(rightNearR, rightNearG, rightNearB, sampleHeight, vertNearR, 2);
-        smoothStrip1DBox(rightMidR, rightMidG, rightMidB, sampleHeight, vertMidR, 3);
-        smoothStrip1DBox(rightFarR, rightFarG, rightFarB, sampleHeight, vertFarR, 3);
+        smoothStrip1DBox(rightNearR, rightNearG, rightNearB, sampleHeight, vertNearR, 1);
+        smoothStrip1DBox(rightMidR, rightMidG, rightMidB, sampleHeight, vertMidR, 2);
+        smoothStrip1DBox(rightFarR, rightFarG, rightFarB, sampleHeight, vertFarR, 2);
 
         calibrateStrip(topNearR, topNearG, topNearB, sampleWidth);
         calibrateStrip(topMidR, topMidG, topMidB, sampleWidth);
@@ -607,9 +607,12 @@ public class FastBlurUtils {
             } else {
                 float t = smoothstep(8f, 52f, maxDiff);
                 float baseAlpha = 0.34f + 0.62f * t;
-                alpha = Math.abs(dtScale - 1f) < 0.08f
-                        ? baseAlpha
-                        : (1f - (float) Math.pow(1f - baseAlpha, dtScale));
+                if (Math.abs(dtScale - 1f) < 0.08f) {
+                    alpha = baseAlpha;
+                } else {
+                    float scaled = (baseAlpha * dtScale) / (1f + baseAlpha * (dtScale - 1f));
+                    alpha = Math.max(0.08f, Math.min(0.98f, scaled));
+                }
             }
 
             float inv = 1.0f - alpha;
@@ -820,19 +823,12 @@ public class FastBlurUtils {
     }
 
     /**
-     * Сверхбыстрая 2-проходная сепарабельная 2D-диффузия по всей 96x72 float-сетке.
-     * Свободно проходит через границы 3x3-зон, полностью убирая угловые швы и вытянутые линии.
+     * Сверхбыстрая 1-проходная сепарабельная 2D-диффузия по 48x36 float-сетке (< 0.03 мс).
+     * Растворяет стыки между 3x3-зонами и вытянутые линии без нагрузки на UI-поток.
      */
     private void diffuseGlowGrid2D() {
-        System.arraycopy(gridRawR, 0, gridBlurR, 0, GLOW_PIXELS);
-        System.arraycopy(gridRawG, 0, gridBlurG, 0, GLOW_PIXELS);
-        System.arraycopy(gridRawB, 0, gridBlurB, 0, GLOW_PIXELS);
-
-        // 2 прохода (H -> V -> H -> V): гауссоподобное 2D-ядро с нулевыми аллокациями (< 0.15 мс)
-        for (int pass = 0; pass < 2; pass++) {
-            boxBlur2DHorizontal(gridBlurR, gridBlurG, gridBlurB, gridTmpR, gridTmpG, gridTmpB, DIFFUSE_2D_RADIUS_X);
-            boxBlur2DVertical(gridTmpR, gridTmpG, gridTmpB, gridBlurR, gridBlurG, gridBlurB, DIFFUSE_2D_RADIUS_Y);
-        }
+        boxBlur2DHorizontal(gridRawR, gridRawG, gridRawB, gridTmpR, gridTmpG, gridTmpB, DIFFUSE_2D_RADIUS_X);
+        boxBlur2DVertical(gridTmpR, gridTmpG, gridTmpB, gridBlurR, gridBlurG, gridBlurB, DIFFUSE_2D_RADIUS_Y);
     }
 
     private void boxBlur2DHorizontal(float[] srcR, float[] srcG, float[] srcB,
