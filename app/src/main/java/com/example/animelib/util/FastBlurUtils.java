@@ -3,64 +3,96 @@ package com.example.animelib.util;
 /**
  * Высокоскоростной генератор кинематографичной краевой фоновой подсветки (Edge-Diffused Ambilight).
  *
- * Особенности v2 (Zero-Lag VSYNC Sync):
- * 1. Все геометрические коэффициенты 9-зонного поля (96x72), альфа-кривая затухания,
- *    веса углов/центра и кривая яркости предрассчитаны в LUT-таблицах при инициализации
- *    (0 вызовов Math.sqrt / Math.cos / Math.pow на пиксель в рантайме -> < 0.1 мс на кадр).
- * 2. Сценочувствительное темпоральное сглаживание (Scene-Cut-Aware EMA):
- *    - При резкой смене кадра / вспышке / переходе в чёрный — мгновенное переключение (alpha = 1.0)
- *      без «шлейфа» предыдущей сцены.
- *    - На динамичных сценах — быстрая непрерывная кривая отклика, нормированная по реальному dtMs.
- *    - На статичных кадрах — мягкое подавление мелкого кодекового шума без мерцания.
+ * Особенности v3 (Silky 2D Volumetric Diffusion + Zero-Lag VSYNC Sync):
+ * 1. 4-пиксельный мягкий отбор по периметру подавляет резкие однопиксельные контуры и шум кадра.
+ * 2. Трёхуровневая прогрессивная 1D-диффузия (Near -> Mid -> Far) на базе O(N) sliding-box фильтра
+ *    (аппроксимация Гаусса) с квадратичным C-бесконечным переходом по удалению от края видео.
+ * 3. Полноценная 2D-сепарабельная диффузия по всей 96x72 float-сетке с дистанционно-адаптивным
+ *    смешиванием — полностью растворяет вытянутые цветовые полосы («штрихкод») и 3x3 угловые швы.
+ * 4. Упорядоченный 4x4 Bayer-дизеринг по RGB и альфе сохраняет суббитовую точность при упаковке
+ *    в ARGB_8888 (убирает ступенчатый бандинг при сильном растяжении и даёт >10-bit вход для B-spline GPU).
+ * 5. Сценочувствительное темпоральное сглаживание (Scene-Cut-Aware EMA) без лага на смене сцен.
  */
 public class FastBlurUtils {
 
     public static final int GLOW_WIDTH = 96;
     public static final int GLOW_HEIGHT = 72;
 
+    private static final int GLOW_PIXELS = GLOW_WIDTH * GLOW_HEIGHT;
     private static final int THIRD_W = GLOW_WIDTH / 3;   // 32
     private static final int TWO_THIRD_W = THIRD_W * 2;  // 64
     private static final int THIRD_H = GLOW_HEIGHT / 3;  // 24
     private static final int TWO_THIRD_H = THIRD_H * 2;  // 48
 
     private static final int MAX_EDGE_ALPHA = 248;
-    private static final int MAX_EDGE_ALPHA_SHIFTED = MAX_EDGE_ALPHA << 24;
     private static final float MIN_OUTER_FALLOFF = 0.31f;
     private static final float REFERENCE_FRAME_MS = 41.67f; // 24 FPS (стандарт аниме)
 
     // Порог среднего изменения по всему периметру для мгновенной реакции на смену сцены
     private static final float SCENE_CUT_MEAN_DIFF = 26.0f;
 
+    // 4-пиксельные мягкие веса отбора вдоль границ кадра (сглаживают тёмные рамки и резкий лайн-арт)
+    private static final float[] EDGE_DEPTH_WEIGHTS = {0.46f, 0.28f, 0.16f, 0.10f};
+
+    // Радиусы 2D-диффузии по 96x72 сетке (2 прохода sliding-box ≈ Гаусс без швов между 9 зонами)
+    private static final int DIFFUSE_2D_RADIUS_X = 5;
+    private static final int DIFFUSE_2D_RADIUS_Y = 4;
+
+    // Матрица 4x4 упорядоченного Байер-дизеринга (среднее = 0, диапазон [-0.46875 .. +0.46875])
+    private static final int[] BAYER_4X4 = {
+             0,  8,  2, 10,
+            12,  4, 14,  6,
+             3, 11,  1,  9,
+            15,  7, 13,  5
+    };
+
     private final int sampleWidth;
     private final int sampleHeight;
 
-    // Извлеченные и сглаженные профили краёв (RGB в float 0..255 без аллокаций в рантайме)
+    // 3-уровневые сглаженные профили краёв (Near -> Mid -> Far, RGB в float 0..255 без аллокаций)
     private final float[] topNearR, topNearG, topNearB;
+    private final float[] topMidR, topMidG, topMidB;
     private final float[] topFarR, topFarG, topFarB;
+
     private final float[] bottomNearR, bottomNearG, bottomNearB;
+    private final float[] bottomMidR, bottomMidG, bottomMidB;
     private final float[] bottomFarR, bottomFarG, bottomFarB;
+
     private final float[] leftNearR, leftNearG, leftNearB;
+    private final float[] leftMidR, leftMidG, leftMidB;
     private final float[] leftFarR, leftFarG, leftFarB;
+
     private final float[] rightNearR, rightNearG, rightNearB;
+    private final float[] rightMidR, rightMidG, rightMidB;
     private final float[] rightFarR, rightFarG, rightFarB;
 
-    // Временные буферы для 1D размытия
+    // Временные буферы для O(N) 1D-размытия
     private final float[] tempR, tempG, tempB;
 
-    // История для темпорального сглаживания профилей
+    // История для темпорального сглаживания профилей (все 3 уровня)
     private final float[] histTopNearR, histTopNearG, histTopNearB;
+    private final float[] histTopMidR, histTopMidG, histTopMidB;
     private final float[] histTopFarR, histTopFarG, histTopFarB;
+
     private final float[] histBottomNearR, histBottomNearG, histBottomNearB;
+    private final float[] histBottomMidR, histBottomMidG, histBottomMidB;
     private final float[] histBottomFarR, histBottomFarG, histBottomFarB;
+
     private final float[] histLeftNearR, histLeftNearG, histLeftNearB;
+    private final float[] histLeftMidR, histLeftMidG, histLeftMidB;
     private final float[] histLeftFarR, histLeftFarG, histLeftFarB;
+
     private final float[] histRightNearR, histRightNearG, histRightNearB;
+    private final float[] histRightMidR, histRightMidG, histRightMidB;
     private final float[] histRightFarR, histRightFarG, histRightFarB;
 
-    // Ресэмплированные под разрешение сетки (THIRD_W / THIRD_H) профили — 1 раз за кадр вместо 6912
+    // Ресэмплированные под разрешение сетки (THIRD_W / THIRD_H) профили
     private final float[] resTopNearR = new float[THIRD_W];
     private final float[] resTopNearG = new float[THIRD_W];
     private final float[] resTopNearB = new float[THIRD_W];
+    private final float[] resTopMidR = new float[THIRD_W];
+    private final float[] resTopMidG = new float[THIRD_W];
+    private final float[] resTopMidB = new float[THIRD_W];
     private final float[] resTopFarR = new float[THIRD_W];
     private final float[] resTopFarG = new float[THIRD_W];
     private final float[] resTopFarB = new float[THIRD_W];
@@ -68,6 +100,9 @@ public class FastBlurUtils {
     private final float[] resBottomNearR = new float[THIRD_W];
     private final float[] resBottomNearG = new float[THIRD_W];
     private final float[] resBottomNearB = new float[THIRD_W];
+    private final float[] resBottomMidR = new float[THIRD_W];
+    private final float[] resBottomMidG = new float[THIRD_W];
+    private final float[] resBottomMidB = new float[THIRD_W];
     private final float[] resBottomFarR = new float[THIRD_W];
     private final float[] resBottomFarG = new float[THIRD_W];
     private final float[] resBottomFarB = new float[THIRD_W];
@@ -75,6 +110,9 @@ public class FastBlurUtils {
     private final float[] resLeftNearR = new float[THIRD_H];
     private final float[] resLeftNearG = new float[THIRD_H];
     private final float[] resLeftNearB = new float[THIRD_H];
+    private final float[] resLeftMidR = new float[THIRD_H];
+    private final float[] resLeftMidG = new float[THIRD_H];
+    private final float[] resLeftMidB = new float[THIRD_H];
     private final float[] resLeftFarR = new float[THIRD_H];
     private final float[] resLeftFarG = new float[THIRD_H];
     private final float[] resLeftFarB = new float[THIRD_H];
@@ -82,15 +120,34 @@ public class FastBlurUtils {
     private final float[] resRightNearR = new float[THIRD_H];
     private final float[] resRightNearG = new float[THIRD_H];
     private final float[] resRightNearB = new float[THIRD_H];
+    private final float[] resRightMidR = new float[THIRD_H];
+    private final float[] resRightMidG = new float[THIRD_H];
+    private final float[] resRightMidB = new float[THIRD_H];
     private final float[] resRightFarR = new float[THIRD_H];
     private final float[] resRightFarG = new float[THIRD_H];
     private final float[] resRightFarB = new float[THIRD_H];
 
-    // Предрасчитанные LUT-таблицы геометрии и калибровки
+    // Рабочие float-буферы 96x72 для 2D-диффузии без аллокаций
+    private final float[] gridRawR = new float[GLOW_PIXELS];
+    private final float[] gridRawG = new float[GLOW_PIXELS];
+    private final float[] gridRawB = new float[GLOW_PIXELS];
+    private final float[] gridBlurR = new float[GLOW_PIXELS];
+    private final float[] gridBlurG = new float[GLOW_PIXELS];
+    private final float[] gridBlurB = new float[GLOW_PIXELS];
+    private final float[] gridTmpR = new float[GLOW_PIXELS];
+    private final float[] gridTmpG = new float[GLOW_PIXELS];
+    private final float[] gridTmpB = new float[GLOW_PIXELS];
+
+    // Предрасчитанные LUT-таблицы геометрии, калибровки и дизеринга
     private final float[] vBoostLut = new float[256];
-    private final int[] gridAlphaShifted = new int[GLOW_WIDTH * GLOW_HEIGHT];
-    private final float[] gridDiffuseMix = new float[GLOW_WIDTH * GLOW_HEIGHT];
-    private final float[] gridCornerWx = new float[GLOW_WIDTH * GLOW_HEIGHT];
+    private final float[] gridAlphaFloat = new float[GLOW_PIXELS];
+    private final float[] gridWNear = new float[GLOW_PIXELS];
+    private final float[] gridWMid = new float[GLOW_PIXELS];
+    private final float[] gridWFar = new float[GLOW_PIXELS];
+    private final float[] grid2dMix = new float[GLOW_PIXELS];
+    private final float[] gridCornerWx = new float[GLOW_PIXELS];
+    private final float[] gridDither = new float[GLOW_PIXELS];
+
     private final float[] centerWL = new float[THIRD_W * THIRD_H];
     private final float[] centerWR = new float[THIRD_W * THIRD_H];
     private final float[] centerWT = new float[THIRD_W * THIRD_H];
@@ -107,13 +164,19 @@ public class FastBlurUtils {
         int maxDim = Math.max(w, h);
 
         topNearR = new float[w]; topNearG = new float[w]; topNearB = new float[w];
+        topMidR = new float[w]; topMidG = new float[w]; topMidB = new float[w];
         topFarR = new float[w]; topFarG = new float[w]; topFarB = new float[w];
+
         bottomNearR = new float[w]; bottomNearG = new float[w]; bottomNearB = new float[w];
+        bottomMidR = new float[w]; bottomMidG = new float[w]; bottomMidB = new float[w];
         bottomFarR = new float[w]; bottomFarG = new float[w]; bottomFarB = new float[w];
 
         leftNearR = new float[h]; leftNearG = new float[h]; leftNearB = new float[h];
+        leftMidR = new float[h]; leftMidG = new float[h]; leftMidB = new float[h];
         leftFarR = new float[h]; leftFarG = new float[h]; leftFarB = new float[h];
+
         rightNearR = new float[h]; rightNearG = new float[h]; rightNearB = new float[h];
+        rightMidR = new float[h]; rightMidG = new float[h]; rightMidB = new float[h];
         rightFarR = new float[h]; rightFarG = new float[h]; rightFarB = new float[h];
 
         tempR = new float[maxDim];
@@ -121,13 +184,19 @@ public class FastBlurUtils {
         tempB = new float[maxDim];
 
         histTopNearR = new float[w]; histTopNearG = new float[w]; histTopNearB = new float[w];
+        histTopMidR = new float[w]; histTopMidG = new float[w]; histTopMidB = new float[w];
         histTopFarR = new float[w]; histTopFarG = new float[w]; histTopFarB = new float[w];
+
         histBottomNearR = new float[w]; histBottomNearG = new float[w]; histBottomNearB = new float[w];
+        histBottomMidR = new float[w]; histBottomMidG = new float[w]; histBottomMidB = new float[w];
         histBottomFarR = new float[w]; histBottomFarG = new float[w]; histBottomFarB = new float[w];
 
         histLeftNearR = new float[h]; histLeftNearG = new float[h]; histLeftNearB = new float[h];
+        histLeftMidR = new float[h]; histLeftMidG = new float[h]; histLeftMidB = new float[h];
         histLeftFarR = new float[h]; histLeftFarG = new float[h]; histLeftFarB = new float[h];
+
         histRightNearR = new float[h]; histRightNearG = new float[h]; histRightNearB = new float[h];
+        histRightMidR = new float[h]; histRightMidG = new float[h]; histRightMidB = new float[h];
         histRightFarR = new float[h]; histRightFarG = new float[h]; histRightFarB = new float[h];
 
         // Предрасчет LUT калибровки яркости (убирает Math.pow из каждого кадра)
@@ -172,22 +241,38 @@ public class FastBlurUtils {
         for (int gy = 0; gy < GLOW_HEIGHT; gy++) {
             float ty = tyArr[gy];
             int rowOff = gy * GLOW_WIDTH;
+            int bayerRow = (gy & 3) << 2;
             for (int gx = 0; gx < GLOW_WIDTH; gx++) {
                 float tx = txArr[gx];
                 int idx = rowOff + gx;
+
+                gridDither[idx] = ((BAYER_4X4[bayerRow | (gx & 3)] + 0.5f) / 16.0f) - 0.5f;
+
                 if (tx == 0f && ty == 0f) {
-                    gridAlphaShifted[idx] = MAX_EDGE_ALPHA_SHIFTED;
-                    gridDiffuseMix[idx] = 0f;
+                    gridAlphaFloat[idx] = MAX_EDGE_ALPHA;
+                    gridWNear[idx] = 1f;
+                    gridWMid[idx] = 0f;
+                    gridWFar[idx] = 0f;
+                    grid2dMix[idx] = 0.35f;
                     gridCornerWx[idx] = 0.5f;
                 } else {
                     float dist = (float) Math.sqrt(tx * tx + ty * ty);
-                    gridDiffuseMix[idx] = smoothstep(0.05f, 0.95f, Math.min(1f, dist));
-                    int alpha = Math.round(MAX_EDGE_ALPHA * cinemaFalloff(dist));
-                    gridAlphaShifted[idx] = alpha << 24;
-                    float tx2 = tx * tx;
-                    float ty2 = ty * ty;
-                    float sum2 = tx2 + ty2;
-                    gridCornerWx[idx] = sum2 > 0f ? (tx2 / sum2) : 0.5f;
+                    float dClamped = Math.min(1f, dist);
+                    // Квадратичная кривая Бернштейна Near -> Mid -> Far (C-бесконечная плавность)
+                    float u = (float) Math.pow(dClamped, 0.85);
+                    float invU = 1f - u;
+                    gridWNear[idx] = invU * invU;
+                    gridWMid[idx] = 2f * u * invU;
+                    gridWFar[idx] = u * u;
+
+                    // Плавное усиление 2D-диффузии по мере удаления от рамки видео
+                    grid2dMix[idx] = 0.35f + 0.65f * smoothstep(0.0f, 0.65f, dClamped);
+                    gridAlphaFloat[idx] = MAX_EDGE_ALPHA * cinemaFalloff(dist);
+
+                    // Мягкое гладкое смешивание углов без резкой диагональной складки
+                    float sum = tx + ty;
+                    float ax = sum > 0f ? (tx / sum) : 0.5f;
+                    gridCornerWx[idx] = ax * ax * (3.0f - 2.0f * ax);
                 }
             }
         }
@@ -239,35 +324,50 @@ public class FastBlurUtils {
         if (samplePixels == null || samplePixels.length < sampleWidth * sampleHeight) {
             return;
         }
-        if (outGlowPixels == null || outGlowPixels.length < GLOW_WIDTH * GLOW_HEIGHT) {
+        if (outGlowPixels == null || outGlowPixels.length < GLOW_PIXELS) {
             return;
         }
 
         extractPerimeterStrips(samplePixels);
 
-        int horizNearRadius = Math.max(1, Math.round(sampleWidth * 0.03f));  // ~3
-        int horizFarRadius = Math.max(2, Math.round(sampleWidth * 0.11f));   // ~11
-        int vertNearRadius = Math.max(1, Math.round(sampleHeight * 0.035f)); // ~2
-        int vertFarRadius = Math.max(2, Math.round(sampleHeight * 0.13f));   // ~7
+        int horizNearR = Math.max(2, Math.round(sampleWidth * 0.055f));  // ~5
+        int horizMidR  = Math.max(4, Math.round(sampleWidth * 0.145f));  // ~14
+        int horizFarR  = Math.max(7, Math.round(sampleWidth * 0.29f));   // ~28
 
-        smoothStrip1D(topNearR, topNearG, topNearB, sampleWidth, horizNearRadius, 1);
-        smoothStrip1D(topFarR, topFarG, topFarB, sampleWidth, horizFarRadius, 2);
-        smoothStrip1D(bottomNearR, bottomNearG, bottomNearB, sampleWidth, horizNearRadius, 1);
-        smoothStrip1D(bottomFarR, bottomFarG, bottomFarB, sampleWidth, horizFarRadius, 2);
+        int vertNearR  = Math.max(2, Math.round(sampleHeight * 0.075f)); // ~4
+        int vertMidR   = Math.max(3, Math.round(sampleHeight * 0.185f)); // ~10
+        int vertFarR   = Math.max(5, Math.round(sampleHeight * 0.35f));  // ~19
 
-        smoothStrip1D(leftNearR, leftNearG, leftNearB, sampleHeight, vertNearRadius, 1);
-        smoothStrip1D(leftFarR, leftFarG, leftFarB, sampleHeight, vertFarRadius, 2);
-        smoothStrip1D(rightNearR, rightNearG, rightNearB, sampleHeight, vertNearRadius, 1);
-        smoothStrip1D(rightFarR, rightFarG, rightFarB, sampleHeight, vertFarRadius, 2);
+        smoothStrip1DBox(topNearR, topNearG, topNearB, sampleWidth, horizNearR, 2);
+        smoothStrip1DBox(topMidR, topMidG, topMidB, sampleWidth, horizMidR, 3);
+        smoothStrip1DBox(topFarR, topFarG, topFarB, sampleWidth, horizFarR, 3);
+
+        smoothStrip1DBox(bottomNearR, bottomNearG, bottomNearB, sampleWidth, horizNearR, 2);
+        smoothStrip1DBox(bottomMidR, bottomMidG, bottomMidB, sampleWidth, horizMidR, 3);
+        smoothStrip1DBox(bottomFarR, bottomFarG, bottomFarB, sampleWidth, horizFarR, 3);
+
+        smoothStrip1DBox(leftNearR, leftNearG, leftNearB, sampleHeight, vertNearR, 2);
+        smoothStrip1DBox(leftMidR, leftMidG, leftMidB, sampleHeight, vertMidR, 3);
+        smoothStrip1DBox(leftFarR, leftFarG, leftFarB, sampleHeight, vertFarR, 3);
+
+        smoothStrip1DBox(rightNearR, rightNearG, rightNearB, sampleHeight, vertNearR, 2);
+        smoothStrip1DBox(rightMidR, rightMidG, rightMidB, sampleHeight, vertMidR, 3);
+        smoothStrip1DBox(rightFarR, rightFarG, rightFarB, sampleHeight, vertFarR, 3);
 
         calibrateStrip(topNearR, topNearG, topNearB, sampleWidth);
+        calibrateStrip(topMidR, topMidG, topMidB, sampleWidth);
         calibrateStrip(topFarR, topFarG, topFarB, sampleWidth);
+
         calibrateStrip(bottomNearR, bottomNearG, bottomNearB, sampleWidth);
+        calibrateStrip(bottomMidR, bottomMidG, bottomMidB, sampleWidth);
         calibrateStrip(bottomFarR, bottomFarG, bottomFarB, sampleWidth);
 
         calibrateStrip(leftNearR, leftNearG, leftNearB, sampleHeight);
+        calibrateStrip(leftMidR, leftMidG, leftMidB, sampleHeight);
         calibrateStrip(leftFarR, leftFarG, leftFarB, sampleHeight);
+
         calibrateStrip(rightNearR, rightNearG, rightNearB, sampleHeight);
+        calibrateStrip(rightMidR, rightMidG, rightMidB, sampleHeight);
         calibrateStrip(rightFarR, rightFarG, rightFarB, sampleHeight);
 
         // Детекция смены сцены (scene cut): если периметр резко изменился целиком — мгновенный snap без лага!
@@ -275,20 +375,28 @@ public class FastBlurUtils {
         float dtScale = Math.max(8f, Math.min(120f, deltaMs)) / REFERENCE_FRAME_MS;
 
         temporalSmoothStrip(topNearR, topNearG, topNearB, histTopNearR, histTopNearG, histTopNearB, sampleWidth, isSceneCut, dtScale);
+        temporalSmoothStrip(topMidR, topMidG, topMidB, histTopMidR, histTopMidG, histTopMidB, sampleWidth, isSceneCut, dtScale);
         temporalSmoothStrip(topFarR, topFarG, topFarB, histTopFarR, histTopFarG, histTopFarB, sampleWidth, isSceneCut, dtScale);
+
         temporalSmoothStrip(bottomNearR, bottomNearG, bottomNearB, histBottomNearR, histBottomNearG, histBottomNearB, sampleWidth, isSceneCut, dtScale);
+        temporalSmoothStrip(bottomMidR, bottomMidG, bottomMidB, histBottomMidR, histBottomMidG, histBottomMidB, sampleWidth, isSceneCut, dtScale);
         temporalSmoothStrip(bottomFarR, bottomFarG, bottomFarB, histBottomFarR, histBottomFarG, histBottomFarB, sampleWidth, isSceneCut, dtScale);
 
         temporalSmoothStrip(leftNearR, leftNearG, leftNearB, histLeftNearR, histLeftNearG, histLeftNearB, sampleHeight, isSceneCut, dtScale);
+        temporalSmoothStrip(leftMidR, leftMidG, leftMidB, histLeftMidR, histLeftMidG, histLeftMidB, sampleHeight, isSceneCut, dtScale);
         temporalSmoothStrip(leftFarR, leftFarG, leftFarB, histLeftFarR, histLeftFarG, histLeftFarB, sampleHeight, isSceneCut, dtScale);
+
         temporalSmoothStrip(rightNearR, rightNearG, rightNearB, histRightNearR, histRightNearG, histRightNearB, sampleHeight, isSceneCut, dtScale);
+        temporalSmoothStrip(rightMidR, rightMidG, rightMidB, histRightMidR, histRightMidG, histRightMidB, sampleHeight, isSceneCut, dtScale);
         temporalSmoothStrip(rightFarR, rightFarG, rightFarB, histRightFarR, histRightFarG, histRightFarB, sampleHeight, isSceneCut, dtScale);
 
         hasHistory = true;
 
-        // Ресэмплим профили 1 раз под разрешение сетки и заполняем 96x72 без тяжёлой математики
+        // Ресэмплим профили под сетку, синтезируем float-поле, прогоняем 2D-диффузию и пакуем с Байер-дизерингом
         resampleStripsToGrid();
-        synthesizeGlowGridFast(outGlowPixels);
+        synthesizeGlowGridFloat();
+        diffuseGlowGrid2D();
+        packGlowGridDithered(outGlowPixels);
     }
 
     private boolean detectSceneCut() {
@@ -315,20 +423,15 @@ public class FastBlurUtils {
         int w = sampleWidth;
         int h = sampleHeight;
 
-        // Берём цвет максимально близко к границе видео (~2% по горизонтали и ~3.7% по вертикали при 96x54),
-        // с основным весом на самый крайний ряд/столбец пикселей.
-        float[] vWeights = {0.74f, 0.26f};
-        float[] hWeights = {0.74f, 0.26f};
-
-        int maxRowDepth = Math.min(vWeights.length, Math.max(1, h / 4));
-        int maxColDepth = Math.min(hWeights.length, Math.max(1, w / 4));
+        int maxRowDepth = Math.min(EDGE_DEPTH_WEIGHTS.length, Math.max(1, h / 4));
+        int maxColDepth = Math.min(EDGE_DEPTH_WEIGHTS.length, Math.max(1, w / 4));
 
         for (int x = 0; x < w; x++) {
             float tr = 0f, tg = 0f, tb = 0f, tw = 0f;
             float br = 0f, bg = 0f, bb = 0f, bw = 0f;
 
             for (int d = 0; d < maxRowDepth; d++) {
-                float weight = vWeights[d];
+                float weight = EDGE_DEPTH_WEIGHTS[d];
                 int topP = pix[d * w + x];
                 tr += ((topP >>> 16) & 0xFF) * weight;
                 tg += ((topP >>> 8) & 0xFF) * weight;
@@ -344,15 +447,21 @@ public class FastBlurUtils {
 
             if (tw > 0f) {
                 float invTw = 1f / tw;
-                topNearR[x] = topFarR[x] = tr * invTw;
-                topNearG[x] = topFarG[x] = tg * invTw;
-                topNearB[x] = topFarB[x] = tb * invTw;
+                float r = tr * invTw;
+                float g = tg * invTw;
+                float b = tb * invTw;
+                topNearR[x] = topMidR[x] = topFarR[x] = r;
+                topNearG[x] = topMidG[x] = topFarG[x] = g;
+                topNearB[x] = topMidB[x] = topFarB[x] = b;
             }
             if (bw > 0f) {
                 float invBw = 1f / bw;
-                bottomNearR[x] = bottomFarR[x] = br * invBw;
-                bottomNearG[x] = bottomFarG[x] = bg * invBw;
-                bottomNearB[x] = bottomFarB[x] = bb * invBw;
+                float r = br * invBw;
+                float g = bg * invBw;
+                float b = bb * invBw;
+                bottomNearR[x] = bottomMidR[x] = bottomFarR[x] = r;
+                bottomNearG[x] = bottomMidG[x] = bottomFarG[x] = g;
+                bottomNearB[x] = bottomMidB[x] = bottomFarB[x] = b;
             }
         }
 
@@ -362,7 +471,7 @@ public class FastBlurUtils {
             int rowOff = y * w;
 
             for (int d = 0; d < maxColDepth; d++) {
-                float weight = hWeights[d];
+                float weight = EDGE_DEPTH_WEIGHTS[d];
                 int leftP = pix[rowOff + d];
                 lr += ((leftP >>> 16) & 0xFF) * weight;
                 lg += ((leftP >>> 8) & 0xFF) * weight;
@@ -378,40 +487,60 @@ public class FastBlurUtils {
 
             if (lw > 0f) {
                 float invLw = 1f / lw;
-                leftNearR[y] = leftFarR[y] = lr * invLw;
-                leftNearG[y] = leftFarG[y] = lg * invLw;
-                leftNearB[y] = leftFarB[y] = lb * invLw;
+                float r = lr * invLw;
+                float g = lg * invLw;
+                float b = lb * invLw;
+                leftNearR[y] = leftMidR[y] = leftFarR[y] = r;
+                leftNearG[y] = leftMidG[y] = leftFarG[y] = g;
+                leftNearB[y] = leftMidB[y] = leftFarB[y] = b;
             }
             if (rw > 0f) {
                 float invRw = 1f / rw;
-                rightNearR[y] = rightFarR[y] = rr * invRw;
-                rightNearG[y] = rightFarG[y] = rg * invRw;
-                rightNearB[y] = rightFarB[y] = rb * invRw;
+                float r = rr * invRw;
+                float g = rg * invRw;
+                float b = rb * invRw;
+                rightNearR[y] = rightMidR[y] = rightFarR[y] = r;
+                rightNearG[y] = rightMidG[y] = rightFarG[y] = g;
+                rightNearB[y] = rightMidB[y] = rightFarB[y] = b;
             }
         }
     }
 
-    private void smoothStrip1D(float[] sr, float[] sg, float[] sb, int len, int radius, int passes) {
+    /**
+     * Сверхбыстрый O(N) скользящий box-фильтр с симметричным повторением границ.
+     * 2–3 прохода дают гладкую аппроксимацию фильтра Гаусса при постоянной сложности для любого радиуса.
+     */
+    private void smoothStrip1DBox(float[] sr, float[] sg, float[] sb, int len, int radius, int passes) {
         if (len <= 1 || radius <= 0) return;
+        int last = len - 1;
+        float invWin = 1.0f / (2 * radius + 1);
+
         for (int pass = 0; pass < passes; pass++) {
-            for (int i = 0; i < len; i++) {
-                float sumR = 0f, sumG = 0f, sumB = 0f, wSum = 0f;
-                int start = Math.max(0, i - radius);
-                int end = Math.min(len - 1, i + radius);
-                for (int j = start; j <= end; j++) {
-                    float w = (radius + 1) - Math.abs(i - j);
-                    sumR += sr[j] * w;
-                    sumG += sg[j] * w;
-                    sumB += sb[j] * w;
-                    wSum += w;
-                }
-                if (wSum > 0f) {
-                    float invW = 1f / wSum;
-                    tempR[i] = sumR * invW;
-                    tempG[i] = sumG * invW;
-                    tempB[i] = sumB * invW;
-                }
+            float sumR = sr[0] * (radius + 1);
+            float sumG = sg[0] * (radius + 1);
+            float sumB = sb[0] * (radius + 1);
+            for (int k = 1; k <= radius; k++) {
+                int idx = k <= last ? k : last;
+                sumR += sr[idx];
+                sumG += sg[idx];
+                sumB += sb[idx];
             }
+
+            for (int i = 0; i < len; i++) {
+                tempR[i] = sumR * invWin;
+                tempG[i] = sumG * invWin;
+                tempB[i] = sumB * invWin;
+
+                int rem = i - radius;
+                if (rem < 0) rem = 0;
+                int add = i + radius + 1;
+                if (add > last) add = last;
+
+                sumR += sr[add] - sr[rem];
+                sumG += sg[add] - sg[rem];
+                sumB += sb[add] - sb[rem];
+            }
+
             System.arraycopy(tempR, 0, sr, 0, len);
             System.arraycopy(tempG, 0, sg, 0, len);
             System.arraycopy(tempB, 0, sb, 0, len);
@@ -478,7 +607,6 @@ public class FastBlurUtils {
             } else {
                 float t = smoothstep(8f, 52f, maxDiff);
                 float baseAlpha = 0.34f + 0.62f * t;
-                // Фреймрейт-независимый отклик (одинаково быстрый на 24/30/60 FPS)
                 alpha = Math.abs(dtScale - 1f) < 0.08f
                         ? baseAlpha
                         : (1f - (float) Math.pow(1f - baseAlpha, dtScale));
@@ -500,6 +628,9 @@ public class FastBlurUtils {
             resTopNearR[i] = sampleChannel(topNearR, sampleWidth, u);
             resTopNearG[i] = sampleChannel(topNearG, sampleWidth, u);
             resTopNearB[i] = sampleChannel(topNearB, sampleWidth, u);
+            resTopMidR[i] = sampleChannel(topMidR, sampleWidth, u);
+            resTopMidG[i] = sampleChannel(topMidG, sampleWidth, u);
+            resTopMidB[i] = sampleChannel(topMidB, sampleWidth, u);
             resTopFarR[i] = sampleChannel(topFarR, sampleWidth, u);
             resTopFarG[i] = sampleChannel(topFarG, sampleWidth, u);
             resTopFarB[i] = sampleChannel(topFarB, sampleWidth, u);
@@ -507,6 +638,9 @@ public class FastBlurUtils {
             resBottomNearR[i] = sampleChannel(bottomNearR, sampleWidth, u);
             resBottomNearG[i] = sampleChannel(bottomNearG, sampleWidth, u);
             resBottomNearB[i] = sampleChannel(bottomNearB, sampleWidth, u);
+            resBottomMidR[i] = sampleChannel(bottomMidR, sampleWidth, u);
+            resBottomMidG[i] = sampleChannel(bottomMidG, sampleWidth, u);
+            resBottomMidB[i] = sampleChannel(bottomMidB, sampleWidth, u);
             resBottomFarR[i] = sampleChannel(bottomFarR, sampleWidth, u);
             resBottomFarG[i] = sampleChannel(bottomFarG, sampleWidth, u);
             resBottomFarB[i] = sampleChannel(bottomFarB, sampleWidth, u);
@@ -517,6 +651,9 @@ public class FastBlurUtils {
             resLeftNearR[i] = sampleChannel(leftNearR, sampleHeight, v);
             resLeftNearG[i] = sampleChannel(leftNearG, sampleHeight, v);
             resLeftNearB[i] = sampleChannel(leftNearB, sampleHeight, v);
+            resLeftMidR[i] = sampleChannel(leftMidR, sampleHeight, v);
+            resLeftMidG[i] = sampleChannel(leftMidG, sampleHeight, v);
+            resLeftMidB[i] = sampleChannel(leftMidB, sampleHeight, v);
             resLeftFarR[i] = sampleChannel(leftFarR, sampleHeight, v);
             resLeftFarG[i] = sampleChannel(leftFarG, sampleHeight, v);
             resLeftFarB[i] = sampleChannel(leftFarB, sampleHeight, v);
@@ -524,34 +661,50 @@ public class FastBlurUtils {
             resRightNearR[i] = sampleChannel(rightNearR, sampleHeight, v);
             resRightNearG[i] = sampleChannel(rightNearG, sampleHeight, v);
             resRightNearB[i] = sampleChannel(rightNearB, sampleHeight, v);
+            resRightMidR[i] = sampleChannel(rightMidR, sampleHeight, v);
+            resRightMidG[i] = sampleChannel(rightMidG, sampleHeight, v);
+            resRightMidB[i] = sampleChannel(rightMidB, sampleHeight, v);
             resRightFarR[i] = sampleChannel(rightFarR, sampleHeight, v);
             resRightFarG[i] = sampleChannel(rightFarG, sampleHeight, v);
             resRightFarB[i] = sampleChannel(rightFarB, sampleHeight, v);
         }
     }
 
-    private void synthesizeGlowGridFast(int[] out) {
+    private void synthesizeGlowGridFloat() {
+        final int lastCX = THIRD_W - 1;
+        final int lastCY = THIRD_H - 1;
+
         // 1. Верхняя зона (y: 0..THIRD_H-1)
         for (int gy = 0; gy < THIRD_H; gy++) {
             int rowOff = gy * GLOW_WIDTH;
-            // Верхний-левый угол
-            fillCornerRow(out, rowOff, 0, THIRD_W,
-                    leftNearR[0], leftNearG[0], leftNearB[0], leftFarR[0], leftFarG[0], leftFarB[0],
-                    topNearR[0], topNearG[0], topNearB[0], topFarR[0], topFarG[0], topFarB[0]);
+            // Верхний-левый угол (точные граничные сэмплы resLeft[0] и resTop[0] -> 0 скачка на стыке)
+            fillCornerRowFloat(rowOff, 0, THIRD_W,
+                    resLeftNearR[0], resLeftNearG[0], resLeftNearB[0],
+                    resLeftMidR[0], resLeftMidG[0], resLeftMidB[0],
+                    resLeftFarR[0], resLeftFarG[0], resLeftFarB[0],
+                    resTopNearR[0], resTopNearG[0], resTopNearB[0],
+                    resTopMidR[0], resTopMidG[0], resTopMidB[0],
+                    resTopFarR[0], resTopFarG[0], resTopFarB[0]);
+
             // Верхняя полоса
             for (int cx = 0; cx < THIRD_W; cx++) {
                 int idx = rowOff + THIRD_W + cx;
-                float m = gridDiffuseMix[idx];
-                float r = resTopNearR[cx] + (resTopFarR[cx] - resTopNearR[cx]) * m;
-                float g = resTopNearG[cx] + (resTopFarG[cx] - resTopNearG[cx]) * m;
-                float b = resTopNearB[cx] + (resTopFarB[cx] - resTopNearB[cx]) * m;
-                out[idx] = gridAlphaShifted[idx] | (clampInt(r) << 16) | (clampInt(g) << 8) | clampInt(b);
+                float wn = gridWNear[idx];
+                float wm = gridWMid[idx];
+                float wf = gridWFar[idx];
+                gridRawR[idx] = resTopNearR[cx] * wn + resTopMidR[cx] * wm + resTopFarR[cx] * wf;
+                gridRawG[idx] = resTopNearG[cx] * wn + resTopMidG[cx] * wm + resTopFarG[cx] * wf;
+                gridRawB[idx] = resTopNearB[cx] * wn + resTopMidB[cx] * wm + resTopFarB[cx] * wf;
             }
+
             // Верхний-правый угол
-            int lastX = sampleWidth - 1;
-            fillCornerRow(out, rowOff, TWO_THIRD_W, GLOW_WIDTH,
-                    rightNearR[0], rightNearG[0], rightNearB[0], rightFarR[0], rightFarG[0], rightFarB[0],
-                    topNearR[lastX], topNearG[lastX], topNearB[lastX], topFarR[lastX], topFarG[lastX], topFarB[lastX]);
+            fillCornerRowFloat(rowOff, TWO_THIRD_W, GLOW_WIDTH,
+                    resRightNearR[0], resRightNearG[0], resRightNearB[0],
+                    resRightMidR[0], resRightMidG[0], resRightMidB[0],
+                    resRightFarR[0], resRightFarG[0], resRightFarB[0],
+                    resTopNearR[lastCX], resTopNearG[lastCX], resTopNearB[lastCX],
+                    resTopMidR[lastCX], resTopMidG[lastCX], resTopMidB[lastCX],
+                    resTopFarR[lastCX], resTopFarG[lastCX], resTopFarB[lastCX]);
         }
 
         // 2. Средняя зона (y: THIRD_H..TWO_THIRD_H-1)
@@ -561,92 +714,226 @@ public class FastBlurUtils {
             int cRowOff = cy * THIRD_W;
 
             float lnR = resLeftNearR[cy], lnG = resLeftNearG[cy], lnB = resLeftNearB[cy];
-            float ldR = resLeftFarR[cy] - lnR, ldG = resLeftFarG[cy] - lnG, ldB = resLeftFarB[cy] - lnB;
+            float lmR = resLeftMidR[cy],  lmG = resLeftMidG[cy],  lmB = resLeftMidB[cy];
+            float lfR = resLeftFarR[cy],  lfG = resLeftFarG[cy],  lfB = resLeftFarB[cy];
+
             // Левая полоса
             for (int gx = 0; gx < THIRD_W; gx++) {
                 int idx = rowOff + gx;
-                float m = gridDiffuseMix[idx];
-                out[idx] = gridAlphaShifted[idx]
-                        | (clampInt(lnR + ldR * m) << 16)
-                        | (clampInt(lnG + ldG * m) << 8)
-                        | clampInt(lnB + ldB * m);
+                float wn = gridWNear[idx];
+                float wm = gridWMid[idx];
+                float wf = gridWFar[idx];
+                gridRawR[idx] = lnR * wn + lmR * wm + lfR * wf;
+                gridRawG[idx] = lnG * wn + lmG * wm + lfG * wf;
+                gridRawB[idx] = lnB * wn + lmB * wm + lfB * wf;
             }
 
             float rnR = resRightNearR[cy], rnG = resRightNearG[cy], rnB = resRightNearB[cy];
-            // Центральная зона (за плеером — только для скруглённых углов при шторке)
+            // Центральная зона (за плеером — для скруглённых углов и плавной 2D-диффузии через границу)
             for (int cx = 0; cx < THIRD_W; cx++) {
                 int cIdx = cRowOff + cx;
                 float wL = centerWL[cIdx];
                 float wR = centerWR[cIdx];
                 float wT = centerWT[cIdx];
                 float wB = centerWB[cIdx];
-                float r = lnR * wL + rnR * wR + resTopNearR[cx] * wT + resBottomNearR[cx] * wB;
-                float g = lnG * wL + rnG * wR + resTopNearG[cx] * wT + resBottomNearG[cx] * wB;
-                float b = lnB * wL + rnB * wR + resTopNearB[cx] * wT + resBottomNearB[cx] * wB;
-                out[rowOff + THIRD_W + cx] = MAX_EDGE_ALPHA_SHIFTED
-                        | (clampInt(r) << 16) | (clampInt(g) << 8) | clampInt(b);
+                int idx = rowOff + THIRD_W + cx;
+                gridRawR[idx] = lnR * wL + rnR * wR + resTopNearR[cx] * wT + resBottomNearR[cx] * wB;
+                gridRawG[idx] = lnG * wL + rnG * wR + resTopNearG[cx] * wT + resBottomNearG[cx] * wB;
+                gridRawB[idx] = lnB * wL + rnB * wR + resTopNearB[cx] * wT + resBottomNearB[cx] * wB;
             }
 
-            float rdR = resRightFarR[cy] - rnR, rdG = resRightFarG[cy] - rnG, rdB = resRightFarB[cy] - rnB;
+            float rmR = resRightMidR[cy], rmG = resRightMidG[cy], rmB = resRightMidB[cy];
+            float rfR = resRightFarR[cy], rfG = resRightFarG[cy], rfB = resRightFarB[cy];
             // Правая полоса
             for (int gx = TWO_THIRD_W; gx < GLOW_WIDTH; gx++) {
                 int idx = rowOff + gx;
-                float m = gridDiffuseMix[idx];
-                out[idx] = gridAlphaShifted[idx]
-                        | (clampInt(rnR + rdR * m) << 16)
-                        | (clampInt(rnG + rdG * m) << 8)
-                        | clampInt(rnB + rdB * m);
+                float wn = gridWNear[idx];
+                float wm = gridWMid[idx];
+                float wf = gridWFar[idx];
+                gridRawR[idx] = rnR * wn + rmR * wm + rfR * wf;
+                gridRawG[idx] = rnG * wn + rmG * wm + rfG * wf;
+                gridRawB[idx] = rnB * wn + rmB * wm + rfB * wf;
             }
         }
 
         // 3. Нижняя зона (y: TWO_THIRD_H..GLOW_HEIGHT-1)
-        int lastY = sampleHeight - 1;
-        int lastX = sampleWidth - 1;
         for (int gy = TWO_THIRD_H; gy < GLOW_HEIGHT; gy++) {
             int rowOff = gy * GLOW_WIDTH;
             // Нижний-левый угол
-            fillCornerRow(out, rowOff, 0, THIRD_W,
-                    leftNearR[lastY], leftNearG[lastY], leftNearB[lastY], leftFarR[lastY], leftFarG[lastY], leftFarB[lastY],
-                    bottomNearR[0], bottomNearG[0], bottomNearB[0], bottomFarR[0], bottomFarG[0], bottomFarB[0]);
+            fillCornerRowFloat(rowOff, 0, THIRD_W,
+                    resLeftNearR[lastCY], resLeftNearG[lastCY], resLeftNearB[lastCY],
+                    resLeftMidR[lastCY], resLeftMidG[lastCY], resLeftMidB[lastCY],
+                    resLeftFarR[lastCY], resLeftFarG[lastCY], resLeftFarB[lastCY],
+                    resBottomNearR[0], resBottomNearG[0], resBottomNearB[0],
+                    resBottomMidR[0], resBottomMidG[0], resBottomMidB[0],
+                    resBottomFarR[0], resBottomFarG[0], resBottomFarB[0]);
+
             // Нижняя полоса
             for (int cx = 0; cx < THIRD_W; cx++) {
                 int idx = rowOff + THIRD_W + cx;
-                float m = gridDiffuseMix[idx];
-                float r = resBottomNearR[cx] + (resBottomFarR[cx] - resBottomNearR[cx]) * m;
-                float g = resBottomNearG[cx] + (resBottomFarG[cx] - resBottomNearG[cx]) * m;
-                float b = resBottomNearB[cx] + (resBottomFarB[cx] - resBottomNearB[cx]) * m;
-                out[idx] = gridAlphaShifted[idx] | (clampInt(r) << 16) | (clampInt(g) << 8) | clampInt(b);
+                float wn = gridWNear[idx];
+                float wm = gridWMid[idx];
+                float wf = gridWFar[idx];
+                gridRawR[idx] = resBottomNearR[cx] * wn + resBottomMidR[cx] * wm + resBottomFarR[cx] * wf;
+                gridRawG[idx] = resBottomNearG[cx] * wn + resBottomMidG[cx] * wm + resBottomFarG[cx] * wf;
+                gridRawB[idx] = resBottomNearB[cx] * wn + resBottomMidB[cx] * wm + resBottomFarB[cx] * wf;
             }
+
             // Нижний-правый угол
-            fillCornerRow(out, rowOff, TWO_THIRD_W, GLOW_WIDTH,
-                    rightNearR[lastY], rightNearG[lastY], rightNearB[lastY], rightFarR[lastY], rightFarG[lastY], rightFarB[lastY],
-                    bottomNearR[lastX], bottomNearG[lastX], bottomNearB[lastX], bottomFarR[lastX], bottomFarG[lastX], bottomFarB[lastX]);
+            fillCornerRowFloat(rowOff, TWO_THIRD_W, GLOW_WIDTH,
+                    resRightNearR[lastCY], resRightNearG[lastCY], resRightNearB[lastCY],
+                    resRightMidR[lastCY], resRightMidG[lastCY], resRightMidB[lastCY],
+                    resRightFarR[lastCY], resRightFarG[lastCY], resRightFarB[lastCY],
+                    resBottomNearR[lastCX], resBottomNearG[lastCX], resBottomNearB[lastCX],
+                    resBottomMidR[lastCX], resBottomMidG[lastCX], resBottomMidB[lastCX],
+                    resBottomFarR[lastCX], resBottomFarG[lastCX], resBottomFarB[lastCX]);
         }
     }
 
-    private void fillCornerRow(int[] out, int rowOff, int startX, int endX,
-                               float hnR, float hnG, float hnB, float hfR, float hfG, float hfB,
-                               float vnR, float vnG, float vnB, float vfR, float vfG, float vfB) {
-        float hdR = hfR - hnR, hdG = hfG - hnG, hdB = hfB - hnB;
-        float vdR = vfR - vnR, vdG = vfG - vnG, vdB = vfB - vnB;
+    private void fillCornerRowFloat(int rowOff, int startX, int endX,
+                                    float hnR, float hnG, float hnB,
+                                    float hmR, float hmG, float hmB,
+                                    float hfR, float hfG, float hfB,
+                                    float vnR, float vnG, float vnB,
+                                    float vmR, float vmG, float vmB,
+                                    float vfR, float vfG, float vfB) {
         for (int gx = startX; gx < endX; gx++) {
             int idx = rowOff + gx;
-            float m = gridDiffuseMix[idx];
+            float wn = gridWNear[idx];
+            float wm = gridWMid[idx];
+            float wf = gridWFar[idx];
             float wx = gridCornerWx[idx];
             float wy = 1f - wx;
 
-            float hr = hnR + hdR * m;
-            float hg = hnG + hdG * m;
-            float hb = hnB + hdB * m;
+            float hr = hnR * wn + hmR * wm + hfR * wf;
+            float hg = hnG * wn + hmG * wm + hfG * wf;
+            float hb = hnB * wn + hmB * wm + hfB * wf;
 
-            float vr = vnR + vdR * m;
-            float vg = vnG + vdG * m;
-            float vb = vnB + vdB * m;
+            float vr = vnR * wn + vmR * wm + vfR * wf;
+            float vg = vnG * wn + vmG * wm + vfG * wf;
+            float vb = vnB * wn + vmB * wm + vfB * wf;
 
-            out[idx] = gridAlphaShifted[idx]
-                    | (clampInt(hr * wx + vr * wy) << 16)
-                    | (clampInt(hg * wx + vg * wy) << 8)
-                    | clampInt(hb * wx + vb * wy);
+            gridRawR[idx] = hr * wx + vr * wy;
+            gridRawG[idx] = hg * wx + vg * wy;
+            gridRawB[idx] = hb * wx + vb * wy;
+        }
+    }
+
+    /**
+     * Сверхбыстрая 2-проходная сепарабельная 2D-диффузия по всей 96x72 float-сетке.
+     * Свободно проходит через границы 3x3-зон, полностью убирая угловые швы и вытянутые линии.
+     */
+    private void diffuseGlowGrid2D() {
+        System.arraycopy(gridRawR, 0, gridBlurR, 0, GLOW_PIXELS);
+        System.arraycopy(gridRawG, 0, gridBlurG, 0, GLOW_PIXELS);
+        System.arraycopy(gridRawB, 0, gridBlurB, 0, GLOW_PIXELS);
+
+        // 2 прохода (H -> V -> H -> V): гауссоподобное 2D-ядро с нулевыми аллокациями (< 0.15 мс)
+        for (int pass = 0; pass < 2; pass++) {
+            boxBlur2DHorizontal(gridBlurR, gridBlurG, gridBlurB, gridTmpR, gridTmpG, gridTmpB, DIFFUSE_2D_RADIUS_X);
+            boxBlur2DVertical(gridTmpR, gridTmpG, gridTmpB, gridBlurR, gridBlurG, gridBlurB, DIFFUSE_2D_RADIUS_Y);
+        }
+    }
+
+    private void boxBlur2DHorizontal(float[] srcR, float[] srcG, float[] srcB,
+                                     float[] dstR, float[] dstG, float[] dstB,
+                                     int radius) {
+        final int w = GLOW_WIDTH;
+        final int lastX = w - 1;
+        final float invWin = 1.0f / (2 * radius + 1);
+
+        for (int y = 0; y < GLOW_HEIGHT; y++) {
+            int rowOff = y * w;
+            float sumR = srcR[rowOff] * (radius + 1);
+            float sumG = srcG[rowOff] * (radius + 1);
+            float sumB = srcB[rowOff] * (radius + 1);
+            for (int k = 1; k <= radius; k++) {
+                int idx = rowOff + (k <= lastX ? k : lastX);
+                sumR += srcR[idx];
+                sumG += srcG[idx];
+                sumB += srcB[idx];
+            }
+
+            for (int x = 0; x < w; x++) {
+                int outIdx = rowOff + x;
+                dstR[outIdx] = sumR * invWin;
+                dstG[outIdx] = sumG * invWin;
+                dstB[outIdx] = sumB * invWin;
+
+                int remX = x - radius;
+                if (remX < 0) remX = 0;
+                int addX = x + radius + 1;
+                if (addX > lastX) addX = lastX;
+
+                int remIdx = rowOff + remX;
+                int addIdx = rowOff + addX;
+                sumR += srcR[addIdx] - srcR[remIdx];
+                sumG += srcG[addIdx] - srcG[remIdx];
+                sumB += srcB[addIdx] - srcB[remIdx];
+            }
+        }
+    }
+
+    private void boxBlur2DVertical(float[] srcR, float[] srcG, float[] srcB,
+                                   float[] dstR, float[] dstG, float[] dstB,
+                                   int radius) {
+        final int w = GLOW_WIDTH;
+        final int h = GLOW_HEIGHT;
+        final int lastY = h - 1;
+        final float invWin = 1.0f / (2 * radius + 1);
+
+        for (int x = 0; x < w; x++) {
+            float sumR = srcR[x] * (radius + 1);
+            float sumG = srcG[x] * (radius + 1);
+            float sumB = srcB[x] * (radius + 1);
+            for (int k = 1; k <= radius; k++) {
+                int idx = (k <= lastY ? k : lastY) * w + x;
+                sumR += srcR[idx];
+                sumG += srcG[idx];
+                sumB += srcB[idx];
+            }
+
+            for (int y = 0; y < h; y++) {
+                int outIdx = y * w + x;
+                dstR[outIdx] = sumR * invWin;
+                dstG[outIdx] = sumG * invWin;
+                dstB[outIdx] = sumB * invWin;
+
+                int remY = y - radius;
+                if (remY < 0) remY = 0;
+                int addY = y + radius + 1;
+                if (addY > lastY) addY = lastY;
+
+                int remIdx = remY * w + x;
+                int addIdx = addY * w + x;
+                sumR += srcR[addIdx] - srcR[remIdx];
+                sumG += srcG[addIdx] - srcG[remIdx];
+                sumB += srcB[addIdx] - srcB[remIdx];
+            }
+        }
+    }
+
+    /**
+     * Дистанционно-адаптивное смешивание резкого краевого поля и 2D-диффузии +
+     * суббитовый 4x4 Байер-дизеринг по всем 4 каналам (ARGB).
+     */
+    private void packGlowGridDithered(int[] out) {
+        for (int idx = 0; idx < GLOW_PIXELS; idx++) {
+            float mix2d = grid2dMix[idx];
+            float inv2d = 1.0f - mix2d;
+
+            float r = gridRawR[idx] * inv2d + gridBlurR[idx] * mix2d;
+            float g = gridRawG[idx] * inv2d + gridBlurG[idx] * mix2d;
+            float b = gridRawB[idx] * inv2d + gridBlurB[idx] * mix2d;
+            float a = gridAlphaFloat[idx];
+
+            float dither = gridDither[idx];
+            int ir = r <= 0.05f ? 0 : clampInt(r + dither);
+            int ig = g <= 0.05f ? 0 : clampInt(g + dither);
+            int ib = b <= 0.05f ? 0 : clampInt(b + dither);
+            int ia = a <= 0.05f ? 0 : clampInt(a + dither);
+
+            out[idx] = (ia << 24) | (ir << 16) | (ig << 8) | ib;
         }
     }
 

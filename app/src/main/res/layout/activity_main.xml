@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+    <com.example.animelib.ui.WebViewSwipeRefreshLayout
         android:id="@+id/swipeRefreshLayout"
         android:background="?attr/statusBarColor"
         android:fitsSystemWindows="true"
@@ -99,7 +99,7 @@
 
         </FrameLayout>
 
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+    </com.example.animelib.ui.WebViewSwipeRefreshLayout>
 
     <!-- Initial App Launch WebView Splash Screen Overlay -->
     <FrameLayout
