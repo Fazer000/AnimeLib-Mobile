@@ -131,10 +131,9 @@ public class LandscapeEpisodeNumpadView {
         }
     }
 
-    private void setTransitionLayerActive(boolean active) {
-        int desiredLayer = active ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
-        if (rootView.getLayerType() != desiredLayer) {
-            rootView.setLayerType(desiredLayer, null);
+    private void setTransitionFrameRateActive(boolean active) {
+        if (rootView.getLayerType() != View.LAYER_TYPE_NONE) {
+            rootView.setLayerType(View.LAYER_TYPE_NONE, null);
         }
         PlayerBackdropBlurManager.setPreferredHighFrameRate(rootView, active);
     }
@@ -170,9 +169,7 @@ public class LandscapeEpisodeNumpadView {
         rootView.setScaleX(0.94f);
         rootView.setScaleY(0.94f);
         rootView.setTranslationY(dpToPx(rootView.getContext(), 14f));
-        // Аппаратный слой на время 160мс анимации исключает пересчёт AGSL-шейдера
-        // на ~400K пикселях и пересоздание alpha-FBO на каждом кадре.
-        setTransitionLayerActive(true);
+        setTransitionFrameRateActive(true);
         rootView.animate()
                 .alpha(1f)
                 .scaleX(1f)
@@ -182,8 +179,7 @@ public class LandscapeEpisodeNumpadView {
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(() -> {
                     if (myGen != animGeneration) return;
-                    setTransitionLayerActive(false);
-                    rootView.invalidate();
+                    setTransitionFrameRateActive(false);
                 })
                 .start();
     }
@@ -198,7 +194,7 @@ public class LandscapeEpisodeNumpadView {
         cancelChildRipples();
         if (immediate) {
             isHiding = false;
-            setTransitionLayerActive(false);
+            setTransitionFrameRateActive(false);
             rootView.setVisibility(View.GONE);
             rootView.setAlpha(1f);
             rootView.setScaleX(1f);
@@ -207,7 +203,7 @@ public class LandscapeEpisodeNumpadView {
             return;
         }
         isHiding = true;
-        setTransitionLayerActive(true);
+        setTransitionFrameRateActive(true);
         rootView.animate()
                 .alpha(0f)
                 .scaleX(0.95f)
@@ -218,7 +214,7 @@ public class LandscapeEpisodeNumpadView {
                 .withEndAction(() -> {
                     if (myGen != animGeneration) return;
                     isHiding = false;
-                    setTransitionLayerActive(false);
+                    setTransitionFrameRateActive(false);
                     if (!isVisible) {
                         cancelChildRipples();
                         rootView.setVisibility(View.GONE);

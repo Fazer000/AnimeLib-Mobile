@@ -1094,13 +1094,6 @@ public class VideoPlayerActivity extends AppCompatActivity {
             ambientLightManager.setDataSourceFactory(httpDataSourceFactory);
         }
         ambientLightManager.setEnabled(enableAmbientLight);
-        if (backdropBlurManager != null) {
-            backdropBlurManager.setGestureStateListener(gestureActive -> {
-                if (ambientLightManager != null) {
-                    ambientLightManager.setGestureDragging(gestureActive);
-                }
-            });
-        }
 
         if (playerFiltersController != null && playerUIBinder.playerView != null) {
             playerFiltersController.init(this, playerUIBinder.playerView);

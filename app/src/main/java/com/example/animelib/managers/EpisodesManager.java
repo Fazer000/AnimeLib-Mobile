@@ -1480,8 +1480,8 @@ public class EpisodesManager {
     }
 
     /**
-     * Включает аппаратный слой на контейнере карусели, запрашивает высокую герцовку (ARR)
-     * и замораживает GPU readback матового стекла + AmbientLight на время всего жеста и доводки.
+     * Запрашивает высокую герцовку (ARR) на время жеста и доводки карусели эпизодов
+     * без заморозки матового стекла и без отключения живого параллакса.
      */
     private int beginEpisodesTransition(boolean scheduleSafetyTimeout) {
         final int myGen = ++episodesTransitionGen;
@@ -1491,14 +1491,7 @@ public class EpisodesManager {
         }
         if (!isEpisodesTransitionActive) {
             isEpisodesTransitionActive = true;
-            if (backdropBlurManager != null) {
-                backdropBlurManager.ensureBackdropReadyBeforeGesture();
-                backdropBlurManager.setVerticalDragActive(true);
-            }
             View targetView = getLandscapeEpisodesView();
-            if (targetView != null && targetView.getLayerType() != View.LAYER_TYPE_HARDWARE) {
-                targetView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            }
             com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(playersControlBar, true);
             com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(targetView, true);
         }
@@ -1506,8 +1499,7 @@ public class EpisodesManager {
     }
 
     /**
-     * Снимает аппаратный слой и возобновляет живое матовое стекло строго после завершения
-     * доводки (если не начат новый жест/анимация).
+     * Возвращает стандартный ARR-режим после завершения доводки.
      */
     private void endEpisodesTransition(int expectedGen) {
         if (expectedGen != -1 && (expectedGen != episodesTransitionGen || isVerticalDragging)) {
@@ -1519,14 +1511,8 @@ public class EpisodesManager {
         }
         isEpisodesTransitionActive = false;
         View targetView = getLandscapeEpisodesView();
-        if (targetView != null && targetView.getLayerType() != View.LAYER_TYPE_NONE) {
-            targetView.setLayerType(View.LAYER_TYPE_NONE, null);
-        }
         com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(playersControlBar, false);
         com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(targetView, false);
-        if (backdropBlurManager != null) {
-            backdropBlurManager.setVerticalDragActive(false);
-        }
     }
 
     /**

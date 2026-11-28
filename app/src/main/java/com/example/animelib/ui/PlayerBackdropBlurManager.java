@@ -48,10 +48,6 @@ import java.util.List;
  */
 public class PlayerBackdropBlurManager {
 
-    public interface GestureStateListener {
-        void onGlassGestureStateChanged(boolean gestureActive);
-    }
-
     public static final int BLUR_WIDTH = 128;
     public static final int BLUR_HEIGHT = 72;
     public static final int COMPOSITE_WIDTH = 192;
@@ -72,8 +68,6 @@ public class PlayerBackdropBlurManager {
 
     @Nullable
     private AmbientLightView ambientLightView;
-    @Nullable
-    private GestureStateListener gestureStateListener;
 
     private Bitmap sampleBitmap;
     private Bitmap blurredBitmap;
@@ -128,7 +122,6 @@ public class PlayerBackdropBlurManager {
     private boolean forceNextCapture = true;
     private boolean isCarouselScrolling = false;
     private boolean isVerticalDragging = false;
-    private boolean lastNotifiedGestureActive = false;
     @Nullable
     private WeakReference<RecyclerView> attachedScrollRvRef;
     @Nullable
@@ -137,7 +130,7 @@ public class PlayerBackdropBlurManager {
     private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
-            if (!isLoopRunning || isPaused || isReleased || isVerticalDragging || isCarouselScrolling) {
+            if (!isLoopRunning || isPaused || isReleased) {
                 isLoopRunning = false;
                 return;
             }
@@ -208,10 +201,6 @@ public class PlayerBackdropBlurManager {
         ensureSharedGrainBitmap();
     }
 
-    public void setGestureStateListener(@Nullable GestureStateListener listener) {
-        this.gestureStateListener = listener;
-    }
-
     /**
      * Подключает View фоновой подсветки (AmbientLightView), чтобы матовое стекло
      * над областями подсветки (letterbox/pillarbox) брало точные цвета и затухание подсветки,
@@ -228,13 +217,13 @@ public class PlayerBackdropBlurManager {
         if (ambientView != null && !isReleased) {
             ambientView.setOnContentUpdatedListener(this::onAmbientContentUpdated);
         }
-        if (!isPaused && !isReleased && !isVerticalDragging && !isCarouselScrolling) {
+        if (!isPaused && !isReleased) {
             ensureLoopStarted();
         }
     }
 
     private void onAmbientContentUpdated() {
-        if (isPaused || isReleased || isVerticalDragging || isCarouselScrolling) {
+        if (isPaused || isReleased) {
             return;
         }
         // Не делаем немедленный invalidateVisibleTargets() здесь — doFrame() скомпозитит
@@ -244,40 +233,11 @@ public class PlayerBackdropBlurManager {
         }
     }
 
-    /**
-     * Гарантирует наличие свежего композитного кадра перед заморозкой на время жеста/анимации.
-     */
-    public void ensureBackdropReadyBeforeGesture() {
-        if (isPaused || isReleased) return;
-        long ageMs = SystemClock.uptimeMillis() - lastCaptureUptimeMs;
-        if (!hasCompositeFrame || !hasCapturedFrame || ageMs > 120L) {
-            updateVideoBounds();
-            boolean captured = captureAndBlurIfNeeded(true);
-            composeUnifiedBackdropIfNeeded(captured);
-        }
-    }
-
     public void setVerticalDragActive(boolean active) {
         if (this.isVerticalDragging == active) return;
         this.isVerticalDragging = active;
-        notifyGestureStateIfChanged();
-        if (active) {
-            stopLoop();
-        } else if (!isPaused && !isReleased && !isCarouselScrolling) {
-            forceNextCapture = true;
-            invalidateVisibleTargets();
+        if (!isPaused && !isReleased) {
             ensureLoopStarted();
-        }
-    }
-
-    private void notifyGestureStateIfChanged() {
-        boolean gestureActive = isVerticalDragging || isCarouselScrolling;
-        if (lastNotifiedGestureActive != gestureActive) {
-            lastNotifiedGestureActive = gestureActive;
-            GestureStateListener listener = gestureStateListener;
-            if (listener != null) {
-                listener.onGlassGestureStateChanged(gestureActive);
-            }
         }
     }
 
@@ -430,12 +390,7 @@ public class PlayerBackdropBlurManager {
                     if (isCarouselScrolling != scrolling) {
                         isCarouselScrolling = scrolling;
                         setPreferredHighFrameRate(rv, scrolling);
-                        notifyGestureStateIfChanged();
-                        if (scrolling) {
-                            stopLoop();
-                        } else if (!isPaused && !isReleased && !isVerticalDragging) {
-                            forceNextCapture = true;
-                            invalidateVisibleTargets();
+                        if (!isPaused && !isReleased) {
                             ensureLoopStarted();
                         }
                     }
@@ -482,7 +437,7 @@ public class PlayerBackdropBlurManager {
      * и при самом первом показе гарантировать наличие хотя бы одного композитного кадра.
      */
     void notifyDrawableDrawn() {
-        if (isPaused || isReleased || isVerticalDragging || isCarouselScrolling) return;
+        if (isPaused || isReleased) return;
         if (!hasCapturedFrame) {
             updateVideoBounds();
             boolean captured = captureAndBlurIfNeeded(true);
@@ -497,7 +452,7 @@ public class PlayerBackdropBlurManager {
     }
 
     private void ensureLoopStarted() {
-        if (isLoopRunning || isPaused || isReleased || isVerticalDragging || isCarouselScrolling) return;
+        if (isLoopRunning || isPaused || isReleased) return;
         isLoopRunning = true;
         Choreographer.getInstance().postFrameCallback(frameCallback);
     }
@@ -550,7 +505,6 @@ public class PlayerBackdropBlurManager {
         isPaused = true;
         isVerticalDragging = false;
         isCarouselScrolling = false;
-        gestureStateListener = null;
         stopLoop();
         reusableVisibleTargets.clear();
         if (ambientLightView != null) {
@@ -806,9 +760,6 @@ public class PlayerBackdropBlurManager {
 
     private boolean captureAndBlurIfNeeded(boolean force) {
         if (isReleased || sampleBitmap == null || blurredBitmap == null) {
-            return false;
-        }
-        if (!force && (isVerticalDragging || isCarouselScrolling)) {
             return false;
         }
         TextureView tv = getTextureView();
