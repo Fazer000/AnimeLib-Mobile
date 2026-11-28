@@ -39,6 +39,7 @@ public class PlayerSettingsBridge implements PlayerDialogsController.SettingsDat
         @Nullable PlayerAudioController getPlayerAudioController();
         @Nullable PlayerPlaybackController getPlayerPlaybackController();
         @Nullable PlayerSubtitlesController getPlayerSubtitlesController();
+        @Nullable PlayerPanelsController getPlayerPanelsController();
 
         boolean isEnableAmbientLight();
         void setEnableAmbientLight(boolean enabled);
@@ -327,6 +328,10 @@ public class PlayerSettingsBridge implements PlayerDialogsController.SettingsDat
         AmbientLightManager alm = host.getAmbientLightManager();
         if (alm != null) {
             alm.updateBoundsFromPlayer();
+        }
+        PlayerPanelsController panelsCtrl = host.getPlayerPanelsController();
+        if (panelsCtrl != null && (panelsCtrl.isMenuPanelOpen() || panelsCtrl.isCommentsPanelOpen())) {
+            panelsCtrl.applyPlayerSidePanelTransform(1f);
         }
     }
 

@@ -10,14 +10,19 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import androidx.annotation.OptIn;
 import androidx.core.view.ViewCompat;
+import androidx.media3.common.VideoSize;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
 import com.example.animelib.managers.CommentsManager;
 import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.ui.DraggableSidePanel;
 
+@OptIn(markerClass = UnstableApi.class)
 public class PlayerPanelsController {
 
     private final Activity activity;
@@ -398,13 +403,16 @@ public class PlayerPanelsController {
         }
 
         float videoAspect = 16f / 9f;
-        if (player != null && player.getVideoSize() != null) {
-            int vWidth = player.getVideoSize().width;
-            int vHeight = player.getVideoSize().height;
-            if (vWidth > 0 && vHeight > 0) {
-                videoAspect = (float) vWidth / (float) vHeight;
+        if (player != null) {
+            VideoSize vs = player.getVideoSize();
+            if (vs != null && vs.width > 0 && vs.height > 0) {
+                float pixelRatio = vs.pixelWidthHeightRatio > 0f ? vs.pixelWidthHeightRatio : 1f;
+                videoAspect = ((float) vs.width * pixelRatio) / (float) vs.height;
             }
         }
+
+        PlayerView pv = callback.getPlayerView();
+        int resizeMode = (pv != null) ? pv.getResizeMode() : AspectRatioFrameLayout.RESIZE_MODE_FIT;
 
         float density = activity.getResources().getDisplayMetrics().density;
         float panelWidthPx = 360f * density;
@@ -428,13 +436,40 @@ public class PlayerPanelsController {
         float availW = Math.max(0f, screenWidth - panelWidthPx - (2f * marginPx));
         float availH = Math.max(0f, screenHeight - (2f * marginPx));
 
-        float fullVideoW = Math.min((float) screenWidth, (float) screenHeight * videoAspect);
-        float fullVideoH = Math.min((float) screenHeight, (float) screenWidth / videoAspect);
+        // Реальный видимый прямоугольник видео внутри playerContainer с учётом текущего режима отображения:
+        // в FILL ("Растянуть") и ZOOM ("Обрезать") видео занимает всю ширину/высоту контейнера (screenWidth x screenHeight),
+        // а не вписанный 16:9-прямоугольник, поэтому масштабировать нужно от фактической видимой области.
+        float rawVideoW;
+        float rawVideoH;
+        switch (resizeMode) {
+            case AspectRatioFrameLayout.RESIZE_MODE_FILL:
+                rawVideoW = (float) screenWidth;
+                rawVideoH = (float) screenHeight;
+                break;
+            case AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH:
+                rawVideoW = (float) screenWidth;
+                rawVideoH = (float) screenWidth / videoAspect;
+                break;
+            case AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT:
+                rawVideoW = (float) screenHeight * videoAspect;
+                rawVideoH = (float) screenHeight;
+                break;
+            case AspectRatioFrameLayout.RESIZE_MODE_ZOOM:
+                rawVideoW = Math.max((float) screenWidth, (float) screenHeight * videoAspect);
+                rawVideoH = Math.max((float) screenHeight, (float) screenWidth / videoAspect);
+                break;
+            case AspectRatioFrameLayout.RESIZE_MODE_FIT:
+            default:
+                rawVideoW = Math.min((float) screenWidth, (float) screenHeight * videoAspect);
+                rawVideoH = Math.min((float) screenHeight, (float) screenWidth / videoAspect);
+                break;
+        }
+        float fullVideoW = Math.min((float) screenWidth, rawVideoW);
+        float fullVideoH = Math.min((float) screenHeight, rawVideoH);
 
-        float targetVideoW = Math.min(availW, availH * videoAspect);
-        float targetVideoH = targetVideoW / videoAspect;
-
-        float targetScale = (fullVideoW > 0) ? (targetVideoW / fullVideoW) : (availW / (float) screenWidth);
+        float scaleByW = (fullVideoW > 0f) ? (availW / fullVideoW) : (availW / (float) screenWidth);
+        float scaleByH = (fullVideoH > 0f) ? (availH / fullVideoH) : (availH / (float) screenHeight);
+        float targetScale = Math.min(scaleByW, scaleByH);
         targetScale = Math.max(0.1f, Math.min(1f, targetScale));
 
         float currentScale = 1f + (targetScale - 1f) * openProgress;

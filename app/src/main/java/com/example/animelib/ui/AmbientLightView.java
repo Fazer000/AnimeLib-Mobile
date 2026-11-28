@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.View;
@@ -63,6 +64,11 @@ public class AmbientLightView extends View {
         backdropDrawPaint.setDither(true);
 
         setBackgroundColor(Color.TRANSPARENT);
+        // На Android 15+ (ARR) полноэкранный AmbientLightView с обновлением 24 FPS
+        // не должен голосовать за снижение герцовки окна при жестах и скролле.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE);
+        }
     }
 
     public void setOnContentUpdatedListener(@Nullable Runnable listener) {

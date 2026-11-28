@@ -3,13 +3,16 @@ package com.example.animelib.ui;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.TextureView;
@@ -35,29 +38,31 @@ import java.util.List;
  * (зернистое размытие реального видеопотока в реальном времени) для HUD-элементов плеера.
  *
  * Архитектура оптимизации:
- * 1. Единый общий буфер захвата 112x63 (~28 КБ) на весь плеер — один TextureView.getBitmap()
- *    и один 2-проходный O(1) скользящий сепарабельный блюр (< 0.15 мс на кадр) для всех плашек сразу.
- * 2. Нулевая нагрузка в простое: если ни одна стеклянная плашка/чип не видна на экране,
- *    Choreographer-цикл мгновенно останавливается (0% CPU/GPU).
- * 3. Дедупликация по SurfaceTexture.getTimestamp() + лимит 30 FPS: на паузе и между
- *    24 FPS кадрами аниме захват и размытие полностью пропускаются.
- * 4. Плавный 60/120 FPS параллакс при скролле карусели серий или анимации плашек
- *    даже на паузе без повторного размытия кадра.
+ * 1. Единый общий буфер захвата 128x72 (~36 КБ) и композитный буфер 192x108 с единым
+ *    общим BitmapShader на весь плеер — один TextureView.getBitmap() и один O(1) сепарабельный
+ *    блюр для всех плашек сразу, 0 лишних аллокаций шейдеров в FrostedGlassDrawable.
+ * 2. Полная заморозка GPU readback и перекомпозиции во время вертикального драга панели эпизодов
+ *    и горизонтального скролла карусели (0 мс на UI-потоке во время жеста).
+ * 3. Корректная работа с Android 15+ ARR/VRR (NO_PREFERENCE в простое, HIGH при жестах),
+ *    исключающая снижение герцовки окна до 24/30 Гц.
  */
 public class PlayerBackdropBlurManager {
 
-    public static final int BLUR_WIDTH = 160;
-    public static final int BLUR_HEIGHT = 90;
-    public static final int COMPOSITE_WIDTH = 256;
-    public static final int COMPOSITE_HEIGHT = 128;
+    public interface GestureStateListener {
+        void onGlassGestureStateChanged(boolean gestureActive);
+    }
+
+    public static final int BLUR_WIDTH = 128;
+    public static final int BLUR_HEIGHT = 72;
+    public static final int COMPOSITE_WIDTH = 192;
+    public static final int COMPOSITE_HEIGHT = 108;
 
     private static final int COMPOSITE_RING_SIZE = 3;
     private static final int BLUR_RADIUS = 2;
     private static final int BLUR_DIV = BLUR_RADIUS * 2 + 1; // 5
     private static final int BLUR_INV_DIV = 13108; // ceil(65536 / 5) -> exact [0..255]
     private static final int GRAIN_SIZE = 128;
-    private static final long MIN_CAPTURE_INTERVAL_MS = 40L; // ~25 FPS (matches 24 FPS anime)
-    private static final long SCROLL_CAPTURE_INTERVAL_MS = 64L; // Avoid GPU readback stalls during 120Hz scroll/drag
+    private static final long MIN_CAPTURE_INTERVAL_MS = 42L; // ~24 FPS (matches 23.976 FPS anime)
 
     private static volatile Bitmap sSharedGrainBitmap;
 
@@ -67,12 +72,16 @@ public class PlayerBackdropBlurManager {
 
     @Nullable
     private AmbientLightView ambientLightView;
+    @Nullable
+    private GestureStateListener gestureStateListener;
 
     private Bitmap sampleBitmap;
     private Bitmap blurredBitmap;
     private final Bitmap[] compositeBitmaps = new Bitmap[COMPOSITE_RING_SIZE];
     private final Canvas[] compositeCanvases = new Canvas[COMPOSITE_RING_SIZE];
     private int frontCompositeIndex = 0;
+    @Nullable
+    private BitmapShader sharedCompositeShader;
     private final Paint compositeVideoPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF tmpVideoDstRect = new RectF();
     private final int[] bufA;
@@ -81,6 +90,7 @@ public class PlayerBackdropBlurManager {
     private boolean hasStabilizedPixels = false;
 
     private final List<WeakReference<FrostedGlassDrawable>> targets = new ArrayList<>();
+    private final ArrayList<FrostedGlassDrawable> reusableVisibleTargets = new ArrayList<>(16);
     private final int[] tmpVideoLoc = new int[2];
 
     private TextureView cachedTextureView;
@@ -118,6 +128,7 @@ public class PlayerBackdropBlurManager {
     private boolean forceNextCapture = true;
     private boolean isCarouselScrolling = false;
     private boolean isVerticalDragging = false;
+    private boolean lastNotifiedGestureActive = false;
     @Nullable
     private WeakReference<RecyclerView> attachedScrollRvRef;
     @Nullable
@@ -126,11 +137,12 @@ public class PlayerBackdropBlurManager {
     private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
-            if (!isLoopRunning || isPaused || isReleased) {
+            if (!isLoopRunning || isPaused || isReleased || isVerticalDragging || isCarouselScrolling) {
                 isLoopRunning = false;
                 return;
             }
 
+            reusableVisibleTargets.clear();
             boolean anyVisible = false;
             Iterator<WeakReference<FrostedGlassDrawable>> it = targets.iterator();
             while (it.hasNext()) {
@@ -146,28 +158,32 @@ public class PlayerBackdropBlurManager {
                 }
                 if (isViewEffectivelyVisible(host)) {
                     anyVisible = true;
+                    if (!hasHardwareLayerInChain(host)) {
+                        reusableVisibleTargets.add(drawable);
+                    }
                 }
             }
 
             if (!anyVisible) {
+                reusableVisibleTargets.clear();
                 isLoopRunning = false;
                 return;
             }
 
-            updateVideoBounds();
-            boolean videoUpdated = captureAndBlurIfNeeded(false);
-            boolean compositeUpdated = composeUnifiedBackdropIfNeeded(videoUpdated);
+            if (!reusableVisibleTargets.isEmpty()) {
+                updateVideoBounds();
+                boolean videoUpdated = captureAndBlurIfNeeded(false);
+                boolean compositeUpdated = composeUnifiedBackdropIfNeeded(videoUpdated);
 
-            for (int i = 0, size = targets.size(); i < size; i++) {
-                FrostedGlassDrawable drawable = targets.get(i).get();
-                if (drawable == null) continue;
-                View host = drawable.getHostView();
-                if (host != null && host.getLayerType() != View.LAYER_TYPE_HARDWARE && isViewEffectivelyVisible(host)) {
-                    if (compositeUpdated || drawable.hasGeometryChangedOnScreen(
-                            backdropScreenX, backdropScreenY, backdropScreenW, backdropScreenH)) {
+                for (int i = 0, size = reusableVisibleTargets.size(); i < size; i++) {
+                    FrostedGlassDrawable drawable = reusableVisibleTargets.get(i);
+                    View host = drawable.getHostView();
+                    if (host != null && (compositeUpdated || drawable.hasGeometryChangedOnScreen(
+                            backdropScreenX, backdropScreenY, backdropScreenW, backdropScreenH))) {
                         host.invalidate();
                     }
                 }
+                reusableVisibleTargets.clear();
             }
 
             Choreographer.getInstance().postFrameCallback(this);
@@ -192,6 +208,10 @@ public class PlayerBackdropBlurManager {
         ensureSharedGrainBitmap();
     }
 
+    public void setGestureStateListener(@Nullable GestureStateListener listener) {
+        this.gestureStateListener = listener;
+    }
+
     /**
      * Подключает View фоновой подсветки (AmbientLightView), чтобы матовое стекло
      * над областями подсветки (letterbox/pillarbox) брало точные цвета и затухание подсветки,
@@ -208,28 +228,77 @@ public class PlayerBackdropBlurManager {
         if (ambientView != null && !isReleased) {
             ambientView.setOnContentUpdatedListener(this::onAmbientContentUpdated);
         }
-        if (!isPaused && !isReleased) {
-            invalidateVisibleTargets();
+        if (!isPaused && !isReleased && !isVerticalDragging && !isCarouselScrolling) {
+            ensureLoopStarted();
         }
     }
 
     private void onAmbientContentUpdated() {
-        if (isPaused || isReleased) return;
-        if (isCarouselScrolling || isVerticalDragging) {
+        if (isPaused || isReleased || isVerticalDragging || isCarouselScrolling) {
             return;
         }
+        // Не делаем немедленный invalidateVisibleTargets() здесь — doFrame() скомпозитит
+        // видео + подсветку за один проход VSYNC и перерисует видимые плашки ровно 1 раз.
         if (hasAnyVisibleTarget()) {
-            invalidateVisibleTargets();
             ensureLoopStarted();
+        }
+    }
+
+    /**
+     * Гарантирует наличие свежего композитного кадра перед заморозкой на время жеста/анимации.
+     */
+    public void ensureBackdropReadyBeforeGesture() {
+        if (isPaused || isReleased) return;
+        long ageMs = SystemClock.uptimeMillis() - lastCaptureUptimeMs;
+        if (!hasCompositeFrame || !hasCapturedFrame || ageMs > 120L) {
+            updateVideoBounds();
+            boolean captured = captureAndBlurIfNeeded(true);
+            composeUnifiedBackdropIfNeeded(captured);
         }
     }
 
     public void setVerticalDragActive(boolean active) {
         if (this.isVerticalDragging == active) return;
         this.isVerticalDragging = active;
-        if (!active && !isPaused && !isReleased) {
+        notifyGestureStateIfChanged();
+        if (active) {
+            stopLoop();
+        } else if (!isPaused && !isReleased && !isCarouselScrolling) {
+            forceNextCapture = true;
             invalidateVisibleTargets();
             ensureLoopStarted();
+        }
+    }
+
+    private void notifyGestureStateIfChanged() {
+        boolean gestureActive = isVerticalDragging || isCarouselScrolling;
+        if (lastNotifiedGestureActive != gestureActive) {
+            lastNotifiedGestureActive = gestureActive;
+            GestureStateListener listener = gestureStateListener;
+            if (listener != null) {
+                listener.onGlassGestureStateChanged(gestureActive);
+            }
+        }
+    }
+
+    private void stopLoop() {
+        if (isLoopRunning) {
+            Choreographer.getInstance().removeFrameCallback(frameCallback);
+            isLoopRunning = false;
+        }
+    }
+
+    public static void applyVrrNoPreference(@Nullable View view) {
+        if (view != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            view.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE);
+        }
+    }
+
+    public static void setPreferredHighFrameRate(@Nullable View view, boolean high) {
+        if (view != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            view.setRequestedFrameRate(high
+                    ? View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
+                    : View.REQUESTED_FRAME_RATE_CATEGORY_NO_PREFERENCE);
         }
     }
 
@@ -265,6 +334,7 @@ public class PlayerBackdropBlurManager {
 
     private void applyStaticGlass(@Nullable View view, float cornerRadiusDp, boolean isPill) {
         if (view == null || isReleased) return;
+        applyVrrNoPreference(view);
         Object existing = view.getTag(R.id.tag_frosted_glass_drawable);
         if (existing instanceof FrostedGlassDrawable) {
             return;
@@ -289,6 +359,7 @@ public class PlayerBackdropBlurManager {
      */
     public void applyOrUpdateInteractiveGlass(@Nullable View view, float cornerRadiusDp, boolean selected) {
         if (view == null || isReleased) return;
+        applyVrrNoPreference(view);
 
         Object existingGlass = view.getTag(R.id.tag_frosted_glass_drawable);
         Object existingRipple = view.getTag(R.id.tag_frosted_glass_ripple);
@@ -336,10 +407,11 @@ public class PlayerBackdropBlurManager {
 
     /**
      * Подключает RecyclerView с матовыми чипами, чтобы при скролле даже на паузе
-     * фон стекла каждого чипа плавно скользил по размытому видеокадру.
+     * фон стекла каждого чипа плавно скользил по размытому видеокадру без GPU readback.
      */
     public void attachScrollableGlassContainer(@Nullable RecyclerView recyclerView) {
         if (recyclerView == null || isReleased) return;
+        applyVrrNoPreference(recyclerView);
         if (attachedScrollRvRef != null) {
             RecyclerView prevRv = attachedScrollRvRef.get();
             if (prevRv == recyclerView) {
@@ -357,7 +429,12 @@ public class PlayerBackdropBlurManager {
                     boolean scrolling = (newState != RecyclerView.SCROLL_STATE_IDLE);
                     if (isCarouselScrolling != scrolling) {
                         isCarouselScrolling = scrolling;
-                        if (!scrolling && !isPaused && !isReleased) {
+                        setPreferredHighFrameRate(rv, scrolling);
+                        notifyGestureStateIfChanged();
+                        if (scrolling) {
+                            stopLoop();
+                        } else if (!isPaused && !isReleased && !isVerticalDragging) {
+                            forceNextCapture = true;
                             invalidateVisibleTargets();
                             ensureLoopStarted();
                         }
@@ -367,6 +444,7 @@ public class PlayerBackdropBlurManager {
                 @Override
                 public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
                     if (dx == 0 && dy == 0) return;
+                    if (hasHardwareLayerInChain(rv)) return;
                     int childCount = rv.getChildCount();
                     for (int i = 0; i < childCount; i++) {
                         View child = rv.getChildAt(i);
@@ -400,30 +478,26 @@ public class PlayerBackdropBlurManager {
     }
 
     /**
-     * Вызывается из FrostedGlassDrawable.draw(), чтобы мгновенно разбудить цикл
-     * и синхронно докомпозитить подсветку, если AmbientLightManager обновил её в этом же VSYNC.
+     * Вызывается из FrostedGlassDrawable.draw(), чтобы разбудить цикл после простоя
+     * и при самом первом показе гарантировать наличие хотя бы одного композитного кадра.
      */
     void notifyDrawableDrawn() {
-        if (isPaused || isReleased) return;
+        if (isPaused || isReleased || isVerticalDragging || isCarouselScrolling) return;
         if (!hasCapturedFrame) {
             updateVideoBounds();
             boolean captured = captureAndBlurIfNeeded(true);
             composeUnifiedBackdropIfNeeded(captured);
-        } else {
+        } else if (!hasCompositeFrame) {
             if (backdropScreenW <= 0f || backdropScreenH <= 0f || videoScreenW <= 0f || videoScreenH <= 0f) {
                 updateVideoBounds();
             }
-            // Быстрая O(1) проверка: перекомпозитим только если подсветка реально обновилась в этом же VSYNC
-            if (!hasCompositeFrame
-                    || (ambientLightView != null && ambientLightView.getContentGeneration() != lastComposedAmbientGen)) {
-                composeUnifiedBackdropIfNeeded(false);
-            }
+            composeUnifiedBackdropIfNeeded(false);
         }
         ensureLoopStarted();
     }
 
     private void ensureLoopStarted() {
-        if (isLoopRunning || isPaused || isReleased) return;
+        if (isLoopRunning || isPaused || isReleased || isVerticalDragging || isCarouselScrolling) return;
         isLoopRunning = true;
         Choreographer.getInstance().postFrameCallback(frameCallback);
     }
@@ -474,10 +548,11 @@ public class PlayerBackdropBlurManager {
     public void cleanup() {
         isReleased = true;
         isPaused = true;
-        if (isLoopRunning) {
-            Choreographer.getInstance().removeFrameCallback(frameCallback);
-            isLoopRunning = false;
-        }
+        isVerticalDragging = false;
+        isCarouselScrolling = false;
+        gestureStateListener = null;
+        stopLoop();
+        reusableVisibleTargets.clear();
         if (ambientLightView != null) {
             ambientLightView.setOnContentUpdatedListener(null);
             ambientLightView = null;
@@ -504,6 +579,7 @@ public class PlayerBackdropBlurManager {
         }
         targets.clear();
         cachedTextureView = null;
+        sharedCompositeShader = null;
         if (sampleBitmap != null && !sampleBitmap.isRecycled()) {
             sampleBitmap.recycle();
         }
@@ -526,6 +602,12 @@ public class PlayerBackdropBlurManager {
         if (!hasCompositeFrame || isReleased) return null;
         Bitmap front = compositeBitmaps[frontCompositeIndex];
         return (front != null && !front.isRecycled()) ? front : null;
+    }
+
+    @Nullable
+    BitmapShader getSharedCompositeShader() {
+        if (!hasCompositeFrame || isReleased) return null;
+        return sharedCompositeShader;
     }
 
     long getFrameGeneration() {
@@ -565,10 +647,24 @@ public class PlayerBackdropBlurManager {
                 continue;
             }
             View host = drawable.getHostView();
-            if (host != null && host.getLayerType() != View.LAYER_TYPE_HARDWARE && isViewEffectivelyVisible(host)) {
+            if (host != null && !hasHardwareLayerInChain(host) && isViewEffectivelyVisible(host)) {
                 host.invalidate();
             }
         }
+    }
+
+    private static boolean hasHardwareLayerInChain(@NonNull View view) {
+        View current = view;
+        int depth = 0;
+        while (current != null && depth < 10) {
+            if (current.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                return true;
+            }
+            ViewParent parent = current.getParent();
+            current = (parent instanceof View) ? (View) parent : null;
+            depth++;
+        }
+        return false;
     }
 
     void updateVideoBounds() {
@@ -702,6 +798,7 @@ public class PlayerBackdropBlurManager {
         lastComposedBackdropH = backdropScreenH;
 
         frontCompositeIndex = nextIndex;
+        sharedCompositeShader = new BitmapShader(targetBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         hasCompositeFrame = true;
         frameGeneration++;
         return true;
@@ -711,6 +808,9 @@ public class PlayerBackdropBlurManager {
         if (isReleased || sampleBitmap == null || blurredBitmap == null) {
             return false;
         }
+        if (!force && (isVerticalDragging || isCarouselScrolling)) {
+            return false;
+        }
         TextureView tv = getTextureView();
         if (tv == null || !tv.isAvailable() || tv.getWidth() <= 0 || tv.getHeight() <= 0) {
             return false;
@@ -718,10 +818,7 @@ public class PlayerBackdropBlurManager {
 
         long nowMs = SystemClock.uptimeMillis();
         boolean forced = force || forceNextCapture;
-        long captureInterval = (isCarouselScrolling || isVerticalDragging)
-                ? SCROLL_CAPTURE_INTERVAL_MS
-                : MIN_CAPTURE_INTERVAL_MS;
-        if (!forced && (nowMs - lastCaptureUptimeMs) < captureInterval) {
+        if (!forced && (nowMs - lastCaptureUptimeMs) < MIN_CAPTURE_INTERVAL_MS) {
             return false;
         }
 

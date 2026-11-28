@@ -2,6 +2,8 @@ package com.example.animelib.managers;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
@@ -73,6 +75,14 @@ public class EpisodesManager {
     private boolean hasInitialScrolledLandscape = false;
     private boolean hasInitialScrolledPortrait = false;
     private boolean isVerticalDragging = false;
+    private boolean isEpisodesTransitionActive = false;
+    private int episodesTransitionGen = 0;
+    private final Handler transitionHandler = new Handler(Looper.getMainLooper());
+    private final Runnable resetTransitionSafetyRunnable = () -> {
+        if (!isVerticalDragging) {
+            endEpisodesTransition(-1);
+        }
+    };
 
     // Смещение в dp (понятное значение)
     private final float totalOffsetDp = 60f;
@@ -127,6 +137,9 @@ public class EpisodesManager {
         // Преобразуем dp в px один раз при инициализации
         totalOffsetPx = dpToPx(totalOffsetDp);
 
+        com.example.animelib.ui.PlayerBackdropBlurManager.applyVrrNoPreference(playersControlBar);
+        com.example.animelib.ui.PlayerBackdropBlurManager.applyVrrNoPreference(episodesRecyclerView);
+
         setupEpisodesViews();
         initializeControlBarPosition();
     }
@@ -147,6 +160,7 @@ public class EpisodesManager {
 
     public void setLandscapeEpisodesContainer(View container) {
         this.landscapeEpisodesContainer = container;
+        com.example.animelib.ui.PlayerBackdropBlurManager.applyVrrNoPreference(container);
     }
 
     public void setBackdropBlurManager(@androidx.annotation.Nullable com.example.animelib.ui.PlayerBackdropBlurManager blurManager) {
@@ -726,6 +740,7 @@ public class EpisodesManager {
 
         // Сначала показываем View с анимацией появления
         if (targetView != null) {
+            targetView.animate().cancel();
             targetView.setVisibility(View.VISIBLE);
             targetView.setAlpha(0f);
             targetView.setScaleX(0.95f);
@@ -734,6 +749,9 @@ public class EpisodesManager {
         if (episodesRecyclerView != null) {
             episodesRecyclerView.setVisibility(View.VISIBLE);
         }
+
+        final int myGen = beginEpisodesTransition(true);
+        playersControlBar.animate().cancel();
 
         // Анимация для playersControlBar - подъем с "пружинным" эффектом
         Log.d(TAG, "EpisodesManager: Animating playersControlBar translationY to: 0px (opened)");
@@ -754,6 +772,7 @@ public class EpisodesManager {
                     }
                 })
                 .withEndAction(() -> {
+                    endEpisodesTransition(myGen);
                     if (visibilityCallback != null) {
                         visibilityCallback.onEpisodesVisibilityChanged(true);
                     }
@@ -767,14 +786,12 @@ public class EpisodesManager {
      * Скрыть меню эпизодов (опустить весь playersControlBar)
      */
     public void hideEpisodesMenu() {
-        if (isVerticalDragging) {
-            isVerticalDragging = false;
-            if (backdropBlurManager != null) {
-                backdropBlurManager.setVerticalDragActive(false);
-            }
-        }
+        isVerticalDragging = false;
         closeLandscapeSearch(false);
-        if (episodesRecyclerView == null || playersControlBar == null) return;
+        if (episodesRecyclerView == null || playersControlBar == null) {
+            endEpisodesTransition(-1);
+            return;
+        }
 
         Log.d(TAG, "Hiding episodes horizontal list - lowering playersControlBar");
         isEpisodesMenuVisible = false;
@@ -782,6 +799,7 @@ public class EpisodesManager {
         View targetView = getLandscapeEpisodesView();
 
         if (isPortrait()) {
+            endEpisodesTransition(-1);
             if (targetView != null) targetView.setVisibility(View.GONE);
             playersControlBar.animate().cancel();
             playersControlBar.setTranslationY(0f);
@@ -797,8 +815,12 @@ public class EpisodesManager {
             playerControlsCallback.onPlayerControlsAutoHideChanged(true);
         }
 
+        final int myGen = beginEpisodesTransition(true);
+        playersControlBar.animate().cancel();
+
         // Анимация исчезновения списка эпизодов
         if (targetView != null) {
+            targetView.animate().cancel();
             targetView.animate()
                     .alpha(0f)
                     .scaleX(0.95f)
@@ -806,8 +828,10 @@ public class EpisodesManager {
                     .setDuration(150)
                     .setInterpolator(new AccelerateInterpolator())
                     .withEndAction(() -> {
-                        // Устанавливаем INVISIBLE чтобы сохранить место в layout
-                        targetView.setVisibility(View.INVISIBLE);
+                        if (myGen == episodesTransitionGen && !isEpisodesMenuVisible && !isVerticalDragging) {
+                            // Устанавливаем INVISIBLE чтобы сохранить место в layout
+                            targetView.setVisibility(View.INVISIBLE);
+                        }
                     })
                     .start();
         }
@@ -819,6 +843,7 @@ public class EpisodesManager {
                 .setDuration(250)
                 .setInterpolator(new AnticipateInterpolator(1f)) // Эффект anticipation
                 .withEndAction(() -> {
+                    endEpisodesTransition(myGen);
                     if (visibilityCallback != null) {
                         visibilityCallback.onEpisodesVisibilityChanged(false);
                     }
@@ -1353,6 +1378,8 @@ public class EpisodesManager {
      * Сбрасывает позицию контроллера (используется при конфликтах со связанными тайтлами)
      */
     public void resetControllerPosition() {
+        isVerticalDragging = false;
+        endEpisodesTransition(-1);
         closeLandscapeSearch(true);
         if (playersControlBar != null) {
             playersControlBar.animate().cancel();
@@ -1453,6 +1480,56 @@ public class EpisodesManager {
     }
 
     /**
+     * Включает аппаратный слой на контейнере карусели, запрашивает высокую герцовку (ARR)
+     * и замораживает GPU readback матового стекла + AmbientLight на время всего жеста и доводки.
+     */
+    private int beginEpisodesTransition(boolean scheduleSafetyTimeout) {
+        final int myGen = ++episodesTransitionGen;
+        transitionHandler.removeCallbacks(resetTransitionSafetyRunnable);
+        if (scheduleSafetyTimeout) {
+            transitionHandler.postDelayed(resetTransitionSafetyRunnable, 700L);
+        }
+        if (!isEpisodesTransitionActive) {
+            isEpisodesTransitionActive = true;
+            if (backdropBlurManager != null) {
+                backdropBlurManager.ensureBackdropReadyBeforeGesture();
+                backdropBlurManager.setVerticalDragActive(true);
+            }
+            View targetView = getLandscapeEpisodesView();
+            if (targetView != null && targetView.getLayerType() != View.LAYER_TYPE_HARDWARE) {
+                targetView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            }
+            com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(playersControlBar, true);
+            com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(targetView, true);
+        }
+        return myGen;
+    }
+
+    /**
+     * Снимает аппаратный слой и возобновляет живое матовое стекло строго после завершения
+     * доводки (если не начат новый жест/анимация).
+     */
+    private void endEpisodesTransition(int expectedGen) {
+        if (expectedGen != -1 && (expectedGen != episodesTransitionGen || isVerticalDragging)) {
+            return;
+        }
+        transitionHandler.removeCallbacks(resetTransitionSafetyRunnable);
+        if (!isEpisodesTransitionActive) {
+            return;
+        }
+        isEpisodesTransitionActive = false;
+        View targetView = getLandscapeEpisodesView();
+        if (targetView != null && targetView.getLayerType() != View.LAYER_TYPE_NONE) {
+            targetView.setLayerType(View.LAYER_TYPE_NONE, null);
+        }
+        com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(playersControlBar, false);
+        com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(targetView, false);
+        if (backdropBlurManager != null) {
+            backdropBlurManager.setVerticalDragActive(false);
+        }
+    }
+
+    /**
      * Устанавливает прогресс drag (0.0 = закрыто, 1.0 = открыто)
      * Используется для плавного вытягивания панели во время жеста
      */
@@ -1470,24 +1547,25 @@ public class EpisodesManager {
             if (isLandscapeSearchActive()) {
                 closeLandscapeSearch(true);
             }
-            if (backdropBlurManager != null) {
-                backdropBlurManager.setVerticalDragActive(true);
-            }
             // Останавливаем текущие анимации только в начале жеста
             playersControlBar.animate().cancel();
             targetView.animate().cancel();
-        }
-
-        // Показываем/скрываем элементы только при фактической смене видимости
-        if (progress > 0f) {
+            // Держим контейнер VISIBLE на весь жест (alpha=0 при progress=0), чтобы не сбрасывать
+            // аппаратный GPU-слой при касании нулевой отметки во время драга.
             if (targetView.getVisibility() != View.VISIBLE) {
                 targetView.setVisibility(View.VISIBLE);
             }
             if (episodesRecyclerView.getVisibility() != View.VISIBLE) {
                 episodesRecyclerView.setVisibility(View.VISIBLE);
             }
-        } else if (targetView.getVisibility() == View.VISIBLE) {
-            targetView.setVisibility(View.INVISIBLE);
+            beginEpisodesTransition(false);
+        } else if (progress > 0f) {
+            if (targetView.getVisibility() != View.VISIBLE) {
+                targetView.setVisibility(View.VISIBLE);
+            }
+            if (episodesRecyclerView.getVisibility() != View.VISIBLE) {
+                episodesRecyclerView.setVisibility(View.VISIBLE);
+            }
         }
 
         // Вычисляем смещение:
@@ -1507,13 +1585,11 @@ public class EpisodesManager {
      * Завершает drag жест с решением открыть или закрыть панель эпизодов
      */
     public void completeDrag(boolean shouldOpen) {
-        if (isVerticalDragging) {
-            isVerticalDragging = false;
-            if (backdropBlurManager != null) {
-                backdropBlurManager.setVerticalDragActive(false);
-            }
+        isVerticalDragging = false;
+        if (isPortrait() || playersControlBar == null || episodesRecyclerView == null) {
+            endEpisodesTransition(-1);
+            return;
         }
-        if (isPortrait() || playersControlBar == null || episodesRecyclerView == null) return;
 
         View targetView = getLandscapeEpisodesView();
         if (targetView == null) targetView = episodesRecyclerView;
@@ -1521,6 +1597,8 @@ public class EpisodesManager {
         // Отменяем текущие анимации
         playersControlBar.animate().cancel();
         targetView.animate().cancel();
+
+        final int myGen = beginEpisodesTransition(true);
         
         if (shouldOpen) {
             // Открываем панель
@@ -1543,6 +1621,7 @@ public class EpisodesManager {
                     .setDuration(300)
                     .setInterpolator(new OvershootInterpolator(0.6f))
                     .withEndAction(() -> {
+                        endEpisodesTransition(myGen);
                         if (visibilityCallback != null) {
                             visibilityCallback.onEpisodesVisibilityChanged(true);
                         }
@@ -1576,7 +1655,9 @@ public class EpisodesManager {
                     .setDuration(150)
                     .setInterpolator(new AccelerateInterpolator())
                     .withEndAction(() -> {
-                        finalTarget.setVisibility(View.INVISIBLE);
+                        if (myGen == episodesTransitionGen && !isEpisodesMenuVisible && !isVerticalDragging) {
+                            finalTarget.setVisibility(View.INVISIBLE);
+                        }
                     })
                     .start();
             
@@ -1585,6 +1666,7 @@ public class EpisodesManager {
                     .setDuration(250)
                     .setInterpolator(new AnticipateInterpolator(1f))
                     .withEndAction(() -> {
+                        endEpisodesTransition(myGen);
                         if (visibilityCallback != null) {
                             visibilityCallback.onEpisodesVisibilityChanged(false);
                         }
@@ -1599,13 +1681,11 @@ public class EpisodesManager {
      * Обновляет состояние после drag без повторной анимации
      */
     public void updateDragState(boolean shouldOpen) {
-        if (isVerticalDragging) {
-            isVerticalDragging = false;
-            if (backdropBlurManager != null) {
-                backdropBlurManager.setVerticalDragActive(false);
-            }
+        isVerticalDragging = false;
+        if (isPortrait()) {
+            endEpisodesTransition(-1);
+            return;
         }
-        if (isPortrait()) return;
         Log.d(TAG, "Update episodes drag state: shouldOpen=" + shouldOpen);
         
         if (shouldOpen && !isEpisodesMenuVisible) {
@@ -1631,12 +1711,14 @@ public class EpisodesManager {
             if (playersControlBar != null && targetView != null) {
                 playersControlBar.animate().cancel();
                 targetView.animate().cancel();
+                final int myGen = beginEpisodesTransition(true);
                 
                 // Анимируем к конечным значениям
                 playersControlBar.animate()
                     .translationY(0f)
                     .setDuration(200)
                     .setInterpolator(new DecelerateInterpolator())
+                    .withEndAction(() -> endEpisodesTransition(myGen))
                     .start();
                 
                 targetView.setVisibility(View.VISIBLE);
@@ -1650,9 +1732,13 @@ public class EpisodesManager {
                     .setDuration(200)
                     .setInterpolator(new DecelerateInterpolator())
                     .start();
+            } else {
+                endEpisodesTransition(-1);
             }
         } else if (!shouldOpen && isEpisodesMenuVisible) {
             hideEpisodesMenu();
+        } else {
+            endEpisodesTransition(-1);
         }
     }
     
@@ -1660,6 +1746,9 @@ public class EpisodesManager {
      * Очистка ресурсов
      */
     public void cleanup() {
+        isVerticalDragging = false;
+        endEpisodesTransition(-1);
+        transitionHandler.removeCallbacksAndMessages(null);
         episodes.clear();
         currentEpisode = null;
         episodeSelectionCallback = null;

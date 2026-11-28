@@ -1094,6 +1094,13 @@ public class VideoPlayerActivity extends AppCompatActivity {
             ambientLightManager.setDataSourceFactory(httpDataSourceFactory);
         }
         ambientLightManager.setEnabled(enableAmbientLight);
+        if (backdropBlurManager != null) {
+            backdropBlurManager.setGestureStateListener(gestureActive -> {
+                if (ambientLightManager != null) {
+                    ambientLightManager.setGestureDragging(gestureActive);
+                }
+            });
+        }
 
         if (playerFiltersController != null && playerUIBinder.playerView != null) {
             playerFiltersController.init(this, playerUIBinder.playerView);
@@ -1829,6 +1836,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
                     @Override public PlayerAudioController getPlayerAudioController() { return playerAudioController; }
                     @Override public PlayerPlaybackController getPlayerPlaybackController() { return playerPlaybackController; }
                     @Override public PlayerSubtitlesController getPlayerSubtitlesController() { return playerSubtitlesController; }
+                    @Override public PlayerPanelsController getPlayerPanelsController() { return playerPanelsController; }
                     @Override public boolean isEnableAmbientLight() { return enableAmbientLight; }
                     @Override public void setEnableAmbientLight(boolean enabled) { enableAmbientLight = enabled; }
                     @Override public boolean isAutoPlay() { return autoPlay; }

@@ -68,6 +68,7 @@ public class AmbientLightManager {
     private static final int TOTAL_PIXELS = SAMPLE_WIDTH * SAMPLE_HEIGHT;
     private static final int GLOW_TOTAL_PIXELS = FastBlurUtils.GLOW_WIDTH * FastBlurUtils.GLOW_HEIGHT;
     private static final long TRANSITION_SAFETY_TIMEOUT_MS = 450L;
+    private static final long GESTURE_SAFETY_TIMEOUT_MS = 5000L;
     private static final long SEEK_WATCH_WINDOW_MS = 1000L;
 
     private final Context context;
@@ -105,8 +106,10 @@ public class AmbientLightManager {
     private volatile boolean isFrozen = false;
     private volatile boolean isVsyncLoopActive = false;
     private volatile boolean isPanelTransitioning = false;
+    private volatile boolean isGestureDragging = false;
     private volatile boolean isReleased = false;
     private final Runnable resetTransitionSafetyRunnable = () -> setPanelTransitioning(false);
+    private final Runnable resetGestureSafetyRunnable = () -> setGestureDragging(false);
 
     private float currentScale = 1.0f;
     private float currentTranslationX = 0f;
@@ -139,7 +142,7 @@ public class AmbientLightManager {
             boolean hasPendingFrame = forceCapturePending
                     || latestVideoFrameSeq.get() != consumedVideoFrameSeq;
 
-            if (!isPanelTransitioning) {
+            if (!isPanelTransitioning && !isGestureDragging) {
                 sampleFrameIfNeeded(false);
             }
 
@@ -362,7 +365,23 @@ public class AmbientLightManager {
         if (transitioning) {
             // Страховочный таймер на случай прерванной анимации
             mainHandler.postDelayed(resetTransitionSafetyRunnable, TRANSITION_SAFETY_TIMEOUT_MS);
-        } else if (isEnabled && !isSuspended && !isFrozen && mainPlayer != null) {
+        } else if (isEnabled && !isSuspended && !isFrozen && !isGestureDragging && mainPlayer != null) {
+            forceCapturePending = true;
+            ensureVsyncLoopStarted();
+        }
+    }
+
+    /**
+     * Временно приостанавливает GPU readback (TextureView.getBitmap) на время драга/скролла
+     * карусели эпизодов, чтобы не вызывать фризы на UI-потоке во время жеста.
+     */
+    public void setGestureDragging(boolean dragging) {
+        if (this.isGestureDragging == dragging) return;
+        this.isGestureDragging = dragging;
+        mainHandler.removeCallbacks(resetGestureSafetyRunnable);
+        if (dragging) {
+            mainHandler.postDelayed(resetGestureSafetyRunnable, GESTURE_SAFETY_TIMEOUT_MS);
+        } else if (isEnabled && !isSuspended && !isFrozen && !isPanelTransitioning && mainPlayer != null) {
             forceCapturePending = true;
             ensureVsyncLoopStarted();
         }
