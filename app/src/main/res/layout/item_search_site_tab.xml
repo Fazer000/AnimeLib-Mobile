@@ -22,8 +22,8 @@
         android:singleLine="true"
         android:maxLines="1"
         android:ellipsize="end"
-        android:textColor="@color/primary_text_color"
-        android:textSize="12.5sp"
+        android:textColor="@color/ds_text_primary"
+        android:textSize="@dimen/ds_text_caption"
         android:textStyle="bold" />
 
 </LinearLayout>

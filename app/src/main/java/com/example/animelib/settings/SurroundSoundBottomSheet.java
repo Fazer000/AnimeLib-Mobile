@@ -277,8 +277,8 @@ public class SurroundSoundBottomSheet extends FlexibleBottomSheetDialog {
 
     private void updateWidthChipsUI() {
         int selectedIdx = getClosestIndex(currentSpatialWidth, widthValues);
-        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.purple_primary);
-        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.primary_text_color);
+        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_accent);
+        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_text_primary);
         for (int i = 0; i < 4; i++) {
             if (widthChips[i] != null) {
                 boolean isSelected = (i == selectedIdx);
@@ -290,8 +290,8 @@ public class SurroundSoundBottomSheet extends FlexibleBottomSheetDialog {
 
     private void updateDialogueChipsUI() {
         int selectedIdx = getClosestIndex(currentDialogueBoost, dialogueValues);
-        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.purple_primary);
-        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.primary_text_color);
+        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_accent);
+        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_text_primary);
         for (int i = 0; i < 4; i++) {
             if (dialogueChips[i] != null) {
                 boolean isSelected = (i == selectedIdx);
@@ -303,8 +303,8 @@ public class SurroundSoundBottomSheet extends FlexibleBottomSheetDialog {
 
     private void updateBassChipsUI() {
         int selectedIdx = getClosestIndex(currentBassBoost, bassValues);
-        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.purple_primary);
-        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.primary_text_color);
+        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_accent);
+        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_text_primary);
         for (int i = 0; i < 4; i++) {
             if (bassChips[i] != null) {
                 boolean isSelected = (i == selectedIdx);
@@ -316,8 +316,8 @@ public class SurroundSoundBottomSheet extends FlexibleBottomSheetDialog {
 
     private void updateMidsChipsUI() {
         int selectedIdx = getClosestIndex(currentMidBoost, midsValues);
-        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.purple_primary);
-        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.primary_text_color);
+        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_accent);
+        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_text_primary);
         for (int i = 0; i < 4; i++) {
             if (midsChips[i] != null) {
                 boolean isSelected = (i == selectedIdx);
@@ -329,8 +329,8 @@ public class SurroundSoundBottomSheet extends FlexibleBottomSheetDialog {
 
     private void updateTrebleChipsUI() {
         int selectedIdx = getClosestIndex(currentTrebleBoost, trebleValues);
-        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.purple_primary);
-        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.primary_text_color);
+        int selectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_accent);
+        int unselectedColor = androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_text_primary);
         for (int i = 0; i < 4; i++) {
             if (trebleChips[i] != null) {
                 boolean isSelected = (i == selectedIdx);

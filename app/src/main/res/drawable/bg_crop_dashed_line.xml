@@ -2,8 +2,8 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="line">
     <stroke
-        android:width="2dp"
-        android:color="#4CAF50"
-        android:dashWidth="6dp"
-        android:dashGap="4dp" />
+        android:width="@dimen/ds_stroke_thick"
+        android:color="@color/ds_status_success_bar"
+        android:dashWidth="@dimen/ds_space_xs_plus"
+        android:dashGap="@dimen/ds_space_xs" />
 </shape>

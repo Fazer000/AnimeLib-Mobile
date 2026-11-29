@@ -6,10 +6,10 @@
     android:layout_height="120dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="@color/card_bg_color"
-    app:cardCornerRadius="14dp"
+    app:cardBackgroundColor="@color/ds_bg_surface_elevated"
+    app:cardCornerRadius="@dimen/ds_radius_md_plus"
     app:cardElevation="2dp"
-    app:strokeWidth="0dp">
+    app:strokeWidth="@dimen/ds_stroke_none">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -21,10 +21,10 @@
             android:layout_width="90dp"
             android:layout_height="match_parent"
             android:layout_margin="0dp"
-            app:cardCornerRadius="12dp"
+            app:cardCornerRadius="@dimen/ds_radius_md"
             app:cardElevation="0dp"
-            app:strokeWidth="0dp"
-            app:cardBackgroundColor="@color/placeholder_bg">
+            app:strokeWidth="@dimen/ds_stroke_none"
+            app:cardBackgroundColor="@color/ds_bg_placeholder">
 
             <FrameLayout
                 android:layout_width="match_parent"
@@ -49,8 +49,8 @@
                     android:gravity="center"
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
-                    android:textColor="@android:color/white"
-                    android:textSize="11sp"
+                    android:textColor="@color/ds_text_on_accent"
+                    android:textSize="@dimen/ds_text_micro"
                     android:fontFamily="@font/open_sans_bold" />
 
                 <!-- Current anime badge -->
@@ -65,8 +65,8 @@
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
                     android:text="Текущее"
-                    android:textColor="@android:color/white"
-                    android:textSize="9.5sp"
+                    android:textColor="@color/ds_text_on_accent"
+                    android:textSize="@dimen/ds_text_nano"
                     android:fontFamily="@font/open_sans_bold"
                     android:visibility="gone" />
             </FrameLayout>
@@ -93,8 +93,8 @@
                     android:id="@+id/tvFranchiseRelation"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/app_text_accent_blue"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_link"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_bold"
                     android:maxLines="1"
                     android:ellipsize="end" />
@@ -103,8 +103,8 @@
                     android:id="@+id/tvFranchiseTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="15sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body_lg"
                     android:fontFamily="@font/open_sans_bold"
                     android:maxLines="2"
                     android:ellipsize="end"
@@ -122,8 +122,8 @@
                     android:id="@+id/tvFranchiseKind"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/accent_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_secondary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans" />
 
                 <TextView
@@ -131,8 +131,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:textColor="@color/secondary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_secondary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold" />
             </LinearLayout>
 

@@ -123,7 +123,7 @@ public class FranchiseChronologyAdapter extends RecyclerView.Adapter<FranchiseCh
         boolean isCurrent = (node.getId() == currentAnimeId);
         if (isCurrent) {
             holder.tvCurrentBadge.setVisibility(View.VISIBLE);
-            holder.card.setStrokeColor(ContextCompat.getColor(context, R.color.purple_primary));
+            holder.card.setStrokeColor(ContextCompat.getColor(context, R.color.ds_accent));
             holder.card.setStrokeWidth(Math.max(1, (int) (0.5f * context.getResources().getDisplayMetrics().density + 0.5f)));
         } else {
             holder.tvCurrentBadge.setVisibility(View.GONE);

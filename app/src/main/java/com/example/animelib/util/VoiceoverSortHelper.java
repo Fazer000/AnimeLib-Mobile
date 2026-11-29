@@ -112,12 +112,12 @@ public class VoiceoverSortHelper {
     private static void resetPopupItemStyle(Context context, TextView textView) {
         if (textView == null) return;
         textView.setBackgroundResource(R.drawable.bg_popup_item_ripple);
-        textView.setTextColor(ContextCompat.getColor(context, R.color.primary_text_color));
+        textView.setTextColor(ContextCompat.getColor(context, R.color.ds_text_primary));
     }
 
     private static void setPopupItemSelectedStyle(Context context, TextView textView) {
         if (textView == null) return;
         textView.setBackgroundResource(R.drawable.bg_sort_popup_item_selected);
-        textView.setTextColor(ContextCompat.getColor(context, R.color.sort_popup_item_selected_text));
+        textView.setTextColor(ContextCompat.getColor(context, R.color.ds_text_selected_neutral));
     }
 }

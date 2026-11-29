@@ -314,7 +314,7 @@ public class PlayerOptionsAdapter extends RecyclerView.Adapter<PlayerOptionsAdap
         Context context = holder.itemView.getContext();
         int targetTextColor = ContextCompat.getColor(
                 context,
-                isSelected ? R.color.purple_primary : R.color.primary_text_color
+                isSelected ? R.color.ds_accent : R.color.ds_text_primary
         );
 
         holder.cancelColorAnimator();

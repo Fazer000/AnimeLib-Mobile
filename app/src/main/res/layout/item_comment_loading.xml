@@ -12,8 +12,8 @@
         android:layout_gravity="center"
         android:indeterminate="true"
         app:indicatorSize="26dp"
-        app:indicatorColor="@color/purple_primary"
-        app:trackCornerRadius="6dp"
-        app:trackThickness="3dp" />
+        app:indicatorColor="@color/ds_accent"
+        app:trackCornerRadius="@dimen/ds_radius_xs_plus"
+        app:trackThickness="@dimen/ds_stroke_heavy" />
 
 </FrameLayout>

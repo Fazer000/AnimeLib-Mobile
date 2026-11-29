@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/accent_text_color" />
-    <corners android:radius="2dp" />
+    <solid android:color="@color/ds_text_secondary" />
+    <corners android:radius="@dimen/ds_radius_xxs" />
     <size
-        android:width="32dp"
-        android:height="4dp" />
+        android:width="@dimen/ds_drag_handle_width"
+        android:height="@dimen/ds_drag_handle_height" />
 </shape>
-

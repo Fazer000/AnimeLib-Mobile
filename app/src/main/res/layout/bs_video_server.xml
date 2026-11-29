@@ -34,7 +34,7 @@
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:padding="7dp"
-                app:tint="?attr/accentTextColor"
+                app:tint="?attr/dsTextSecondary"
                 android:background="@drawable/button_close_background"
                 android:src="@drawable/ic_arrow_back"
                 android:scaleType="fitCenter"
@@ -46,10 +46,10 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Сервер видео"
-                android:textColor="?attr/primaryTextColor"
+                android:textColor="?attr/dsTextPrimary"
                 android:textStyle="bold"
                 android:fontFamily="@font/open_sans_bold"
-                android:textSize="18sp"
+                android:textSize="@dimen/ds_text_title"
                 android:layout_marginStart="12dp"/>
         </LinearLayout>
 

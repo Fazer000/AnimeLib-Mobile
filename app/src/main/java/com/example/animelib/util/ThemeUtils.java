@@ -77,25 +77,17 @@ public class ThemeUtils {
 
     /**
      * Возвращает цвет шапки/системного статус-бара для сайта.
-     * В светлой теме:
-     * - AnimeLib: по умолчанию (как есть - #ede7f6)
-     * - MangaLib: #fff3e0
-     * - RanobeLib: #e0f2ff
-     * В темной теме:
-     * - Все сайты: как есть (#1C1C1E)
+     * Токены ds_site_header_* автоматически адаптируются под светлую и тёмную темы.
      */
     public static int getSiteHeaderColor(Context context, String url) {
-        if (context == null) return 0xFFEDE7F6;
-        if (isDarkTheme(context)) {
-            return androidx.core.content.ContextCompat.getColor(context, com.example.animelib.R.color.dt_header_color);
-        }
+        if (context == null) return 0;
         String siteKey = SiteUtils.getSiteKey(url);
         if ("mangalib".equalsIgnoreCase(siteKey)) {
-            return androidx.core.content.ContextCompat.getColor(context, com.example.animelib.R.color.site_header_mangalib_light);
+            return DesignTokens.color(context, com.example.animelib.R.color.ds_site_header_mangalib);
         } else if ("ranobelib".equalsIgnoreCase(siteKey)) {
-            return androidx.core.content.ContextCompat.getColor(context, com.example.animelib.R.color.site_header_ranobelib_light);
+            return DesignTokens.color(context, com.example.animelib.R.color.ds_site_header_ranobelib);
         } else {
-            return androidx.core.content.ContextCompat.getColor(context, com.example.animelib.R.color.lt_header_color);
+            return DesignTokens.color(context, com.example.animelib.R.color.ds_site_header_animelib);
         }
     }
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM: TYPOGRAPHY SCALE (SP)                                -->
+    <!-- Standardized 10-step scale eliminating fractional sp sprawl.        -->
+    <!-- =================================================================== -->
+
+    <dimen name="ds_text_badge_xs">8sp</dimen>
+    <dimen name="ds_text_nano">10sp</dimen>
+    <dimen name="ds_text_micro">11sp</dimen>
+    <dimen name="ds_text_caption">12sp</dimen>
+    <dimen name="ds_text_body_sm">13sp</dimen>
+    <dimen name="ds_text_body">14sp</dimen>
+    <dimen name="ds_text_body_lg">15sp</dimen>
+    <dimen name="ds_text_subtitle">16sp</dimen>
+    <dimen name="ds_text_title">18sp</dimen>
+    <dimen name="ds_text_headline">20sp</dimen>
+    <dimen name="ds_text_display">24sp</dimen>
+
+    <!-- Bottom Sheet Header Aliases (migrated out of strings.xml) -->
+    <dimen name="bs_title_text_size">@dimen/ds_text_title</dimen>
+    <dimen name="bs_subtitle_text_size">@dimen/ds_text_caption</dimen>
+</resources>

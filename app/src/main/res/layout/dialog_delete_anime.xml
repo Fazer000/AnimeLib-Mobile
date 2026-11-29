@@ -25,7 +25,7 @@
                 android:layout_height="20dp"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_trash_delete"
-                app:tint="@color/dialog_danger_text"
+                app:tint="@color/ds_status_danger_fg"
                 android:contentDescription="Удалить" />
         </FrameLayout>
 
@@ -35,8 +35,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Удалить аниме?"
-            android:textColor="@color/dialog_text_title"
-            android:textSize="18sp"
+            android:textColor="@color/ds_text_strong"
+            android:textSize="@dimen/ds_text_title"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold" />
 
@@ -46,7 +46,7 @@
             android:layout_height="32dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_close"
-            app:tint="@color/dialog_icon_close"
+            app:tint="@color/ds_icon_secondary"
             android:contentDescription="Закрыть"
             android:padding="4dp" />
     </LinearLayout>
@@ -58,8 +58,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
         android:text="Вы уверены, что хотите удалить это аниме и все скачанные серии из памяти устройства?"
-        android:textColor="@color/dialog_text_body"
-        android:textSize="14sp"
+        android:textColor="@color/ds_text_body_dialog"
+        android:textSize="@dimen/ds_text_body"
         android:fontFamily="@font/open_sans"
         android:lineSpacingExtra="2dp" />
 
@@ -78,7 +78,7 @@
             android:paddingHorizontal="@dimen/button_padding_horizontal"
             android:paddingVertical="@dimen/button_padding_vertical"
             android:text="@string/btn_cancel"
-            android:textColor="@color/dialog_cancel_text"
+            android:textColor="@color/ds_text_body_dialog"
             android:textSize="@dimen/button_text_size_standard"
             android:fontFamily="@font/open_sans_semibold"
             android:clickable="true"
@@ -93,7 +93,7 @@
             android:paddingHorizontal="@dimen/button_padding_horizontal"
             android:paddingVertical="@dimen/button_padding_vertical"
             android:text="@string/btn_delete"
-            android:textColor="@color/dialog_danger_text"
+            android:textColor="@color/ds_status_danger_fg"
             android:textSize="@dimen/button_text_size_standard"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold"

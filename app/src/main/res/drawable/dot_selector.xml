@@ -2,18 +2,18 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <layer-list>
-            <item android:width="6dp" android:height="6dp" android:gravity="center">
+            <item android:width="@dimen/ds_space_xs_plus" android:height="@dimen/ds_space_xs_plus" android:gravity="center">
                 <shape android:shape="oval">
-                    <solid android:color="?attr/secondaryColor" />
+                    <solid android:color="@color/ds_accent" />
                 </shape>
             </item>
         </layer-list>
     </item>
     <item>
         <layer-list>
-            <item android:width="5dp" android:height="5dp" android:gravity="center">
+            <item android:width="@dimen/ds_space_xs" android:height="@dimen/ds_space_xs" android:gravity="center">
                 <shape android:shape="oval">
-                    <solid android:color="#50FFFFFF" />
+                    <solid android:color="@color/ds_player_dot_inactive" />
                 </shape>
             </item>
         </layer-list>

@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM LAYER 1: RAW COLOR PRIMITIVES (PALETTE)               -->
+    <!-- Never reference palette_* directly from layouts, drawables, or Java. -->
+    <!-- Reference semantic ds_* tokens from colors_tokens.xml instead.       -->
+    <!-- =================================================================== -->
+
+    <!-- Brand Purple -->
+    <color name="palette_purple_50">#F3E8FF</color>
+    <color name="palette_purple_400">#A855F7</color>
+    <color name="palette_purple_500">#8852DE</color>
+    <color name="palette_purple_950">#241E38</color>
+    <color name="palette_purple_alpha_10">#1A8852DE</color>
+    <color name="palette_purple_alpha_12">#1F8852DE</color>
+    <color name="palette_purple_alpha_16">#298852DE</color>
+    <color name="palette_purple_alpha_20">#338852DE</color>
+    <color name="palette_purple_alpha_22">#388852DE</color>
+    <color name="palette_purple_alpha_25">#408852DE</color>
+    <color name="palette_purple_alpha_85">#D98852DE</color>
+
+    <!-- Pure & Alpha Neutrals -->
+    <color name="palette_transparent">#00000000</color>
+    <color name="palette_white">#FFFFFF</color>
+    <color name="palette_black">#000000</color>
+
+    <color name="palette_white_alpha_10">#1AFFFFFF</color>
+    <color name="palette_white_alpha_11">#1CFFFFFF</color>
+    <color name="palette_white_alpha_13">#22FFFFFF</color>
+    <color name="palette_white_alpha_18">#2EFFFFFF</color>
+    <color name="palette_white_alpha_20">#33FFFFFF</color>
+    <color name="palette_white_alpha_22">#38FFFFFF</color>
+    <color name="palette_white_alpha_25">#40FFFFFF</color>
+    <color name="palette_white_alpha_30">#4DFFFFFF</color>
+    <color name="palette_white_alpha_31">#50FFFFFF</color>
+    <color name="palette_white_alpha_33">#55FFFFFF</color>
+    <color name="palette_white_alpha_50">#80FFFFFF</color>
+    <color name="palette_white_alpha_63">#A0FFFFFF</color>
+    <color name="palette_white_alpha_90">#E6FFFFFF</color>
+
+    <color name="palette_black_alpha_06">#10000000</color>
+    <color name="palette_black_alpha_07">#12000000</color>
+    <color name="palette_black_alpha_10">#1A000000</color>
+    <color name="palette_black_alpha_19">#30000000</color>
+    <color name="palette_black_alpha_24">#3D000000</color>
+    <color name="palette_black_alpha_25">#40000000</color>
+    <color name="palette_black_alpha_49">#7D000000</color>
+    <color name="palette_black_alpha_50">#80000000</color>
+    <color name="palette_black_alpha_55">#8C000000</color>
+    <color name="palette_black_alpha_56">#8F000000</color>
+
+    <!-- Light Neutrals -->
+    <color name="palette_gray_50">#F9FAFB</color>
+    <color name="palette_gray_100">#F3F4F6</color>
+    <color name="palette_gray_200">#E5E7EB</color>
+    <color name="palette_gray_200_alpha_20">#33E5E7EB</color>
+    <color name="palette_gray_250">#E2E4E9</color>
+    <color name="palette_gray_300">#D8D8D8</color>
+    <color name="palette_gray_350">#D1D5DB</color>
+    <color name="palette_gray_400">#9CA3AF</color>
+    <color name="palette_gray_500">#6B7280</color>
+    <color name="palette_gray_800">#1F2937</color>
+    <color name="palette_ink_900">#1E1B26</color>
+
+    <!-- Cool Slate Neutrals -->
+    <color name="palette_slate_200">#E2E8F0</color>
+    <color name="palette_slate_300">#CBD5E1</color>
+    <color name="palette_slate_300_alpha_25">#40CBD5E1</color>
+    <color name="palette_slate_300_alpha_60">#99CBD5E1</color>
+    <color name="palette_slate_400">#94A3B8</color>
+    <color name="palette_slate_400_alpha_30">#4D94A3B8</color>
+    <color name="palette_slate_700">#2A323D</color>
+    <color name="palette_preview_bar">#161B22</color>
+
+    <!-- Dark Neutrals -->
+    <color name="palette_dark_950">#09090B</color>
+    <color name="palette_dark_900">#131316</color>
+    <color name="palette_dark_900_alpha_90">#E6131316</color>
+    <color name="palette_dark_850">#17171A</color>
+    <color name="palette_dark_800">#1C1C1E</color>
+    <color name="palette_dark_750">#252830</color>
+    <color name="palette_dark_700">#2A2D37</color>
+    <color name="palette_dark_650">#2D2D36</color>
+    <color name="palette_dark_620">#303036</color>
+    <color name="palette_dark_600">#33333C</color>
+    <color name="palette_dark_580">#38363F</color>
+    <color name="palette_dark_550">#36363C</color>
+    <color name="palette_dark_520">#3E3E4E</color>
+    <color name="palette_dark_500">#464649</color>
+    <color name="palette_dark_450_alpha_44">#70545458</color>
+    <color name="palette_dark_text_secondary">#8A8A8E</color>
+    <color name="palette_dark_text_primary">#BFBFBF</color>
+
+    <!-- Player Glass Neutrals -->
+    <color name="palette_glass_bg">#4D0F121A</color>
+    <color name="palette_glass_pill_bg">#CC18181C</color>
+    <color name="palette_glass_fallback_normal">#BD09090B</color>
+    <color name="palette_glass_fallback_selected">#C8160E28</color>
+    <color name="palette_glass_tint_normal">#9409090B</color>
+    <color name="palette_glass_tint_selected">#A4160E28</color>
+    <color name="palette_glass_key_bg">#2E080A10</color>
+    <color name="palette_glass_key_stroke">#24FFFFFF</color>
+    <color name="palette_rating_pill_bg">#E6121520</color>
+    <color name="palette_rating_pill_stroke">#3A3F50</color>
+
+    <!-- Green / Emerald (Success) -->
+    <color name="palette_green_50">#ECFDF5</color>
+    <color name="palette_green_300">#86EFAC</color>
+    <color name="palette_green_400">#4ADE80</color>
+    <color name="palette_green_450">#34D399</color>
+    <color name="palette_green_500">#22C55E</color>
+    <color name="palette_green_550">#10B981</color>
+    <color name="palette_green_600">#16A34A</color>
+    <color name="palette_green_700">#047857</color>
+    <color name="palette_green_800">#065F46</color>
+    <color name="palette_green_950">#173525</color>
+
+    <!-- Red / Rose (Danger) -->
+    <color name="palette_red_50">#FEF2F2</color>
+    <color name="palette_red_100">#FEE2E2</color>
+    <color name="palette_red_300">#FCA5A5</color>
+    <color name="palette_red_350">#EAA0A0</color>
+    <color name="palette_red_400">#F87171</color>
+    <color name="palette_red_450">#EF4444</color>
+    <color name="palette_red_450_alpha_25">#40EF4444</color>
+    <color name="palette_red_500">#FF5252</color>
+    <color name="palette_red_600">#DC2626</color>
+    <color name="palette_red_650">#C94A4E</color>
+    <color name="palette_red_700">#CE7478</color>
+    <color name="palette_red_750">#A8686C</color>
+    <color name="palette_red_800">#991B1B</color>
+    <color name="palette_red_900">#3B2224</color>
+    <color name="palette_red_950">#231A1B</color>
+
+    <!-- Amber / Orange / Gold (Warning, Rating, Bookmark) -->
+    <color name="palette_amber_100">#FEF3C7</color>
+    <color name="palette_amber_300">#FCD34D</color>
+    <color name="palette_amber_350">#FFB74D</color>
+    <color name="palette_amber_400">#FFD700</color>
+    <color name="palette_amber_500">#F59E0B</color>
+    <color name="palette_amber_600">#FFA000</color>
+    <color name="palette_amber_700">#B45309</color>
+    <color name="palette_amber_950">#3D2817</color>
+    <color name="palette_orange_400">#FF9B40</color>
+
+    <!-- Blue / Cyan / Pink (Info, Links, Graph, Favorites) -->
+    <color name="palette_blue_300">#79A5D8</color>
+    <color name="palette_blue_500">#3B82F6</color>
+    <color name="palette_blue_550">#2196F3</color>
+    <color name="palette_blue_600">#2563EB</color>
+    <color name="palette_blue_700">#1976D2</color>
+    <color name="palette_blue_800">#1D4ED8</color>
+    <color name="palette_cyan_500">#06B6D4</color>
+    <color name="palette_pink_400">#FF69B4</color>
+
+    <!-- Site Brand Headers (Light Mode) -->
+    <color name="palette_header_animelib_light">#EDE7F6</color>
+    <color name="palette_header_mangalib_light">#FFF3E0</color>
+    <color name="palette_header_ranobelib_light">#E0F2FF</color>
+
+    <!-- Graph Neutral -->
+    <color name="palette_graph_gray">#8E8E93</color>
+    <color name="palette_graph_gray_alpha_20">#338E8E93</color>
+
+    <!-- Subtitle User Presets (Content-invariant) -->
+    <color name="palette_subtitle_yellow">#FFEB3B</color>
+    <color name="palette_subtitle_cyan">#00E5FF</color>
+    <color name="palette_subtitle_green">#76FF03</color>
+
+    <!-- Site Splash Brand & Glow Primitives -->
+    <color name="palette_splash_animelib_glow">#D1C4E9</color>
+    <color name="palette_splash_mangalib">#FF9800</color>
+    <color name="palette_splash_mangalib_glow">#FFE082</color>
+    <color name="palette_splash_ranobelib_glow">#80D8FF</color>
+    <color name="palette_splash_hentailib">#EC407A</color>
+    <color name="palette_splash_hentailib_glow">#FF80AB</color>
+    <color name="palette_splash_slashlib">#E53935</color>
+    <color name="palette_splash_slashlib_glow">#FF8A80</color>
+    <color name="palette_white_alpha_46">#75FFFFFF</color>
+    <color name="palette_white_alpha_56">#90FFFFFF</color>
+</resources>

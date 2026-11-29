@@ -26,9 +26,9 @@ public class DownloadAnimationUtils {
 
         stopDownloadAnimation(view);
 
-        // Smooth color animation between primary purple and bright white
-        int startColor = androidx.core.content.ContextCompat.getColor(view.getContext(), R.color.purple_primary);
-        int endColor = 0xFFFFFFFF;
+        // Smooth color animation between accent and light/on-accent highlight
+        int startColor = DesignTokens.color(view.getContext(), R.color.ds_accent);
+        int endColor = DesignTokens.color(view.getContext(), R.color.ds_text_on_accent);
 
         ValueAnimator colorAnim = ValueAnimator.ofObject(new ArgbEvaluator(), startColor, endColor);
         colorAnim.setDuration(800);

@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/toolbar_header_bg"
+    android:background="@color/ds_bg_header"
     android:fitsSystemWindows="true">
 
     <!-- Top App Bar / Toolbar -->
@@ -14,7 +14,7 @@
         android:layout_height="48dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="@color/toolbar_header_bg"
+        android:background="@color/ds_bg_header"
         android:paddingStart="8dp"
         android:paddingEnd="12dp">
 
@@ -26,7 +26,7 @@
             android:scaleType="fitCenter"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_arrow_back"
-            app:tint="@color/primary_text_color"
+            app:tint="@color/ds_text_primary"
             android:contentDescription="Назад" />
 
         <TextView
@@ -36,8 +36,8 @@
             android:layout_weight="1"
             android:layout_marginStart="4dp"
             android:text="Загрузки"
-            android:textColor="@color/primary_text_color"
-            android:textSize="18sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_title"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold"
             android:singleLine="true"
@@ -58,7 +58,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_sort_arrows"
-                app:tint="@color/primary_text_color"
+                app:tint="@color/ds_text_primary"
                 android:contentDescription="Сортировка" />
 
             <TextView
@@ -66,8 +66,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:text="Сортировка"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans" />
         </LinearLayout>
 
@@ -87,7 +87,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_search"
-                app:tint="@color/primary_text_color"
+                app:tint="@color/ds_text_primary"
                 android:contentDescription="Поиск" />
 
             <TextView
@@ -95,8 +95,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:text="Поиск"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans" />
         </LinearLayout>
 
@@ -111,7 +111,7 @@
         android:gravity="center_vertical"
         android:paddingHorizontal="16dp"
         android:paddingVertical="8dp"
-        android:background="@color/toolbar_header_bg"
+        android:background="@color/ds_bg_header"
         android:visibility="gone">
 
         <EditText
@@ -121,9 +121,9 @@
             android:layout_weight="1"
             android:background="@drawable/bg_comment_input"
             android:hint="Поиск по загруженным аниме..."
-            android:textColorHint="@color/accent_text_color"
-            android:textColor="@color/primary_text_color"
-            android:textSize="14sp"
+            android:textColorHint="@color/ds_text_secondary"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_body"
             android:paddingHorizontal="14dp"
             android:singleLine="true"
             android:imeOptions="actionSearch|flagNoExtractUi|flagNoFullscreen" />
@@ -135,7 +135,7 @@
             android:layout_marginStart="8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_close"
-            app:tint="#94A3B8"
+            app:tint="@color/ds_icon_muted"
             android:contentDescription="Очистить" />
 
     </LinearLayout>
@@ -145,7 +145,7 @@
         android:id="@+id/downloadsScrollView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/bs_bg_color"
+        android:background="@color/ds_bg_surface"
         android:fillViewport="true"
         android:overScrollMode="never">
 
@@ -177,9 +177,9 @@
                     android:layout_marginTop="12dp"
                     android:layout_marginBottom="8dp"
                     android:text="Очередь"
-                    android:textSize="17sp"
+                    android:textSize="@dimen/ds_text_title"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color" />
+                    android:textColor="@color/ds_text_primary" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvDownloadQueue"
@@ -211,9 +211,9 @@
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="10dp"
                     android:text="Загруженное"
-                    android:textSize="17sp"
+                    android:textSize="@dimen/ds_text_title"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color" />
+                    android:textColor="@color/ds_text_primary" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvDownloadedAnime"
@@ -241,18 +241,18 @@
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="88dp"
                     android:layout_height="88dp"
-                    app:cardCornerRadius="44dp"
+                    app:cardCornerRadius="@dimen/ds_radius_pill"
                     app:cardElevation="0dp"
-                    app:cardBackgroundColor="@color/card_bg_color"
-                    app:strokeWidth="0.5dp"
-                    app:strokeColor="@color/chip_unselected_stroke">
+                    app:cardBackgroundColor="@color/ds_bg_surface_elevated"
+                    app:strokeWidth="@dimen/ds_stroke_hairline"
+                    app:strokeColor="@color/ds_border_default">
 
                     <ImageView
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_download"
-                        app:tint="@color/secondary_text_color"
+                        app:tint="@color/ds_text_secondary"
                         android:contentDescription="No downloads" />
                 </com.google.android.material.card.MaterialCardView>
 
@@ -260,18 +260,18 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Нет скачанных файлов"
-                    android:textSize="18sp"
+                    android:textSize="@dimen/ds_text_title"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:layout_marginTop="20dp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Скачивайте любимые серии аниме, чтобы смотреть их без подключения к интернету"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:gravity="center"
                     android:lineSpacingExtra="4dp"
                     android:layout_marginTop="8dp" />
@@ -283,10 +283,10 @@
                     android:layout_marginTop="24dp"
                     android:paddingHorizontal="24dp"
                     android:text="Вернуться назад"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/ds_text_on_accent"
                     android:fontFamily="@font/open_sans_bold"
-                    app:cornerRadius="24dp"
-                    app:backgroundTint="@color/purple_primary" />
+                    app:cornerRadius="@dimen/ds_radius_xxl"
+                    app:backgroundTint="@color/ds_accent" />
 
             </LinearLayout>
 

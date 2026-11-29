@@ -72,8 +72,8 @@ public class WatchStatusAdapter extends RecyclerView.Adapter<WatchStatusAdapter.
 
         TypedValue primaryColorVal = new TypedValue();
         TypedValue secondaryColorVal = new TypedValue();
-        context.getTheme().resolveAttribute(R.attr.primaryTextColor, primaryColorVal, true);
-        context.getTheme().resolveAttribute(R.attr.secondaryColor, secondaryColorVal, true);
+        context.getTheme().resolveAttribute(R.attr.dsTextPrimary, primaryColorVal, true);
+        context.getTheme().resolveAttribute(R.attr.dsAccent, secondaryColorVal, true);
 
         if (holder.tvStatusLabel != null) {
             holder.tvStatusLabel.setTextColor(isSelected ? secondaryColorVal.data : primaryColorVal.data);

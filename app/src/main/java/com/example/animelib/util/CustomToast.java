@@ -182,8 +182,7 @@ public class CustomToast {
 
         iconView.setImageResource(R.drawable.ic_toast_update);
 
-        boolean isDark = isDarkTheme(activity);
-        applyToastSurfaceAndGlow(activity, toastView, textView, isDark, 0xFF7C5CFC);
+        applyToastSurfaceAndGlow(activity, toastView, textView, DesignTokens.color(activity, R.color.ds_accent));
 
         float initialTranslationY = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, 48f, activity.getResources().getDisplayMetrics());
@@ -197,7 +196,7 @@ public class CustomToast {
                 .scaleX(1f)
                 .scaleY(1f)
                 .translationY(0f)
-                .setDuration(300)
+                .setDuration(DesignTokens.animDuration(activity, R.integer.ds_anim_slow))
                 .setInterpolator(new DecelerateInterpolator(1.8f))
                 .start();
 
@@ -366,22 +365,21 @@ public class CustomToast {
         switch (type) {
             case TYPE_SUCCESS:
                 iconView.setImageResource(R.drawable.ic_toast_success);
-                accentColor = 0xFF4EBA6F;
+                accentColor = DesignTokens.color(activity, R.color.ds_status_success_bar);
                 break;
             case TYPE_INFO:
                 iconView.setImageResource(R.drawable.ic_toast_info);
-                accentColor = 0xFF7C5CFC;
+                accentColor = DesignTokens.color(activity, R.color.ds_accent);
                 break;
             case TYPE_WARNING:
             default:
                 iconView.setImageResource(R.drawable.ic_toast_warning);
-                accentColor = 0xFFE55B5B;
+                accentColor = DesignTokens.color(activity, R.color.ds_status_danger_accent);
                 break;
         }
 
-        // Адаптация под тему (Light / Dark) + рассеянная подсветка под иконкой
-        boolean isDark = isDarkTheme(activity);
-        applyToastSurfaceAndGlow(activity, toastView, textView, isDark, accentColor);
+        // Адаптация под тему (Light / Dark) через DesignTokens + рассеянная подсветка под иконкой
+        applyToastSurfaceAndGlow(activity, toastView, textView, accentColor);
 
         try {
             rootView.addView(toastView);
@@ -393,7 +391,7 @@ public class CustomToast {
             return;
         }
 
-        // Начальное состояние для плавного всплывания с масшабированием
+        // Начальное состояние для плавного всплывания с масштабированием
         float initialTranslationY = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, 48f, activity.getResources().getDisplayMetrics());
         toastView.setAlpha(0f);
@@ -407,7 +405,7 @@ public class CustomToast {
                 .scaleX(1f)
                 .scaleY(1f)
                 .translationY(0f)
-                .setDuration(280)
+                .setDuration(DesignTokens.animDuration(activity, R.integer.ds_anim_slow))
                 .setInterpolator(new DecelerateInterpolator(1.8f))
                 .start();
 
@@ -425,27 +423,22 @@ public class CustomToast {
             Activity activity,
             View toastView,
             TextView textView,
-            boolean isDark,
             int accentRgb
     ) {
-        android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-        float cornerRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, dm);
-        int strokeWidth = Math.max(1, Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 0.5f, dm)));
+        boolean isDark = isDarkTheme(activity);
+        float cornerRadius = DesignTokens.dimen(activity, R.dimen.ds_radius_md);
+        int strokeWidth = Math.max(1, DesignTokens.dimenPx(activity, R.dimen.ds_stroke_hairline));
 
-        // В тёмной теме используем точно такой же цвет и обводку, как у карточек/блоков в плеере (#1C1C1E / #33333C)
-        int surfaceColor = isDark
-                ? android.graphics.Color.parseColor("#1C1C1E")
-                : android.graphics.Color.parseColor("#FFFFFF");
-        int borderColor = isDark
-                ? android.graphics.Color.parseColor("#33333C")
-                : android.graphics.Color.parseColor("#E5E7EB");
+        int surfaceColor = DesignTokens.color(activity, R.color.ds_bg_toast);
+        int borderColor = DesignTokens.color(activity, R.color.ds_border_default);
 
-        textView.setTextColor(androidx.core.content.ContextCompat.getColor(activity, R.color.app_text_primary));
+        textView.setTextColor(DesignTokens.color(activity, R.color.ds_text_primary));
 
-        // Центр подсветки строго под иконкой (13dp paddingStart + 11dp половина иконки = 24dp)
-        float glowCenterX = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24f, dm);
-        float coreRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24f, dm);
-        float ambientRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 68f, dm);
+        // Центр подсветки строго под иконкой (24dp)
+        float glowCenterX = DesignTokens.dimen(activity, R.dimen.ds_space_xxl);
+        float coreRadius = DesignTokens.dimen(activity, R.dimen.ds_space_xxl);
+        float ambientRadius = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 68f, activity.getResources().getDisplayMetrics());
         toastView.setBackground(new FrostedToastBackgroundDrawable(
                 surfaceColor,
                 borderColor,
@@ -461,8 +454,7 @@ public class CustomToast {
     }
 
     private static int withAlpha(int rgb, float alphaFraction) {
-        int a = Math.max(0, Math.min(255, Math.round(alphaFraction * 255f)));
-        return (rgb & 0x00FFFFFF) | (a << 24);
+        return DesignTokens.withAlpha(rgb, alphaFraction);
     }
 
     /**
@@ -719,7 +711,7 @@ public class CustomToast {
         toastView.animate()
                 .alpha(0f)
                 .translationY(exitTranslationY)
-                .setDuration(220)
+                .setDuration(DesignTokens.animDuration(toastView.getContext(), R.integer.ds_anim_normal))
                 .setInterpolator(new AccelerateInterpolator(1.5f))
                 .withEndAction(() -> {
                     View targetToast = toastRef.get();
@@ -898,7 +890,7 @@ public class CustomToast {
         try {
             TypedValue typedValue = new TypedValue();
             if (context.getTheme().resolveAttribute(android.R.attr.textColorPrimary, typedValue, true)
-                    || context.getTheme().resolveAttribute(R.attr.primaryTextColor, typedValue, true)) {
+                    || context.getTheme().resolveAttribute(R.attr.dsTextPrimary, typedValue, true)) {
                 int color;
                 if (typedValue.resourceId != 0) {
                     color = androidx.core.content.ContextCompat.getColor(context, typedValue.resourceId);

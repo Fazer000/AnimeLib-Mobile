@@ -8,11 +8,11 @@
     android:layout_marginEnd="16dp"
     android:layout_marginTop="2dp"
     android:layout_marginBottom="8dp"
-    app:cardCornerRadius="12dp"
+    app:cardCornerRadius="@dimen/ds_radius_md"
     app:cardElevation="0dp"
-    app:cardBackgroundColor="@color/card_bg_color"
-    app:strokeWidth="1dp"
-    app:strokeColor="@color/chip_unselected_stroke">
+    app:cardBackgroundColor="@color/ds_bg_surface_elevated"
+    app:strokeWidth="@dimen/ds_stroke_thin"
+    app:strokeColor="@color/ds_border_default">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -58,9 +58,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Название аниме"
-                        android:textSize="15sp"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/primary_text_color"
+                        android:textColor="@color/ds_text_primary"
                         android:maxLines="1"
                         android:ellipsize="end" />
 
@@ -69,9 +69,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Загрузка"
-                        android:textSize="13sp"
+                        android:textSize="@dimen/ds_text_body_sm"
                         android:fontFamily="@font/open_sans_semibold"
-                        android:textColor="@color/purple_primary"
+                        android:textColor="@color/ds_accent"
                         android:layout_marginTop="2dp" />
 
                     <TextView
@@ -79,9 +79,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0%  0 из 0"
-                        android:textSize="12sp"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans"
-                        android:textColor="@color/accent_text_color"
+                        android:textColor="@color/ds_text_secondary"
                         android:layout_marginTop="6dp" />
 
                     <com.example.animelib.ui.M3LinearProgressIndicator
@@ -114,7 +114,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:background="@drawable/video_time_background"
-                    android:backgroundTint="@color/sort_popup_item_selected_bg"
+                    android:backgroundTint="@color/ds_bg_surface_selected_neutral"
                     android:paddingHorizontal="12dp"
                     android:gravity="center">
 
@@ -123,7 +123,7 @@
                         android:layout_width="16dp"
                         android:layout_height="16dp"
                         android:src="@drawable/ic_download"
-                        app:tint="@color/sort_popup_item_selected_text"
+                        app:tint="@color/ds_text_selected_neutral"
                         android:contentDescription="@null" />
 
                     <TextView
@@ -132,9 +132,9 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:text="0 / 0"
-                        android:textSize="13sp"
+                        android:textSize="@dimen/ds_text_body_sm"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/sort_popup_item_selected_text" />
+                        android:textColor="@color/ds_text_selected_neutral" />
 
                 </LinearLayout>
 
@@ -158,7 +158,7 @@
                         android:layout_height="36dp"
                         android:layout_gravity="center_vertical"
                         android:background="@drawable/video_time_background"
-                        android:backgroundTint="@color/sort_popup_item_selected_bg"
+                        android:backgroundTint="@color/ds_bg_surface_selected_neutral"
                         android:paddingHorizontal="14dp"
                         android:gravity="center"
                         android:foreground="?attr/selectableItemBackground">
@@ -168,7 +168,7 @@
                             android:layout_width="14dp"
                             android:layout_height="14dp"
                             android:src="@drawable/ic_pause"
-                            app:tint="@color/sort_popup_item_selected_text"
+                            app:tint="@color/ds_text_selected_neutral"
                             android:contentDescription="@null" />
 
                         <TextView
@@ -177,9 +177,9 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
                             android:text="Пауза"
-                            android:textSize="13sp"
+                            android:textSize="@dimen/ds_text_body_sm"
                             android:fontFamily="@font/open_sans_semibold"
-                            android:textColor="@color/sort_popup_item_selected_text" />
+                            android:textColor="@color/ds_text_selected_neutral" />
 
                     </LinearLayout>
 
@@ -202,9 +202,9 @@
                         android:layout_gravity="center"
                         android:padding="8dp"
                         android:background="@drawable/ripple_circle"
-                        android:backgroundTint="@color/stop_btn_bg"
+                        android:backgroundTint="@color/ds_status_danger_bg"
                         android:src="@drawable/ic_close"
-                        app:tint="@color/stop_btn_text"
+                        app:tint="@color/ds_status_danger_accent"
                         android:contentDescription="@null" />
 
                 </FrameLayout>
@@ -225,7 +225,7 @@
             android:scaleType="fitCenter"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_drag_menu"
-            app:tint="@color/secondary_text_color"
+            app:tint="@color/ds_icon_secondary"
             android:contentDescription="Перетащить для изменения порядка" />
 
     </FrameLayout>

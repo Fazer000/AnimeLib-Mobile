@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/player_glass_bg" />
-    <corners android:radius="16dp" />
+    <solid android:color="@color/ds_player_glass_bg" />
+    <corners android:radius="@dimen/ds_radius_lg" />
     <stroke
-        android:width="0.5dp"
-        android:color="@color/player_item_inactive_stroke" />
+        android:width="@dimen/ds_stroke_hairline"
+        android:color="@color/ds_player_glass_stroke_inactive" />
 </shape>

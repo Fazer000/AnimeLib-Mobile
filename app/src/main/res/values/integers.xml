@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM: MOTION DURATIONS (MS) & ALPHA FLOATS                 -->
+    <!-- =================================================================== -->
+
+    <!-- Animation Durations (ms) -->
+    <integer name="ds_anim_instant">100</integer>
+    <integer name="ds_anim_fast">150</integer>
+    <integer name="ds_anim_normal">200</integer>
+    <integer name="ds_anim_medium">250</integer>
+    <integer name="ds_anim_slow">300</integer>
+    <integer name="ds_anim_xslow">400</integer>
+
+    <!-- Standard Alpha Values (read via DesignTokens.alpha) -->
+    <item name="ds_alpha_disabled" format="float" type="dimen">0.38</item>
+    <item name="ds_alpha_muted" format="float" type="dimen">0.60</item>
+    <item name="ds_alpha_secondary" format="float" type="dimen">0.72</item>
+    <item name="ds_alpha_overlay" format="float" type="dimen">0.85</item>
+</resources>

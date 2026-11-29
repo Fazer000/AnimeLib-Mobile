@@ -26,8 +26,8 @@
         android:layout_height="match_parent"
         android:layout_gravity="end"
         android:clipToOutline="true"
-        app:cardBackgroundColor="@color/bs_bg_color"
-        app:cardCornerRadius="20dp"
+        app:cardBackgroundColor="@color/ds_bg_surface"
+        app:cardCornerRadius="@dimen/ds_radius_xl"
         app:cardElevation="8dp">
         <FrameLayout
             android:layout_width="match_parent"
@@ -70,8 +70,8 @@
                                     android:fontFamily="@font/open_sans_bold"
                                     android:letterSpacing="0.01"
                                     android:text="Озвучка"
-                                    android:textColor="@color/primary_text_color"
-                                    android:textSize="18sp"
+                                    android:textColor="@color/ds_text_primary"
+                                    android:textSize="@dimen/ds_text_title"
                                     android:textStyle="bold" />
 
                                 <TextView
@@ -80,8 +80,8 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="Выберите плеер или озвучку"
-                                    android:textColor="@color/accent_text_color"
-                                    android:textSize="11sp" />
+                                    android:textColor="@color/ds_text_secondary"
+                                    android:textSize="@dimen/ds_text_micro" />
                             </LinearLayout>
 
                             <ImageButton
@@ -94,7 +94,7 @@
                                 android:padding="7dp"
                                 android:scaleType="fitCenter"
                                 android:src="@drawable/ic_download"
-                                app:tint="@color/secondary_text_color" />
+                                app:tint="@color/ds_text_secondary" />
 
                             <ImageButton
                                 android:id="@+id/closeMenuButton"
@@ -105,7 +105,7 @@
                                 android:padding="7dp"
                                 android:scaleType="fitCenter"
                                 android:src="@drawable/ic_close"
-                                app:tint="@color/accent_text_color" />
+                                app:tint="@color/ds_text_secondary" />
 
                         </LinearLayout>
 
@@ -127,7 +127,7 @@
                                 app:tabGravity="fill"
                                 app:tabIndicator="@drawable/bg_segmented_tab_indicator"
                                 app:tabIndicatorAnimationMode="elastic"
-                                app:tabIndicatorColor="@color/purple_primary"
+                                app:tabIndicatorColor="@color/ds_accent"
                                 app:tabIndicatorFullWidth="true"
                                 app:tabIndicatorGravity="stretch"
                                 app:tabIndicatorHeight="38dp"
@@ -135,8 +135,8 @@
                                 app:tabRippleColor="@null"
                                 app:tabBackground="@drawable/bg_segmented_tab_ripple"
                                 app:tabUnboundedRipple="false"
-                                app:tabSelectedTextColor="@color/white_color"
-                                app:tabTextColor="@color/primary_text_color" />
+                                app:tabSelectedTextColor="@color/ds_text_on_accent"
+                                app:tabTextColor="@color/ds_text_primary" />
                         </FrameLayout>
 
                         <!-- Search & Filter Bar -->
@@ -163,7 +163,7 @@
                                     android:layout_height="16dp"
                                     android:contentDescription="Search Icon"
                                     android:src="@drawable/ic_search"
-                                    app:tint="@color/accent_text_color" />
+                                    app:tint="@color/ds_text_secondary" />
 
                                 <EditText
                                     android:id="@+id/etSearchVoiceovers"
@@ -176,9 +176,9 @@
                                     android:inputType="text"
                                     android:paddingStart="8dp"
                                     android:paddingEnd="4dp"
-                                    android:textColor="@color/primary_text_color"
-                                    android:textColorHint="@color/accent_text_color"
-                                    android:textSize="12sp" />
+                                    android:textColor="@color/ds_text_primary"
+                                    android:textColorHint="@color/ds_text_secondary"
+                                    android:textSize="@dimen/ds_text_caption" />
 
                                 <ImageButton
                                     android:id="@+id/btnClearVoiceoversSearch"
@@ -188,7 +188,7 @@
                                     android:contentDescription="Clear search"
                                     android:src="@drawable/ic_close"
                                     android:visibility="gone"
-                                    app:tint="@color/accent_text_color" />
+                                    app:tint="@color/ds_text_secondary" />
                             </LinearLayout>
 
                             <LinearLayout
@@ -208,7 +208,7 @@
                                     android:layout_height="14dp"
                                     android:contentDescription="Sort"
                                     android:src="@drawable/ic_sort_arrows"
-                                    app:tint="@color/primary_text_color" />
+                                    app:tint="@color/ds_text_primary" />
 
                                 <TextView
                                     android:id="@+id/tvSortVoiceovers"
@@ -217,16 +217,16 @@
                                     android:layout_marginStart="6dp"
                                     android:fontFamily="@font/open_sans_semibold"
                                     android:text="По названию (А-Я)"
-                                    android:textColor="@color/primary_text_color"
-                                    android:textSize="12sp" />
+                                    android:textColor="@color/ds_text_primary"
+                                    android:textSize="@dimen/ds_text_caption" />
                             </LinearLayout>
                         </LinearLayout>
 
                         <!-- Line under filter bar -->
                         <View
                             android:layout_width="match_parent"
-                            android:layout_height="0.5dp"
-                            android:background="@color/bs_divider_color" />
+                            android:layout_height="@dimen/ds_divider_thickness"
+                            android:background="@color/ds_divider" />
                     </LinearLayout>
 
                     <!-- Players List Container with loading overlay -->
@@ -235,7 +235,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
-                        android:background="@color/bs_bg_color">
+                        android:background="@color/ds_bg_surface">
 
                         <androidx.viewpager2.widget.ViewPager2
                             android:id="@+id/viewPager"
@@ -255,7 +255,7 @@
                             android:id="@+id/menuLoadingOverlay"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:background="@color/bs_bg_color"
+                            android:background="@color/ds_bg_surface"
                             android:visibility="visible">
 
                             <com.google.android.material.progressindicator.CircularProgressIndicator
@@ -264,9 +264,9 @@
                                 android:layout_height="48dp"
                                 android:layout_gravity="center"
                                 android:indeterminate="true"
-                                app:indicatorColor="@color/purple_primary"
-                                app:trackCornerRadius="8dp"
-                                app:trackThickness="4dp" />
+                                app:indicatorColor="@color/ds_accent"
+                                app:trackCornerRadius="@dimen/ds_radius_sm"
+                                app:trackThickness="@dimen/ds_progress_thickness" />
                         </FrameLayout>
                     </FrameLayout>
                 </LinearLayout>

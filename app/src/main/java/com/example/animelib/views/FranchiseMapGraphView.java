@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat;
 import com.example.animelib.R;
 import com.example.animelib.models.FranchiseResponse;
 import com.example.animelib.ui.FranchiseChronologyBottomSheet;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.ImageLoader;
 import com.google.android.material.card.MaterialCardView;
 
@@ -235,13 +236,17 @@ public class FranchiseMapGraphView extends ViewGroup {
     }
 
     private void initPaints(Context context, float density) {
-        linePaintSequel = createCurvePaint(0xFFA855F7, 3.2f * density, false);      // Фиолетовый сиквел/приквел
-        linePaintMain = createCurvePaint(0xFF3B82F6, 3.2f * density, false);        // Синий основной сюжет
-        linePaintSide = createCurvePaint(0xFF06B6D4, 1.8f * density, true);         // Бирюзовый пунктир сайд-стори
-        linePaintAlternative = createCurvePaint(0xFF10B981, 1.8f * density, true);  // Изумрудный пунктир альтернатива
-        linePaintSummary = createCurvePaint(0xFFF59E0B, 1.6f * density, false);     // Янтарный рекап
-        linePaintDefault = createCurvePaint(0xFF8E8E93, 1.8f * density, false);     // Серый по умолчанию
-        linePaintDimmed = createCurvePaint(0x338E8E93, 1.0f * density, false);      // Приглушенный
+        float heavyStroke = DesignTokens.dimen(context, R.dimen.ds_stroke_heavy);
+        float mediumStroke = DesignTokens.dimen(context, R.dimen.ds_stroke_medium);
+        float thinStroke = DesignTokens.dimen(context, R.dimen.ds_stroke_thin);
+
+        linePaintSequel = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_sequel), heavyStroke, false);
+        linePaintMain = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_main), heavyStroke, false);
+        linePaintSide = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_side), mediumStroke, true);
+        linePaintAlternative = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_alternative), mediumStroke, true);
+        linePaintSummary = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_summary), mediumStroke, false);
+        linePaintDefault = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_default), mediumStroke, false);
+        linePaintDimmed = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_dimmed), thinStroke, false);
 
         dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         dotPaint.setStyle(Paint.Style.FILL);
@@ -874,8 +879,8 @@ public class FranchiseMapGraphView extends ViewGroup {
         boolean isCurrent = (node.getId() == currentId);
         if (isCurrent && card != null && tvCurrentBadge != null) {
             tvCurrentBadge.setVisibility(VISIBLE);
-            card.setStrokeColor(ContextCompat.getColor(getContext(), R.color.purple_primary));
-            card.setStrokeWidth(Math.max(1, (int) (1.2f * getResources().getDisplayMetrics().density + 0.5f)));
+            card.setStrokeColor(DesignTokens.color(getContext(), R.color.ds_accent));
+            card.setStrokeWidth(DesignTokens.dimenPx(getContext(), R.dimen.ds_stroke_medium));
         }
 
         view.setClickable(false);

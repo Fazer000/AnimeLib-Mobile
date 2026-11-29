@@ -34,8 +34,8 @@
                     android:id="@+id/qualityText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="?attr/primaryTextColor"
-                    android:textSize="15.5sp"
+                    android:textColor="?attr/dsTextPrimary"
+                    android:textSize="@dimen/ds_text_body_lg"
                     android:fontFamily="@font/open_sans_bold"
                     android:text="1080p"/>
 
@@ -49,8 +49,8 @@
                     android:background="@drawable/tag_fhd_background"
                     android:text="FHD"
                     android:textStyle="bold"
-                    android:textSize="9.5sp"
-                    android:textColor="#FFFFFF"
+                    android:textSize="@dimen/ds_text_nano"
+                    android:textColor="@color/ds_text_on_accent"
                     android:visibility="gone"/>
             </LinearLayout>
 
@@ -59,8 +59,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textColor="?attr/accentTextColor"
-                android:textSize="12.5sp"
+                android:textColor="?attr/dsTextSecondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:fontFamily="@font/open_sans"
                 android:text="Высокое качество"/>
 
@@ -80,7 +80,7 @@
                 android:layout_height="16dp"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_check"
-                app:tint="#FFFFFF"
+                app:tint="@color/ds_icon_on_accent"
                 android:contentDescription="Selected"/>
         </FrameLayout>
 

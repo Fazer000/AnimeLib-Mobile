@@ -246,16 +246,16 @@ public class LandscapeEpisodeNumpadView {
         if (tvPreview != null) {
             if (trimmed.isEmpty()) {
                 tvPreview.setText("Поиск серии");
-                tvPreview.setTextColor(ContextCompat.getColor(ctx, R.color.player_item_inactive_text));
+                tvPreview.setTextColor(ContextCompat.getColor(ctx, R.color.ds_player_text_secondary));
             } else if (hasMatch) {
                 String labelNum = (matchedEpisodeNumber != null && !matchedEpisodeNumber.isEmpty())
                         ? matchedEpisodeNumber
                         : trimmed;
                 tvPreview.setText("Серия " + labelNum);
-                tvPreview.setTextColor(ContextCompat.getColor(ctx, R.color.white_color));
+                tvPreview.setTextColor(ContextCompat.getColor(ctx, R.color.ds_player_text_primary));
             } else {
                 tvPreview.setText("Нет серии №" + trimmed);
-                tvPreview.setTextColor(ContextCompat.getColor(ctx, R.color.bookmark_color));
+                tvPreview.setTextColor(ContextCompat.getColor(ctx, R.color.ds_bookmark_accent));
             }
         }
 

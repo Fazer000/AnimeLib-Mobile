@@ -17,15 +17,12 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 
 import com.example.animelib.R;
 import com.example.animelib.controllers.OpeningAudioDetectorController;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.FlexibleBottomSheetDialog;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
 
 public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
-    private static final int TILE_CORNER_OUTER_INACTIVE_DP = 20;
-    private static final int TILE_CORNER_INNER_INACTIVE_DP = 8;
-    private static final int TILE_CORNER_ACTIVE_PILL_DP = 26;
-    private static final long TILE_MORPH_DURATION_MS = 220L;
 
     private int currentDuration; // in seconds
     private boolean autoSkipOpening;
@@ -251,10 +248,10 @@ public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
                                   OnTileToggled onToggled) {
         if (tileView == null || getContext() == null) return;
 
-        final float density = getContext().getResources().getDisplayMetrics().density;
-        final float outerPx = TILE_CORNER_OUTER_INACTIVE_DP * density;
-        final float innerPx = TILE_CORNER_INNER_INACTIVE_DP * density;
-        final float pillPx = TILE_CORNER_ACTIVE_PILL_DP * density;
+        final Context ctx = getContext();
+        final float outerPx = DesignTokens.dimen(ctx, R.dimen.ds_radius_xl);
+        final float innerPx = DesignTokens.dimen(ctx, R.dimen.ds_radius_sm);
+        final float pillPx = DesignTokens.dimen(ctx, R.dimen.ds_radius_xxl);
 
         float tl = corner == GridCorner.TOP_LEFT ? outerPx : innerPx;
         float tr = corner == GridCorner.TOP_RIGHT ? outerPx : innerPx;
@@ -265,8 +262,7 @@ public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.RECTANGLE);
 
-        int rippleColor = ContextCompat.getColor(getContext(),
-                initialActive ? R.color.dialog_ripple_color : R.color.dialog_ripple_color);
+        int rippleColor = DesignTokens.color(ctx, R.color.ds_ripple);
         RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(rippleColor), shape, null);
         tileView.setBackground(ripple);
         tileView.setSelected(initialActive);
@@ -293,7 +289,7 @@ public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
         float start = holder.progress;
         float end = active ? 1f : 0f;
         ValueAnimator animator = ValueAnimator.ofFloat(start, end);
-        animator.setDuration(TILE_MORPH_DURATION_MS);
+        animator.setDuration(DesignTokens.animDuration(getContext(), R.integer.ds_anim_normal));
         animator.setInterpolator(new FastOutSlowInInterpolator());
         animator.addUpdateListener(anim -> {
             float fraction = (float) anim.getAnimatedValue();
@@ -304,7 +300,8 @@ public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
     }
 
     private void applyTileVisualState(ExpressiveTileHolder holder, float progress) {
-        if (getContext() == null) return;
+        Context ctx = getContext();
+        if (ctx == null) return;
         holder.progress = progress;
 
         float[] radii = new float[8];
@@ -313,10 +310,10 @@ public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
         }
         holder.shape.setCornerRadii(radii);
 
-        int inactiveBg = ContextCompat.getColor(getContext(), R.color.card_bg_color);
-        int activeBg = ContextCompat.getColor(getContext(), R.color.purple_primary);
-        int inactiveText = ContextCompat.getColor(getContext(), R.color.primary_text_color);
-        int activeText = ContextCompat.getColor(getContext(), R.color.white_color);
+        int inactiveBg = DesignTokens.color(ctx, R.color.ds_bg_surface_elevated);
+        int activeBg = DesignTokens.color(ctx, R.color.ds_accent);
+        int inactiveText = DesignTokens.color(ctx, R.color.ds_text_primary);
+        int activeText = DesignTokens.color(ctx, R.color.ds_text_on_accent);
 
         ArgbEvaluator evaluator = new ArgbEvaluator();
         int currentBg = (int) evaluator.evaluate(progress, inactiveBg, activeBg);
@@ -325,9 +322,8 @@ public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
         holder.shape.setColor(currentBg);
         holder.view.setTextColor(currentText);
 
-        int rippleColor = progress >= 0.5f
-                ? 0x38FFFFFF
-                : ContextCompat.getColor(getContext(), R.color.dialog_ripple_color);
+        int rippleColor = DesignTokens.color(ctx,
+                progress >= 0.5f ? R.color.ds_ripple_on_dark_strong : R.color.ds_ripple);
         holder.ripple.setColor(ColorStateList.valueOf(rippleColor));
     }
 
@@ -375,10 +371,10 @@ public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
         if (presetView == null || getContext() == null) return;
         if (presetVal == currentVal) {
             presetView.setBackgroundResource(R.drawable.chip_selected);
-            presetView.setTextColor(ContextCompat.getColor(getContext(), R.color.purple_primary));
+            presetView.setTextColor(ContextCompat.getColor(getContext(), R.color.ds_accent));
         } else {
             presetView.setBackgroundResource(R.drawable.chip_unselected);
-            presetView.setTextColor(ContextCompat.getColor(getContext(), R.color.primary_text_color));
+            presetView.setTextColor(ContextCompat.getColor(getContext(), R.color.ds_text_primary));
         }
     }
 

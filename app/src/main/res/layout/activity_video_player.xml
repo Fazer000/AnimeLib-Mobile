@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black_color"
+    android:background="@color/ds_player_canvas"
     android:fitsSystemWindows="false">
 
     <!-- Loading Overlay -->
@@ -11,17 +11,17 @@
         android:id="@+id/loadingOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/black_color"
+        android:background="@color/ds_player_canvas"
         android:gravity="center"
         android:orientation="vertical"
         android:visibility="gone">
 
         <ProgressBar
             android:id="@+id/loadingProgress"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginBottom="16dp"
-            android:indeterminateTint="@color/white_color" />
+            android:layout_width="@dimen/ds_progress_size_lg"
+            android:layout_height="@dimen/ds_progress_size_lg"
+            android:layout_marginBottom="@dimen/ds_space_lg"
+            android:indeterminateTint="@color/ds_player_text_primary" />
 
         <TextView
             android:id="@+id/loadingText"
@@ -29,8 +29,8 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="Загрузка видео..."
-            android:textColor="@color/app_text_primary"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
 
     </LinearLayout>
 
@@ -115,10 +115,10 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:indeterminate="true"
-                app:indicatorColor="@color/purple_primary"
-                app:trackCornerRadius="8dp"
-                app:trackThickness="4dp"
-                app:indicatorSize="48dp"
+                app:indicatorColor="@color/ds_accent"
+                app:trackCornerRadius="@dimen/ds_radius_sm"
+                app:trackThickness="@dimen/ds_progress_thickness"
+                app:indicatorSize="@dimen/ds_progress_size_lg"
                 android:visibility="gone"
                 android:clickable="false"
                 android:focusable="false"
@@ -145,31 +145,31 @@
                     android:layout_height="18dp"
                     android:layout_marginEnd="8dp"
                     android:src="@drawable/ic_skip"
-                    app:tint="@color/white_color"
+                    app:tint="@color/ds_player_text_primary"
                     android:contentDescription="@null" />
 
                 <TextView
                     android:id="@+id/seekPreviewOffset"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/player_item_inactive_text"
-                    android:textSize="15sp"
+                    android:textColor="@color/ds_player_text_secondary"
+                    android:textSize="@dimen/ds_text_body_lg"
                     android:fontFamily="@font/open_sans_bold"
                     android:includeFontPadding="false"
                     android:text="+0 c" />
 
                 <View
-                    android:layout_width="1dp"
+                    android:layout_width="@dimen/ds_stroke_thin"
                     android:layout_height="14dp"
                     android:layout_marginHorizontal="10dp"
-                    android:background="#40FFFFFF" />
+                    android:background="@color/ds_player_divider" />
 
                 <TextView
                     android:id="@+id/seekPreviewTime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/white_color"
-                    android:textSize="15sp"
+                    android:textColor="@color/ds_player_text_primary"
+                    android:textSize="@dimen/ds_text_body_lg"
                     android:fontFamily="@font/open_sans_bold"
                     android:includeFontPadding="false"
                     android:text="00:00" />
@@ -178,8 +178,8 @@
                     android:id="@+id/seekPreviewDuration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="#A0FFFFFF"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_player_text_muted"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans"
                     android:includeFontPadding="false"
                     android:text=" / 00:00" />
@@ -205,7 +205,7 @@
                     android:layout_height="20dp"
                     android:layout_marginEnd="8dp"
                     android:src="@drawable/ic_skip"
-                    app:tint="@color/white_color"
+                    app:tint="@color/ds_player_text_primary"
                     android:contentDescription="@null" />
 
                 <TextView
@@ -213,8 +213,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="2x"
-                    android:textColor="@color/white_color"
-                    android:textSize="15sp"
+                    android:textColor="@color/ds_player_text_primary"
+                    android:textSize="@dimen/ds_text_body_lg"
                     android:fontFamily="@font/open_sans_bold"
                     android:includeFontPadding="false" />
             </LinearLayout>
@@ -238,7 +238,7 @@
                     android:src="@drawable/ic_skip"
                     android:rotation="180"
                     android:alpha="0.9"
-                    app:tint="@color/white_color" />
+                    app:tint="@color/ds_player_text_primary" />
 
                 <TextView
                     android:id="@+id/skipTextLeft"
@@ -249,8 +249,8 @@
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
                     android:text="-85 сек"
-                    android:textColor="@color/player_item_inactive_text"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_player_text_secondary"
+                    android:textSize="@dimen/ds_text_body"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -272,7 +272,7 @@
                     android:layout_height="64dp"
                     android:src="@drawable/ic_skip"
                     android:alpha="0.9"
-                    app:tint="@color/white_color" />
+                    app:tint="@color/ds_player_text_primary" />
 
                 <TextView
                     android:id="@+id/skipTextRight"
@@ -283,8 +283,8 @@
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
                     android:text="+85 сек"
-                    android:textColor="@color/player_item_inactive_text"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_player_text_secondary"
+                    android:textSize="@dimen/ds_text_body"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -306,7 +306,7 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:src="@drawable/ic_brightness"
-                    app:tint="@color/white_color"
+                    app:tint="@color/ds_player_text_primary"
                     android:contentDescription="@null" />
 
                 <com.example.animelib.ui.M3LinearProgressIndicator
@@ -322,9 +322,9 @@
                     app:m3GapSize="3dp"
                     app:m3StopDotSize="3dp"
                     app:m3ShowStopDot="true"
-                    app:m3IndicatorColor="@color/white_color"
-                    app:m3TrackColor="@color/player_gesture_track_bg"
-                    app:m3StopDotColor="@color/white_color" />
+                    app:m3IndicatorColor="@color/ds_player_text_primary"
+                    app:m3TrackColor="@color/ds_player_gesture_track_bg"
+                    app:m3StopDotColor="@color/ds_player_text_primary" />
 
                 <TextView
                     android:id="@+id/gestureIndicatorText"
@@ -335,8 +335,8 @@
                     android:includeFontPadding="false"
                     android:fontFeatureSettings="tnum"
                     android:text="100%"
-                    android:textColor="@color/player_item_inactive_text"
-                    android:textSize="13sp"
+                    android:textColor="@color/ds_player_text_secondary"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -370,15 +370,15 @@
                         android:layout_height="18dp"
                         android:layout_marginEnd="8dp"
                         android:src="@drawable/ic_player_ctrl_lock"
-                        app:tint="@color/white_color" />
+                        app:tint="@color/ds_player_text_primary" />
 
                     <TextView
                         android:id="@+id/tvLockedBadgeText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Экран заблокирован"
-                        android:textColor="@color/white_color"
-                        android:textSize="13sp"
+                        android:textColor="@color/ds_player_text_primary"
+                        android:textSize="@dimen/ds_text_body_sm"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -399,7 +399,7 @@
                         android:layout_height="20dp"
                         android:layout_marginEnd="8dp"
                         android:src="@drawable/ic_chevron_up"
-                        app:tint="@color/white_color" />
+                        app:tint="@color/ds_player_text_primary" />
 
                     <ImageView
                         android:id="@+id/ivSwipeLockIcon"
@@ -407,15 +407,15 @@
                         android:layout_height="18dp"
                         android:layout_marginEnd="8dp"
                         android:src="@drawable/ic_player_ctrl_lock"
-                        app:tint="@color/white_color" />
+                        app:tint="@color/ds_player_text_primary" />
 
                     <TextView
                         android:id="@+id/tvSwipeUnlockText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Смахните вверх для разблокировки"
-                        android:textColor="@color/white_color"
-                        android:textSize="13sp"
+                        android:textColor="@color/ds_player_text_primary"
+                        android:textSize="@dimen/ds_text_body_sm"
                         android:fontFamily="@font/open_sans_bold"
                         android:includeFontPadding="false" />
                 </LinearLayout>
@@ -429,7 +429,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="@color/bs_bg_color"
+            android:background="@color/ds_bg_surface"
             android:visibility="gone">
 
             <include layout="@layout/layout_portrait_player_content" />
@@ -443,8 +443,8 @@
                 android:contentDescription="Scroll to top"
                 android:visibility="gone"
                 app:fabSize="mini"
-                app:backgroundTint="@color/purple_primary"
-                app:tint="@color/white_color"
+                app:backgroundTint="@color/ds_accent"
+                app:tint="@color/ds_icon_on_accent"
                 app:srcCompat="@drawable/ic_arrow_up"
                 app:elevation="6dp" />
 
@@ -473,7 +473,7 @@
         android:id="@+id/menuOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/dt_alpha_primary_color"
+        android:background="@color/ds_bg_alpha_primary"
         android:clickable="true"
         android:visibility="gone" />
 
@@ -504,7 +504,7 @@
         android:id="@+id/relatedTitlesDimOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#80000000"
+        android:background="@color/ds_bg_scrim"
         android:visibility="gone"
         android:clickable="true"
         android:focusable="true" />
@@ -541,8 +541,8 @@
                     android:layout_width="140dp"
                     android:layout_height="match_parent"
                     android:layout_marginEnd="14dp"
-                    app:cardCornerRadius="10dp"
-                    app:cardElevation="4dp">
+                    app:cardCornerRadius="@dimen/ds_radius_sm_plus"
+                    app:cardElevation="@dimen/ds_elevation_md">
                     
                     <ImageView
                         android:id="@+id/relatedAnimeCover"
@@ -566,8 +566,8 @@
                             android:id="@+id/relatedAnimeTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:textColor="@color/app_text_primary"
-                            android:textSize="19sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_title"
                             android:textStyle="bold"
                             android:maxLines="3"
                             android:ellipsize="end"
@@ -579,8 +579,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:textColor="@color/app_text_secondary"
-                            android:textSize="13sp"
+                            android:textColor="@color/ds_text_secondary"
+                            android:textSize="@dimen/ds_text_body_sm"
                             android:maxLines="2"
                             android:ellipsize="end"
                             android:visibility="gone" />
@@ -601,11 +601,11 @@
                                 style="@style/Widget.Material3.Chip.Assist"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textSize="12sp"
-                                android:textColor="@color/primary_text_color"
-                                app:chipBackgroundColor="@color/chip_unselected_bg"
-                                app:chipStrokeColor="@color/chip_unselected_stroke"
-                                app:chipStrokeWidth="0.5dp"
+                                android:textSize="@dimen/ds_text_caption"
+                                android:textColor="@color/ds_text_primary"
+                                app:chipBackgroundColor="@color/ds_bg_surface_elevated"
+                                app:chipStrokeColor="@color/ds_border_default"
+                                app:chipStrokeWidth="@dimen/ds_stroke_hairline"
                                 app:chipMinHeight="28dp"
                                 app:ensureMinTouchTargetSize="false" />
 
@@ -615,11 +615,11 @@
                                 style="@style/Widget.Material3.Chip.Assist"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textSize="12sp"
-                                android:textColor="@color/primary_text_color"
-                                app:chipBackgroundColor="@color/chip_unselected_bg"
-                                app:chipStrokeColor="@color/chip_unselected_stroke"
-                                app:chipStrokeWidth="0.5dp"
+                                android:textSize="@dimen/ds_text_caption"
+                                android:textColor="@color/ds_text_primary"
+                                app:chipBackgroundColor="@color/ds_bg_surface_elevated"
+                                app:chipStrokeColor="@color/ds_border_default"
+                                app:chipStrokeWidth="@dimen/ds_stroke_hairline"
                                 app:chipMinHeight="28dp"
                                 app:ensureMinTouchTargetSize="false" />
 
@@ -629,11 +629,11 @@
                                 style="@style/Widget.Material3.Chip.Assist"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textSize="12sp"
-                                android:textColor="@color/primary_text_color"
-                                app:chipBackgroundColor="@color/chip_unselected_bg"
-                                app:chipStrokeColor="@color/chip_unselected_stroke"
-                                app:chipStrokeWidth="0.5dp"
+                                android:textSize="@dimen/ds_text_caption"
+                                android:textColor="@color/ds_text_primary"
+                                app:chipBackgroundColor="@color/ds_bg_surface_elevated"
+                                app:chipStrokeColor="@color/ds_border_default"
+                                app:chipStrokeWidth="@dimen/ds_stroke_hairline"
                                 app:chipMinHeight="28dp"
                                 app:ensureMinTouchTargetSize="false"
                                 android:visibility="gone" />
@@ -644,11 +644,11 @@
                                 style="@style/Widget.Material3.Chip.Assist"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textSize="12sp"
-                                android:textColor="@color/primary_text_color"
-                                app:chipBackgroundColor="@color/chip_unselected_bg"
-                                app:chipStrokeColor="@color/chip_unselected_stroke"
-                                app:chipStrokeWidth="0.5dp"
+                                android:textSize="@dimen/ds_text_caption"
+                                android:textColor="@color/ds_text_primary"
+                                app:chipBackgroundColor="@color/ds_bg_surface_elevated"
+                                app:chipStrokeColor="@color/ds_border_default"
+                                app:chipStrokeWidth="@dimen/ds_stroke_hairline"
                                 app:chipMinHeight="28dp"
                                 app:ensureMinTouchTargetSize="false"
                                 android:visibility="gone" />
@@ -673,8 +673,8 @@
                                 android:id="@+id/relatedAnimeRating"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/app_text_primary"
-                                android:textSize="17sp"
+                                android:textColor="@color/ds_text_primary"
+                                android:textSize="@dimen/ds_text_title"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -682,8 +682,8 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
-                                android:textColor="@color/app_text_secondary"
-                                android:textSize="13sp" />
+                                android:textColor="@color/ds_text_secondary"
+                                android:textSize="@dimen/ds_text_body_sm" />
 
                         </LinearLayout>
 
@@ -693,8 +693,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
-                            android:textColor="@color/app_text_secondary"
-                            android:textSize="14sp" />
+                            android:textColor="@color/ds_text_secondary"
+                            android:textSize="@dimen/ds_text_body" />
 
                 </LinearLayout>
 
@@ -708,8 +708,8 @@
                 android:layout_marginStart="16dp"
                 android:layout_marginBottom="12dp"
                 android:text="Связанные тайтлы"
-                android:textColor="@color/app_text_primary"
-                android:textSize="16sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_subtitle"
                 android:textStyle="bold"
                 android:alpha="0" />
 
@@ -733,7 +733,7 @@
         android:id="@+id/playerSplashScreenOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/bs_bg_color"
+        android:background="@color/ds_bg_surface"
         android:clickable="true"
         android:focusable="true"
         android:elevation="60dp"
@@ -761,8 +761,8 @@
                 android:fontFamily="@font/open_sans_semibold"
                 android:letterSpacing="0.02"
                 android:text="Подключение к плееру…"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="12.5sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:visibility="invisible" />
 
         </FrameLayout>

@@ -22,6 +22,7 @@ import android.os.SystemClock;
 import com.example.animelib.R;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.views.TimebarSegmentsView;
 import com.google.android.material.button.MaterialButton;
 
@@ -578,14 +579,15 @@ public class TimecodeManager {
         if (skipSegmentButton == null || context == null) return;
         float density = context.getResources().getDisplayMetrics().density;
         boolean isPortrait = isPortraitOrientation();
-        int hPad = Math.round((isPortrait ? 8f : 10f) * density);
+        int hPad = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_sm_plus : R.dimen.ds_space_md);
         skipSegmentButton.setPadding(hPad, 0, hPad, 0);
-        skipSegmentButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 10.5f : 11f);
+        skipSegmentButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                DesignTokens.dimen(context, isPortrait ? R.dimen.ds_text_nano : R.dimen.ds_text_micro));
         android.view.ViewGroup.LayoutParams lp = skipSegmentButton.getLayoutParams();
         if (lp instanceof android.view.ViewGroup.MarginLayoutParams) {
             android.view.ViewGroup.MarginLayoutParams mlp = (android.view.ViewGroup.MarginLayoutParams) lp;
             mlp.height = Math.round((isPortrait ? 26f : 28f) * density);
-            mlp.setMarginEnd(Math.round((isPortrait ? 6f : 8f) * density));
+            mlp.setMarginEnd(DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_xs_plus : R.dimen.ds_space_sm));
             skipSegmentButton.setLayoutParams(mlp);
         }
     }

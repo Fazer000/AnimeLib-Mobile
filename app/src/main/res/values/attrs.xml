@@ -1,39 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <attr name="primaryColor" format="color" />
-    <attr name="secondaryColor" format="color" />
-    <attr name="blueColor" format="color" />
-    <attr name="alphaPrimaryColor" format="color" />
-
-    <attr name="statusBarColor" format="color" />
-
-    <attr name="borderColor" format="color" />
-    <attr name="alphaBorderColor" format="color" />
-
-    <attr name="lineColor" format="color" />
-
-    <attr name="primaryTextColor" format="color" />
-    <attr name="secondaryTextColor" format="color" />
-    <attr name="accentTextColor" format="color" />
-    <attr name="brandButtonTextColor" format="color" />
-    <attr name="accentBlueTextColor" format="color" />
-    
-    <!-- Дополнительные цвета для anime info -->
-    <attr name="cardBackgroundColor" format="color" />
-    <attr name="bookmarkCardBackground" format="color" />
-    <attr name="cardElevationColor" format="color" />
-    <attr name="ratingStarColor" format="color" />
-
-    <attr name="rvItemBackground" format="color" />
-
-    <!-- Player item -->
-    <attr name="playerItemBackground" format="color" />
-    
-    <!-- Related Titles Panel -->
-    <attr name="relatedPanelBackground" format="color" />
-    <attr name="relatedTitleColor" format="color" />
-    <attr name="relatedSubtitleColor" format="color" />
-
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM SEMANTIC THEME ATTRIBUTES                             -->
+    <!-- =================================================================== -->
+    <attr name="dsCanvas" format="color" />
+    <attr name="dsSurface" format="color" />
+    <attr name="dsSurfaceElevated" format="color" />
+    <attr name="dsSurfaceSubtle" format="color" />
+    <attr name="dsHeader" format="color" />
+    <attr name="dsTextPrimary" format="color" />
+    <attr name="dsTextStrong" format="color" />
+    <attr name="dsTextSecondary" format="color" />
+    <attr name="dsTextLink" format="color" />
+    <attr name="dsBorder" format="color" />
+    <attr name="dsDivider" format="color" />
+    <attr name="dsAccent" format="color" />
     <attr name="logoDrawable" format="reference" />
 
     <!-- Material 3 Linear Progress Indicator -->

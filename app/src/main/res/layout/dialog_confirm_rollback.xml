@@ -25,7 +25,7 @@
                 android:layout_height="20dp"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_restore"
-                app:tint="@color/purple_primary"
+                app:tint="@color/ds_accent"
                 android:contentDescription="@null" />
         </FrameLayout>
 
@@ -35,8 +35,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Откат до стабильной версии"
-            android:textColor="@color/primary_text_color"
-            android:textSize="17sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_title"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold" />
 
@@ -46,7 +46,7 @@
             android:layout_height="28dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_close"
-            app:tint="@color/accent_text_color"
+            app:tint="@color/ds_text_secondary"
             android:contentDescription="Закрыть"
             android:padding="4dp" />
     </LinearLayout>
@@ -59,8 +59,8 @@
         android:layout_marginTop="14dp"
         android:layout_marginBottom="20dp"
         android:text="Вы уверены, что хотите откатиться на стабильную версию?"
-        android:textColor="@color/primary_text_color"
-        android:textSize="14sp"
+        android:textColor="@color/ds_text_primary"
+        android:textSize="@dimen/ds_text_body"
         android:fontFamily="@font/open_sans"
         android:lineSpacingExtra="3dp" />
 
@@ -78,8 +78,8 @@
             android:layout_height="40dp"
             android:layout_marginEnd="10dp"
             android:text="@string/btn_cancel"
-            android:textColor="@color/primary_text_color"
-            app:strokeColor="@color/bs_divider_color" />
+            android:textColor="@color/ds_text_primary"
+            app:strokeColor="@color/ds_divider" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnConfirmRollback"
@@ -88,7 +88,7 @@
             android:layout_height="40dp"
             android:text="ОТКАТИТЬСЯ"
             app:icon="@drawable/ic_restore"
-            app:iconTint="@color/white_color" />
+            app:iconTint="@color/ds_icon_on_accent" />
     </LinearLayout>
 
 </LinearLayout>

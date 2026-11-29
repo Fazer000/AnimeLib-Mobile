@@ -27,8 +27,8 @@
             android:layout_height="wrap_content"
             android:text="Сайты"
             android:gravity="start|center_vertical"
-            android:textColor="?attr/primaryTextColor"
-            android:textSize="18sp"
+            android:textColor="?attr/dsTextPrimary"
+            android:textSize="@dimen/ds_text_title"
             android:fontFamily="@font/open_sans_bold"
             android:paddingHorizontal="20dp"
             android:layout_marginBottom="12dp"/>
@@ -47,8 +47,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Ссылка на AnimeLib"
-            android:textColor="?attr/primaryTextColor"
-            android:textSize="14.5sp"
+            android:textColor="?attr/dsTextPrimary"
+            android:textSize="@dimen/ds_text_body"
             android:fontFamily="@font/open_sans_bold"
             android:paddingHorizontal="20dp"
             android:layout_marginTop="14dp"
@@ -80,7 +80,7 @@
                     android:layout_height="22dp"
                     android:layout_marginEnd="14dp"
                     android:src="@drawable/ic_link"
-                    app:tint="?attr/primaryTextColor"
+                    app:tint="?attr/dsTextPrimary"
                     android:contentDescription="Ссылка СНГ" />
 
                 <LinearLayout
@@ -93,8 +93,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/url_input_cis_title"
-                        android:textColor="?attr/primaryTextColor"
-                        android:textSize="15.5sp"
+                        android:textColor="?attr/dsTextPrimary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold" />
 
                     <TextView
@@ -103,8 +103,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
                         android:text="@string/url_input_cis_url"
-                        android:textColor="?attr/accentTextColor"
-                        android:textSize="12.5sp"
+                        android:textColor="?attr/dsTextSecondary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans" />
                 </LinearLayout>
 
@@ -121,7 +121,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_check"
-                        app:tint="#FFFFFF"
+                        app:tint="@color/ds_icon_on_accent"
                         android:contentDescription="Выбрано" />
                 </FrameLayout>
 
@@ -153,7 +153,7 @@
                     android:layout_height="22dp"
                     android:layout_marginEnd="14dp"
                     android:src="@drawable/ic_link"
-                    app:tint="?attr/primaryTextColor"
+                    app:tint="?attr/dsTextPrimary"
                     android:contentDescription="Ссылка остальные страны" />
 
                 <LinearLayout
@@ -166,8 +166,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/url_input_other_title"
-                        android:textColor="?attr/primaryTextColor"
-                        android:textSize="15.5sp"
+                        android:textColor="?attr/dsTextPrimary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold" />
 
                     <TextView
@@ -176,8 +176,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
                         android:text="@string/url_input_other_url"
-                        android:textColor="?attr/accentTextColor"
-                        android:textSize="12.5sp"
+                        android:textColor="?attr/dsTextSecondary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans" />
                 </LinearLayout>
 
@@ -194,7 +194,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_check"
-                        app:tint="#FFFFFF"
+                        app:tint="@color/ds_icon_on_accent"
                         android:contentDescription="Выбрано" />
                 </FrameLayout>
 

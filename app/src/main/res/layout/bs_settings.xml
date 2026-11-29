@@ -42,10 +42,10 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/bs_title_settings"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:textStyle="bold"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="@dimen/bs_title_text_size"/>
+                    android:textSize="@dimen/ds_text_title"/>
 
                 <ImageButton
                     android:id="@+id/bs_exit"
@@ -54,7 +54,7 @@
                     android:background="@drawable/button_close_background"
                     android:padding="6dp"
                     android:scaleType="fitCenter"
-                    app:tint="@color/accent_text_color"
+                    app:tint="@color/ds_text_secondary"
                     android:layout_gravity="end"
                     android:contentDescription="Close"
                     android:src="@drawable/ic_close" />
@@ -65,8 +65,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Основное"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14.5sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="10dp"
@@ -96,7 +96,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_quality"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -104,16 +104,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Качество"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
                         android:id="@+id/currentQualityText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans"
                         android:text="1080p"/>
 
@@ -127,8 +127,8 @@
                         android:background="@drawable/tag_fhd_background"
                         android:text="FHD"
                         android:textStyle="bold"
-                        android:textSize="9.5sp"
-                        android:textColor="#FFFFFF"
+                        android:textSize="@dimen/ds_text_nano"
+                        android:textColor="@color/ds_text_on_accent"
                         android:visibility="gone"/>
                 </LinearLayout>
 
@@ -151,7 +151,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_server"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -159,16 +159,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Сервер видео"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
                         android:id="@+id/currentVideoServerText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans"
                         android:text="Основной"/>
                 </LinearLayout>
@@ -192,7 +192,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_speed"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -200,16 +200,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Скорость"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
                         android:id="@+id/currentSpeedText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans"
                         android:text="1.0x"/>
                 </LinearLayout>
@@ -232,7 +232,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_resize_mode_fit"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -240,16 +240,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Заполнение экрана"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
                         android:id="@+id/currentResizeModeText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans"
                         android:text="По умолчанию"/>
                 </LinearLayout>
@@ -260,8 +260,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Дополнительно"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14.5sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 android:layout_marginTop="16dp"
                 android:layout_marginBottom="10dp"
@@ -291,7 +291,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_subtitles"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -299,8 +299,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Субтитры"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
@@ -313,8 +313,8 @@
                         android:background="@drawable/tag_fhd_background"
                         android:text="ASS"
                         android:textStyle="bold"
-                        android:textSize="9.5sp"
-                        android:textColor="#FFFFFF"
+                        android:textSize="@dimen/ds_text_nano"
+                        android:textColor="@color/ds_text_on_accent"
                         android:visibility="gone"/>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -349,7 +349,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_light"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -357,8 +357,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Ambient подсветка"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -393,7 +393,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_play"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -401,8 +401,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Автовоспроизведение"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -437,7 +437,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_surround_sound"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <LinearLayout
@@ -456,8 +456,8 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Объемный звук"
-                                android:textColor="@color/primary_text_color"
-                                android:textSize="15.5sp"
+                                android:textColor="@color/ds_text_primary"
+                                android:textSize="@dimen/ds_text_body_lg"
                                 android:fontFamily="@font/open_sans_bold"/>
 
                             <TextView
@@ -468,8 +468,8 @@
                                 android:paddingVertical="1dp"
                                 android:background="@drawable/tag_3d_background"
                                 android:text="3D"
-                                android:textColor="#FFFFFF"
-                                android:textSize="9.5sp"
+                                android:textColor="@color/ds_text_on_accent"
+                                android:textSize="@dimen/ds_text_nano"
                                 android:textStyle="bold"/>
                         </LinearLayout>
 
@@ -479,8 +479,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="1dp"
                             android:text="Кинотеатр 3D"
-                            android:textColor="@color/accent_text_color"
-                            android:textSize="12.5sp"/>
+                            android:textColor="@color/ds_text_secondary"
+                            android:textSize="@dimen/ds_text_caption"/>
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -515,7 +515,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_4k"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -523,8 +523,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="4K видео"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -559,7 +559,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_tune_sliders"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -567,16 +567,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Фильтры"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
                         android:id="@+id/currentVideoFiltersText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans"
                         android:text="По умолчанию"/>
                 </LinearLayout>
@@ -599,7 +599,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_skip"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -607,16 +607,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Пропуск сегментов"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
                         android:id="@+id/currentSkipDurationText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans"
                         android:text="1:25"/>
                 </LinearLayout>
@@ -627,8 +627,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Прочее"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14.5sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 android:layout_marginTop="16dp"
                 android:layout_marginBottom="10dp"
@@ -659,7 +659,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_theme"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -667,16 +667,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Тема"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
                         android:id="@+id/currentThemeText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans"
                         android:text="Авто"/>
                 </LinearLayout>
@@ -700,7 +700,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_faq"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -708,15 +708,15 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="FAQ и справка"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <ImageView
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:src="@drawable/ic_chevron_right"
-                        app:tint="@color/accent_text_color"/>
+                        app:tint="@color/ds_text_secondary"/>
                 </LinearLayout>
 
                 <!-- 3. Bug Report (GitHub) -->
@@ -738,7 +738,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_bug_report"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -746,15 +746,15 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Сообщить об ошибке"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <ImageView
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:src="@drawable/ic_chevron_right"
-                        app:tint="@color/accent_text_color"/>
+                        app:tint="@color/ds_text_secondary"/>
                 </LinearLayout>
 
                 <!-- 3. Check for Updates -->
@@ -777,7 +777,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_refresh"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"/>
 
                     <TextView
@@ -785,15 +785,15 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Проверить обновления"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <ProgressBar
                         android:id="@+id/updateProgressBar"
                         android:layout_width="20dp"
                         android:layout_height="20dp"
-                        android:indeterminateTint="@color/accent_text_color"
+                        android:indeterminateTint="@color/ds_text_secondary"
                         android:visibility="gone"/>
 
                     <ImageView
@@ -801,7 +801,7 @@
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:src="@drawable/ic_chevron_right"
-                        app:tint="@color/accent_text_color"/>
+                        app:tint="@color/ds_text_secondary"/>
                 </LinearLayout>
 
                 <!-- 4. Beta Updates Switch -->
@@ -823,7 +823,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_flask"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"
                         android:contentDescription="@null"/>
 
@@ -837,16 +837,16 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Получать бета-версии"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="15.5sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body_lg"
                             android:fontFamily="@font/open_sans_bold"/>
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Уведомлять и обновлять до тестовых сборок"
-                            android:textColor="@color/accent_text_color"
-                            android:textSize="12sp"
+                            android:textColor="@color/ds_text_secondary"
+                            android:textSize="@dimen/ds_text_caption"
                             android:layout_marginTop="2dp"/>
                     </LinearLayout>
 
@@ -871,8 +871,8 @@
                 android:gravity="center"
                 android:paddingTop="16dp"
                 android:paddingBottom="8dp"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:text="Версия v1.8.9" />
 
         </LinearLayout>

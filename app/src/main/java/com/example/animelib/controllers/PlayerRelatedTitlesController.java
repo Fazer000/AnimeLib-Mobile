@@ -218,8 +218,6 @@ public class PlayerRelatedTitlesController {
         Context context = callback != null ? callback.getContext() : null;
         if (context == null) return;
 
-        boolean isDark = CustomToast.isDarkTheme(context);
-
         int[] viewIds = new int[]{
                 R.id.skCover1, R.id.skTextType1, R.id.skTextTitle1, R.id.skTextSubTitle1, R.id.skTextStatus1,
                 R.id.skCover2, R.id.skTextType2, R.id.skTextTitle2, R.id.skTextSubTitle2, R.id.skTextStatus2
@@ -229,7 +227,7 @@ public class PlayerRelatedTitlesController {
             View v = portraitRelatedSkeletonContainer.findViewById(id);
             if (v != null) {
                 com.example.animelib.util.SkeletonHelper.SkeletonShimmerDrawable shimmer =
-                        new com.example.animelib.util.SkeletonHelper.SkeletonShimmerDrawable(8f, isDark);
+                        new com.example.animelib.util.SkeletonHelper.SkeletonShimmerDrawable(context);
                 v.setBackground(shimmer);
                 activeShimmers.add(shimmer);
             }
@@ -658,13 +656,13 @@ public class PlayerRelatedTitlesController {
     private void resetPopupItemStyle(Context context, TextView textView) {
         if (textView == null || context == null) return;
         textView.setBackgroundResource(R.drawable.bg_popup_item_ripple);
-        textView.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.accent_text_color));
+        textView.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.ds_text_secondary));
     }
 
     private void setPopupItemSelectedStyle(Context context, TextView textView) {
         if (textView == null || context == null) return;
         textView.setBackgroundResource(R.drawable.bg_sort_popup_item_selected);
-        textView.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.sort_popup_item_selected_text));
+        textView.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.ds_text_selected_neutral));
     }
 
     private void applyRelatedFilter(String filterKey, String filterName) {

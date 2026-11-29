@@ -26,7 +26,7 @@
             android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_player_ctrl_close"
-            app:tint="@color/white_color"
+            app:tint="@color/ds_player_text_primary"
             android:background="@android:color/transparent"
             android:foreground="@drawable/ripple_circle"
             android:contentDescription="Close"/>
@@ -58,7 +58,7 @@
                     android:background="@android:color/transparent"
                     android:foreground="@drawable/ripple_circle"
                     android:src="@drawable/ic_player_ctrl_settings"
-                    app:tint="@color/white_color"
+                    app:tint="@color/ds_player_text_primary"
                     android:scaleType="fitCenter"
                     android:contentDescription="Settings"
                     android:padding="6dp" />
@@ -75,8 +75,8 @@
                     android:paddingVertical="0.5dp"
                     android:background="@drawable/bg_quality_badge"
                     android:text="HD"
-                    android:textColor="#FFFFFF"
-                    android:textSize="7.5sp"
+                    android:textColor="@color/ds_text_on_accent"
+                    android:textSize="@dimen/ds_text_badge_xs"
                     android:textStyle="bold"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -111,8 +111,8 @@
                 android:id="@+id/animeTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/white_color"
-                android:textSize="18sp"
+                android:textColor="@color/ds_player_text_primary"
+                android:textSize="@dimen/ds_text_title"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:layout_marginBottom="4dp"
@@ -126,15 +126,15 @@
                     android:id="@+id/currentTeamName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="#E0E0E0"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_player_text_soft"
+                    android:textSize="@dimen/ds_text_caption"
                     android:text="Dream Cast"/>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="#E0E0E0"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_player_text_soft"
+                    android:textSize="@dimen/ds_text_caption"
                     android:layout_marginHorizontal="10dp"
                     android:text="—"/>
 
@@ -142,16 +142,16 @@
                     android:id="@+id/currentEpisodeNumber"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="#E0E0E0"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_player_text_soft"
+                    android:textSize="@dimen/ds_text_caption"
                     android:text="1 серия"/>
 
                 <TextView
                     android:id="@+id/currentEpisodeName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="#E0E0E0"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_player_text_soft"
+                    android:textSize="@dimen/ds_text_caption"
                     android:text=""/>
             </LinearLayout>
         </LinearLayout>
@@ -220,10 +220,10 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:indeterminate="true"
-                app:indicatorColor="@color/purple_primary"
-                app:trackCornerRadius="8dp"
-                app:trackThickness="4dp"
-                app:indicatorSize="48dp"
+                app:indicatorColor="@color/ds_accent"
+                app:trackCornerRadius="@dimen/ds_radius_sm"
+                app:trackThickness="@dimen/ds_progress_thickness"
+                app:indicatorSize="@dimen/ds_progress_size_lg"
                 android:visibility="gone"
                 android:clickable="false"
                 android:focusable="false" />
@@ -278,8 +278,8 @@
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="4dp"
                 android:text="Скачивание 0%"
-                android:textColor="@color/player_item_inactive_text"
-                android:textSize="11sp"
+                android:textColor="@color/ds_player_text_secondary"
+                android:textSize="@dimen/ds_text_micro"
                 android:visibility="gone" />
 
         </RelativeLayout>
@@ -312,8 +312,8 @@
                     android:gravity="center_vertical"
                     android:includeFontPadding="false"
                     android:text="00:00"
-                    android:textColor="@color/player_item_inactive_text"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/ds_player_text_secondary"
+                    android:textSize="@dimen/ds_text_nano" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -321,8 +321,8 @@
                     android:gravity="center_vertical"
                     android:includeFontPadding="false"
                     android:text=" / "
-                    android:textColor="@color/player_item_inactive_text"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/ds_player_text_secondary"
+                    android:textSize="@dimen/ds_text_nano" />
 
                 <TextView
                     android:id="@+id/exo_duration"
@@ -331,8 +331,8 @@
                     android:gravity="center_vertical"
                     android:includeFontPadding="false"
                     android:text="00:00"
-                    android:textColor="@color/player_item_inactive_text"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/ds_player_text_secondary"
+                    android:textSize="@dimen/ds_text_nano" />
 
             </LinearLayout>
 
@@ -355,10 +355,10 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:indeterminate="true"
-                    app:indicatorColor="@color/purple_primary"
-                    app:trackColor="#33FFFFFF"
-                    app:trackCornerRadius="2dp"
-                    app:trackThickness="1.8dp"
+                    app:indicatorColor="@color/ds_accent"
+                    app:trackColor="@color/ds_player_spinner_track"
+                    app:trackCornerRadius="@dimen/ds_radius_xxs"
+                    app:trackThickness="@dimen/ds_progress_thickness_xs"
                     app:indicatorSize="11dp"
                     app:indicatorInset="0dp"
                     android:clickable="false"
@@ -378,8 +378,8 @@
                 android:paddingHorizontal="8dp"
                 android:singleLine="true"
                 android:ellipsize="end"
-                android:textColor="@color/white_color"
-                android:textSize="10.5sp"
+                android:textColor="@color/ds_player_text_primary"
+                android:textSize="@dimen/ds_text_nano"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
@@ -397,19 +397,16 @@
                 android:gravity="center"
                 android:layout_marginEnd="8dp"
                 android:paddingVertical="0dp"
-                android:paddingHorizontal="10dp"
+                android:paddingHorizontal="12dp"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:textAllCaps="false"
                 android:text="Пропустить сегмент"
-                android:textColor="@color/gray_color"
-                android:textSize="11sp"
-                app:rippleColor="@color/dt_line_color"
+                android:textColor="@color/ds_player_text_primary"
+                android:textSize="@dimen/ds_text_micro"
+                android:background="@drawable/video_time_background"
+                app:backgroundTint="@null"
                 style="@style/Widget.Material3.Button.TextButton"
-                android:backgroundTint="?attr/alphaPrimaryColor"
-                app:strokeColor="?attr/alphaBorderColor"
-                app:strokeWidth="0.5dp"
-                app:cornerRadius="8dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minHeight="0dp"
@@ -426,7 +423,7 @@
                 android:layout_marginEnd="8dp"
                 android:background="@android:color/transparent"
                 android:foreground="@drawable/ripple_circle"
-                app:tint="@color/white_color"
+                app:tint="@color/ds_player_text_primary"
                 android:src="@drawable/ic_player_ctrl_skip_opening"
                 android:scaleType="fitCenter"
                 android:contentDescription="@string/player_skip_opening"/>
@@ -455,7 +452,7 @@
                 android:background="@android:color/transparent"
                 android:foreground="@drawable/ripple_circle"
                 android:src="@drawable/ic_player_ctrl_comments"
-                app:tint="@color/white_color"
+                app:tint="@color/ds_player_text_primary"
                 android:scaleType="fitCenter"
                 android:contentDescription="Comments" />
 
@@ -469,7 +466,7 @@
                 android:background="@android:color/transparent"
                 android:foreground="@drawable/ripple_circle"
                 android:src="@drawable/ic_player_ctrl_episodes"
-                app:tint="@color/white_color"
+                app:tint="@color/ds_player_text_primary"
                 android:scaleType="fitCenter"
                 android:contentDescription="Episodes Menu"
                 android:padding="6dp" />
@@ -484,7 +481,7 @@
                 android:background="@android:color/transparent"
                 android:foreground="@drawable/ripple_circle"
                 android:src="@drawable/ic_player_ctrl_voice"
-                app:tint="@color/white_color"
+                app:tint="@color/ds_player_text_primary"
                 android:scaleType="fitCenter"
                 android:contentDescription="Players Menu"
                 android:padding="6dp" />
@@ -497,7 +494,7 @@
                 android:padding="6dp"
                 android:background="@android:color/transparent"
                 android:foreground="@drawable/ripple_circle"
-                app:tint="@color/white_color"
+                app:tint="@color/ds_player_text_primary"
                 android:src="@drawable/ic_player_ctrl_fullscreen"
                 android:scaleType="fitCenter"
                 android:contentDescription="Fullscreen" />
@@ -524,7 +521,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical"
                 app:played_color="@android:color/transparent"
-                app:scrubber_color="@color/white_color"
+                app:scrubber_color="@color/ds_player_text_primary"
                 app:bar_height="4dp"
                 app:touch_target_height="24dp"
                 app:buffered_color="@android:color/transparent"
@@ -582,7 +579,7 @@
                     android:layout_gravity="center"
                     android:padding="9dp"
                     android:src="@drawable/ic_search"
-                    app:tint="@color/white_color"
+                    app:tint="@color/ds_player_text_primary"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Поиск серии"
                     android:clickable="true"
@@ -596,9 +593,9 @@
                     android:layout_gravity="center"
                     android:background="@null"
                     android:hint="№"
-                    android:textColorHint="@color/player_item_inactive_text"
-                    android:textColor="@color/white_color"
-                    android:textSize="12.5sp"
+                    android:textColorHint="@color/ds_player_text_secondary"
+                    android:textColor="@color/ds_player_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_bold"
                     android:clickable="true"
                     android:focusable="false"
@@ -623,7 +620,7 @@
         android:background="@android:color/transparent"
         android:foreground="@drawable/ripple_circle"
         android:src="@drawable/ic_player_ctrl_lock"
-        app:tint="@color/white_color"
+        app:tint="@color/ds_player_text_primary"
         android:scaleType="fitCenter"
         android:contentDescription="Блокировка экрана"
         android:padding="6dp"

@@ -1,8 +1,8 @@
 package com.example.animelib.ui;
 
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -17,10 +17,10 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.PathParser;
 
 import com.example.animelib.R;
+import com.example.animelib.util.DesignTokens;
 
 /**
  * Кастомный векторный логотип сплешскрина с плавным аппаратным переливанием света:
@@ -126,7 +126,7 @@ public class PlayerSplashLogoView extends View {
     private int brandPurpleColor;
     private int brandGlowColor;
     private int letterAColor;
-    private boolean isNightMode;
+    private int sheenPeakColor;
 
     private float viewportScale = 1f;
     private float centerX = 0f;
@@ -206,31 +206,31 @@ public class PlayerSplashLogoView extends View {
 
     private void refreshThemeColors(Context context) {
         if ("mangalib".equalsIgnoreCase(currentSiteKey)) {
-            brandPurpleColor = 0xFFFF9800; // Orange
-            brandGlowColor = 0xFFFFE082;   // Light amber
+            brandPurpleColor = DesignTokens.color(context, R.color.ds_splash_brand_mangalib);
+            brandGlowColor = DesignTokens.color(context, R.color.ds_splash_glow_mangalib);
         } else if ("ranobelib".equalsIgnoreCase(currentSiteKey)) {
-            brandPurpleColor = 0xFF2196F3; // Blue
-            brandGlowColor = 0xFF80D8FF;   // Light blue
+            brandPurpleColor = DesignTokens.color(context, R.color.ds_splash_brand_ranobelib);
+            brandGlowColor = DesignTokens.color(context, R.color.ds_splash_glow_ranobelib);
         } else if ("hentailib".equalsIgnoreCase(currentSiteKey)) {
-            brandPurpleColor = 0xFFEC407A; // Pink
-            brandGlowColor = 0xFFFF80AB;   // Light pink
+            brandPurpleColor = DesignTokens.color(context, R.color.ds_splash_brand_hentailib);
+            brandGlowColor = DesignTokens.color(context, R.color.ds_splash_glow_hentailib);
         } else if ("slashlib".equalsIgnoreCase(currentSiteKey)) {
-            brandPurpleColor = 0xFFE53935; // Red
-            brandGlowColor = 0xFFFF8A80;   // Light red
+            brandPurpleColor = DesignTokens.color(context, R.color.ds_splash_brand_slashlib);
+            brandGlowColor = DesignTokens.color(context, R.color.ds_splash_glow_slashlib);
         } else {
-            brandPurpleColor = ContextCompat.getColor(context, R.color.purple_primary);
-            brandGlowColor = 0xFFD1C4E9;   // Soft luminous lavender
+            brandPurpleColor = DesignTokens.color(context, R.color.ds_splash_brand_animelib);
+            brandGlowColor = DesignTokens.color(context, R.color.ds_splash_glow_animelib);
         }
 
-        letterAColor = ContextCompat.getColor(context, R.color.player_splash_logo_a);
-        int uiMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        isNightMode = (uiMode == Configuration.UI_MODE_NIGHT_YES);
+        letterAColor = DesignTokens.color(context, R.color.ds_splash_logo_accent);
+        sheenPeakColor = DesignTokens.color(context, R.color.ds_splash_sheen_peak);
+        int pulseWhite = DesignTokens.color(context, R.color.ds_player_text_primary);
 
         letterAPaint.setColor(letterAColor);
         bracketBasePaint.setColor(brandPurpleColor);
         bracketPulseGlowPaint.setColor(brandGlowColor);
-        bracketPulseCorePaint.setColor(0xFFFFFFFF);
-        bracketSparkPaint.setColor(0xFFFFFFFF);
+        bracketPulseCorePaint.setColor(pulseWhite);
+        bracketSparkPaint.setColor(pulseWhite);
     }
 
     public void setSiteKey(String siteKey) {
@@ -340,11 +340,11 @@ public class PlayerSplashLogoView extends View {
         bracketPulseCorePaint.setStrokeWidth(strokePx * 0.70f);
 
         sheenHalfBand = Math.max(12f, letterABounds.width() * 0.40f);
-        int sheenPeak = isNightMode ? 0x90FFFFFF : 0x75FFFFFF;
+        int sheenTransparent = DesignTokens.withAlphaInt(sheenPeakColor, 0);
         letterASheenShader = new LinearGradient(
                 -sheenHalfBand, -sheenHalfBand * 0.42f,
                 sheenHalfBand, sheenHalfBand * 0.42f,
-                new int[]{0x00FFFFFF, sheenPeak, 0x00FFFFFF},
+                new int[]{sheenTransparent, sheenPeakColor, sheenTransparent},
                 new float[]{0f, 0.5f, 1f},
                 Shader.TileMode.CLAMP
         );
@@ -616,8 +616,7 @@ public class PlayerSplashLogoView extends View {
     }
 
     private static int applyAlpha(int color, int alpha) {
-        int clamped = Math.max(0, Math.min(255, alpha));
-        return (color & 0x00FFFFFF) | (clamped << 24);
+        return DesignTokens.withAlphaInt(color, alpha);
     }
 
     private static float clamp01(float v) {

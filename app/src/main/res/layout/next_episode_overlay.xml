@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="false"
-    android:background="?attr/primaryColor"
+    android:background="?attr/dsCanvas"
     android:gravity="center"
     android:visibility="gone">
 
@@ -20,8 +20,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Следующий эпизод"
-            android:textColor="?attr/accentTextColor"
-            android:textSize="14sp"
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_body"
             android:textStyle="bold"
             android:letterSpacing="0.05" />
 
@@ -32,8 +32,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="эпизод 9"
-            android:textColor="?attr/primaryTextColor"
-            android:textSize="24sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_display"
             android:textStyle="bold" />
 
         <!-- Таймер -->
@@ -48,8 +48,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Начнётся через"
-                android:textColor="?attr/accentTextColor"
-                android:textSize="14sp" />
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_body" />
 
             <TextView
                 android:id="@+id/nextEpisodeCountdown"
@@ -57,8 +57,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:text="7"
-                android:textColor="?attr/secondaryColor"
-                android:textSize="18sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_title"
                 android:textStyle="bold" />
 
         </LinearLayout>
@@ -76,13 +76,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Отмена"
-                android:textColor="?attr/primaryTextColor"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:paddingHorizontal="24dp"
                 android:paddingVertical="10dp"
-                app:cornerRadius="12dp"
-                app:strokeColor="?attr/borderColor"
-                app:strokeWidth="0.5dp"
+                app:cornerRadius="@dimen/ds_radius_md"
+                app:strokeColor="@color/ds_border_default"
+                app:strokeWidth="@dimen/ds_stroke_hairline"
                 app:backgroundTint="@android:color/transparent"
                 style="@style/Widget.Material3.Button.OutlinedButton" />
 
@@ -93,12 +93,12 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:text="Воспроизвести"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_on_accent"
+                android:textSize="@dimen/ds_text_body"
                 android:paddingHorizontal="24dp"
                 android:paddingVertical="10dp"
-                app:cornerRadius="12dp"
-                app:backgroundTint="?attr/secondaryColor"
+                app:cornerRadius="@dimen/ds_radius_md"
+                app:backgroundTint="@color/ds_accent"
                 style="@style/Widget.Material3.Button" />
 
         </LinearLayout>

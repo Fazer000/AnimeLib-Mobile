@@ -351,8 +351,8 @@ public class SearchFragment extends Fragment {
 
     private void updateTabVisualState(int selectedPos) {
         if (searchTabLayout == null || getContext() == null) return;
-        int selectedColor = ContextCompat.getColor(getContext(), R.color.white_color);
-        int unselectedColor = ContextCompat.getColor(getContext(), R.color.primary_text_color);
+        int selectedColor = ContextCompat.getColor(getContext(), R.color.ds_text_on_accent);
+        int unselectedColor = ContextCompat.getColor(getContext(), R.color.ds_text_primary);
 
         for (int i = 0; i < searchTabLayout.getTabCount(); i++) {
             TabLayout.Tab tab = searchTabLayout.getTabAt(i);

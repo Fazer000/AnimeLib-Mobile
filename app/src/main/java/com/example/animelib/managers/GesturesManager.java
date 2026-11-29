@@ -12,6 +12,8 @@ import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.ui.PlayerView;
 
+import com.example.animelib.R;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.GesturePlaqueAnimationHelper;
 
 import java.util.Locale;
@@ -1235,9 +1237,10 @@ public class GesturesManager {
                 iconLeft.setLayoutParams(iconParams);
             }
             if (skipTextLeft != null) {
-                skipTextLeft.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 11f : 14f);
-                int padH = (int) ((isPortrait ? 8 : 12) * density);
-                int padV = (int) ((isPortrait ? 3 : 6) * density);
+                skipTextLeft.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        DesignTokens.dimen(context, isPortrait ? R.dimen.ds_text_micro : R.dimen.ds_text_body));
+                int padH = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_sm : R.dimen.ds_space_md);
+                int padV = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_xs : R.dimen.ds_space_xs_plus);
                 skipTextLeft.setPadding(padH, padV, padH, padV);
             }
         }
@@ -1258,9 +1261,10 @@ public class GesturesManager {
                 iconRight.setLayoutParams(iconParams);
             }
             if (skipTextRight != null) {
-                skipTextRight.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 11f : 14f);
-                int padH = (int) ((isPortrait ? 8 : 12) * density);
-                int padV = (int) ((isPortrait ? 3 : 6) * density);
+                skipTextRight.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        DesignTokens.dimen(context, isPortrait ? R.dimen.ds_text_micro : R.dimen.ds_text_body));
+                int padH = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_sm : R.dimen.ds_space_md);
+                int padV = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_xs : R.dimen.ds_space_xs_plus);
                 skipTextRight.setPadding(padH, padV, padH, padV);
             }
         }
@@ -1272,23 +1276,28 @@ public class GesturesManager {
                 params.topMargin = (int) ((isPortrait ? 20 : 80) * density);
                 seekPreviewText.setLayoutParams(params);
             }
-            int padH = (int) ((isPortrait ? 8 : 16) * density);
-            int padV = (int) ((isPortrait ? 4 : 9) * density);
+            int padH = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_sm : R.dimen.ds_space_lg);
+            int padV = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_xs : R.dimen.ds_space_sm);
             seekPreviewText.setPadding(padH, padV, padH, padV);
 
-            if (seekPreviewOffsetView != null) seekPreviewOffsetView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 12f : 15f);
-            if (seekPreviewTimeView != null) seekPreviewTimeView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 12f : 15f);
-            if (seekPreviewDurationView != null) seekPreviewDurationView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 11f : 14f);
+            float previewMainTextPx = DesignTokens.dimen(context, isPortrait ? R.dimen.ds_text_caption : R.dimen.ds_text_body_lg);
+            if (seekPreviewOffsetView != null) seekPreviewOffsetView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, previewMainTextPx);
+            if (seekPreviewTimeView != null) seekPreviewTimeView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, previewMainTextPx);
+            if (seekPreviewDurationView != null) {
+                seekPreviewDurationView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        DesignTokens.dimen(context, isPortrait ? R.dimen.ds_text_micro : R.dimen.ds_text_body));
+            }
             if (seekPreviewIconView != null) {
                 android.view.ViewGroup.LayoutParams iconLp = seekPreviewIconView.getLayoutParams();
-                int iconPx = (int) ((isPortrait ? 14 : 18) * density);
+                int iconPx = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_icon_xs : R.dimen.ds_icon_sm_plus);
                 iconLp.width = iconPx;
                 iconLp.height = iconPx;
                 seekPreviewIconView.setLayoutParams(iconLp);
             }
 
             if (seekPreviewText instanceof android.widget.TextView) {
-                ((android.widget.TextView) seekPreviewText).setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 12f : 16f);
+                ((android.widget.TextView) seekPreviewText).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        DesignTokens.dimen(context, isPortrait ? R.dimen.ds_text_caption : R.dimen.ds_text_subtitle));
             }
         }
 
@@ -1299,21 +1308,25 @@ public class GesturesManager {
                 params.topMargin = (int) ((isPortrait ? 20 : 80) * density);
                 holdSpeedToast.setLayoutParams(params);
             }
-            int padH = (int) ((isPortrait ? 10 : 16) * density);
-            int padV = (int) ((isPortrait ? 4 : 8) * density);
+            int padH = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_sm_plus : R.dimen.ds_space_lg);
+            int padV = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_space_xs : R.dimen.ds_space_sm);
             holdSpeedToast.setPadding(padH, padV, padH, padV);
 
-            if (holdSpeedToastTextView != null) holdSpeedToastTextView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 13f : 15f);
+            if (holdSpeedToastTextView != null) {
+                holdSpeedToastTextView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        DesignTokens.dimen(context, isPortrait ? R.dimen.ds_text_body_sm : R.dimen.ds_text_body_lg));
+            }
             if (holdSpeedIconView != null) {
                 android.view.ViewGroup.LayoutParams iconLp = holdSpeedIconView.getLayoutParams();
-                int iconPx = (int) ((isPortrait ? 15 : 20) * density);
+                int iconPx = DesignTokens.dimenPx(context, isPortrait ? R.dimen.ds_icon_sm : R.dimen.ds_icon_md);
                 iconLp.width = iconPx;
                 iconLp.height = iconPx;
                 holdSpeedIconView.setLayoutParams(iconLp);
             }
 
             if (holdSpeedToast instanceof android.widget.TextView) {
-                ((android.widget.TextView) holdSpeedToast).setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 13f : 18f);
+                ((android.widget.TextView) holdSpeedToast).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        DesignTokens.dimen(context, isPortrait ? R.dimen.ds_text_body_sm : R.dimen.ds_text_title));
             }
         }
     }

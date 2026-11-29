@@ -44,9 +44,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Название Аниме"
-                    android:textSize="15sp"
+                    android:textSize="@dimen/ds_text_body_lg"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:maxLines="2"
                     android:ellipsize="end" />
 
@@ -55,9 +55,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Аниме"
-                    android:textSize="13sp"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:fontFamily="@font/open_sans"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:layout_marginTop="2dp" />
 
             </LinearLayout>
@@ -86,9 +86,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:text="0 серий"
-                    android:textSize="13sp"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:fontFamily="@font/open_sans_semibold"
-                    android:textColor="#10B981" />
+                    android:textColor="@color/ds_status_success_fg" />
 
                 <TextView
                     android:id="@+id/tvSizeBadge"
@@ -96,9 +96,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:text="0 MB"
-                    android:textSize="12sp"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans"
-                    android:textColor="@color/app_text_secondary"
+                    android:textColor="@color/ds_text_secondary"
                     android:visibility="visible" />
 
             </LinearLayout>
@@ -114,7 +114,7 @@
             android:scaleType="fitCenter"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_more_horiz"
-            app:tint="#9CA3AF"
+            app:tint="@color/ds_icon_muted"
             android:layout_gravity="center_vertical"
             android:contentDescription="Опции" />
 
@@ -123,7 +123,7 @@
     <!-- Bottom Divider Line -->
     <View
         android:layout_width="match_parent"
-        android:layout_height="0.5dp"
-        android:background="#22FFFFFF" />
+        android:layout_height="@dimen/ds_divider_thickness"
+        android:background="@color/ds_divider" />
 
 </LinearLayout>

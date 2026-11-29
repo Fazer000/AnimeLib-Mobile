@@ -24,10 +24,12 @@ import android.view.ViewParent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
 import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.animelib.R;
+import com.example.animelib.util.DesignTokens;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -398,7 +400,16 @@ public class PlayerBackdropBlurManager {
         registerTarget(drawable);
         view.setTag(R.id.tag_frosted_glass_drawable, drawable);
         view.setBackground(drawable);
+        ViewCompat.setBackgroundTintList(view, null);
         view.setPadding(padL, padT, padR, padB);
+    }
+
+    /**
+     * Применяет активное матовое зернистое стекло в форме капсулы (pill, radius = h/2)
+     * с Material Ripple (например, для кнопки пропуска сегментов).
+     */
+    public void applyInteractivePillGlass(@Nullable View view) {
+        applyOrUpdateInteractiveGlass(view, 0f, true, false);
     }
 
     /**
@@ -407,6 +418,10 @@ public class PlayerBackdropBlurManager {
      * При повторном вызове на той же View не создаёт новых объектов (0 аллокаций при скролле).
      */
     public void applyOrUpdateInteractiveGlass(@Nullable View view, float cornerRadiusDp, boolean selected) {
+        applyOrUpdateInteractiveGlass(view, cornerRadiusDp, false, selected);
+    }
+
+    private void applyOrUpdateInteractiveGlass(@Nullable View view, float cornerRadiusDp, boolean isPill, boolean selected) {
         if (view == null || isReleased) return;
         applyVrrNoPreference(view);
 
@@ -423,6 +438,7 @@ public class PlayerBackdropBlurManager {
                 int padR = view.getPaddingRight();
                 int padB = view.getPaddingBottom();
                 view.setBackground(ripple);
+                ViewCompat.setBackgroundTintList(view, null);
                 view.setPadding(padL, padT, padR, padB);
             }
             return;
@@ -433,13 +449,13 @@ public class PlayerBackdropBlurManager {
         int padR = view.getPaddingRight();
         int padB = view.getPaddingBottom();
 
-        float radiusPx = dpToPx(cornerRadiusDp);
-        FrostedGlassDrawable glass = new FrostedGlassDrawable(view, this, radiusPx, false, selected);
+        float radiusPx = isPill ? 0f : dpToPx(cornerRadiusDp);
+        FrostedGlassDrawable glass = new FrostedGlassDrawable(view, this, radiusPx, isPill, selected);
         registerTarget(glass);
 
         GradientDrawable mask = new GradientDrawable();
         mask.setShape(GradientDrawable.RECTANGLE);
-        mask.setCornerRadius(radiusPx);
+        mask.setCornerRadius(isPill ? DesignTokens.dimen(context, R.dimen.ds_radius_pill) : radiusPx);
         mask.setColor(Color.WHITE);
 
         RippleDrawable ripple = new RippleDrawable(
@@ -451,6 +467,7 @@ public class PlayerBackdropBlurManager {
         view.setTag(R.id.tag_frosted_glass_drawable, glass);
         view.setTag(R.id.tag_frosted_glass_ripple, ripple);
         view.setBackground(ripple);
+        ViewCompat.setBackgroundTintList(view, null);
         view.setPadding(padL, padT, padR, padB);
     }
 
@@ -503,10 +520,8 @@ public class PlayerBackdropBlurManager {
     }
 
     private int getRippleColor(boolean selected) {
-        if (selected) {
-            return ContextCompat.getColor(context, R.color.purple_alpha_25);
-        }
-        return 0x33FFFFFF;
+        return DesignTokens.color(context,
+                selected ? R.color.ds_ripple_accent : R.color.ds_ripple_on_dark);
     }
 
     private void registerTarget(@NonNull FrostedGlassDrawable drawable) {

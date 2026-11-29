@@ -33,6 +33,7 @@ import com.example.animelib.services.DownloadService;
 import com.example.animelib.settings.SettingsBottomSheet;
 import com.example.animelib.ui.DraggableSidePanel;
 import com.example.animelib.ui.PlayPauseDrawable;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.ItemAnimationUtils;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
@@ -451,7 +452,10 @@ public class PlayerControlsOverlayManager {
         updatePlayPauseAndLoadingState(false);
 
         if (playPauseDrawable == null) {
-            playPauseDrawable = new PlayPauseDrawable(Color.WHITE);
+            int iconColor = context != null
+                    ? DesignTokens.color(context, R.color.ds_player_text_primary)
+                    : Color.WHITE;
+            playPauseDrawable = new PlayPauseDrawable(iconColor);
         }
 
         ImageButton btnPlayerPlayPause = controllerView.findViewById(R.id.btnPlayerPlayPause);
@@ -713,7 +717,7 @@ public class PlayerControlsOverlayManager {
                                 .alpha(1.0f)
                                 .scaleX(1.0f)
                                 .scaleY(1.0f)
-                                .setDuration(200)
+                                .setDuration(context != null ? DesignTokens.animDuration(context, R.integer.ds_anim_normal) : 200L)
                                 .start();
                     }
                     playerBufferingIndicator.bringToFront();
@@ -723,7 +727,7 @@ public class PlayerControlsOverlayManager {
                             .alpha(0f)
                             .scaleX(0.7f)
                             .scaleY(0.7f)
-                            .setDuration(150)
+                            .setDuration(context != null ? DesignTokens.animDuration(context, R.integer.ds_anim_fast) : 150L)
                             .withEndAction(() -> playerBufferingIndicator.setVisibility(View.GONE))
                             .start();
                 }
@@ -742,7 +746,10 @@ public class PlayerControlsOverlayManager {
             if (playPauseButton == null || spinner == null) return;
 
             if (playPauseDrawable == null) {
-                playPauseDrawable = new PlayPauseDrawable(Color.WHITE);
+                int iconColor = context != null
+                        ? DesignTokens.color(context, R.color.ds_player_text_primary)
+                        : Color.WHITE;
+                playPauseDrawable = new PlayPauseDrawable(iconColor);
             }
             if (playPauseButton instanceof ImageButton) {
                 ImageButton ib = (ImageButton) playPauseButton;

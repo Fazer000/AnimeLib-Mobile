@@ -32,6 +32,7 @@ import com.example.animelib.dialogs.ThemeSelectionDialog;
 import com.example.animelib.models.UpdateInfo;
 import com.example.animelib.ui.JSInjectionsHandler;
 import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.ThemeUtils;
 import com.example.animelib.util.UpdateManager;
 import com.example.animelib.viewmodel.AppSettingsViewModel;
@@ -393,13 +394,9 @@ public class MainActivity extends AppCompatActivity {
         boolean isDarkTheme = ThemeUtils.isDarkTheme(this);
         boolean splashActive = isInitialWebSplashActive();
         int headerColor = ThemeUtils.getSiteHeaderColor(this, url);
-        int statusBarColor = splashActive
-                ? ContextCompat.getColor(this, R.color.bs_bg_color)
-                : headerColor;
-        int navBarColor = ContextCompat.getColor(
-                this,
-                splashActive ? R.color.bs_bg_color : (isDarkTheme ? R.color.dt_primary_color : R.color.lt_primary_color)
-        );
+        int canvasColor = DesignTokens.color(this, R.color.ds_bg_canvas);
+        int statusBarColor = splashActive ? canvasColor : headerColor;
+        int navBarColor = canvasColor;
 
         try {
             getWindow().setStatusBarColor(statusBarColor);

@@ -209,11 +209,11 @@ public class UrlInputActivity extends AppCompatActivity {
     }
 
     private void updateSelectionUi(boolean animate) {
-        int selectedBg = ContextCompat.getColor(this, R.color.chip_selected_bg);
-        int selectedStroke = ContextCompat.getColor(this, R.color.purple_primary);
-        int unselectedBg = ContextCompat.getColor(this, R.color.card_bg_color);
-        int unselectedStroke = ContextCompat.getColor(this, R.color.chip_unselected_stroke);
-        int secondaryText = ContextCompat.getColor(this, R.color.secondary_text_color);
+        int selectedBg = ContextCompat.getColor(this, R.color.ds_accent_container);
+        int selectedStroke = ContextCompat.getColor(this, R.color.ds_accent);
+        int unselectedBg = ContextCompat.getColor(this, R.color.ds_bg_surface_elevated);
+        int unselectedStroke = ContextCompat.getColor(this, R.color.ds_border_default);
+        int secondaryText = ContextCompat.getColor(this, R.color.ds_text_secondary);
 
         int selectedStrokePx = Math.max(1, Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, 0.5f, getResources().getDisplayMetrics())));

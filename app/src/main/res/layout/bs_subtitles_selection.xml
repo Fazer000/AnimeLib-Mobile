@@ -34,7 +34,7 @@
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:padding="7dp"
-                app:tint="?attr/accentTextColor"
+                app:tint="?attr/dsTextSecondary"
                 android:background="@drawable/button_close_background"
                 android:src="@drawable/ic_arrow_back"
                 android:scaleType="fitCenter"
@@ -46,11 +46,11 @@
                 android:layout_weight="1"
                 android:text="@string/bs_title_subtitles"
                 android:gravity="center_vertical"
-                android:textColor="?attr/primaryTextColor"
+                android:textColor="?attr/dsTextPrimary"
                 android:textStyle="bold"
                 android:fontFamily="@font/open_sans_bold"
                 android:layout_marginStart="12dp"
-                android:textSize="18sp"/>
+                android:textSize="@dimen/ds_text_title"/>
         </LinearLayout>
 
         <!-- Toggle Switch Row -->
@@ -77,9 +77,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Отображать субтитры"
-                    android:textColor="?attr/primaryTextColor"
+                    android:textColor="?attr/dsTextPrimary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="15.5sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/subtitlesEnableSwitch"
@@ -102,8 +102,8 @@
             android:paddingTop="16dp"
             android:paddingBottom="10dp"
             android:text="@string/bs_subtitle_format_default"
-            android:textColor="?attr/primaryTextColor"
-            android:textSize="14sp"
+            android:textColor="?attr/dsTextPrimary"
+            android:textSize="@dimen/ds_text_body"
             android:textStyle="bold"
             android:fontFamily="@font/open_sans_bold"/>
 
@@ -137,17 +137,17 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Автоматически"
-                        android:textColor="?attr/primaryTextColor"
+                        android:textColor="?attr/dsTextPrimary"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textSize="15.5sp"/>
+                        android:textSize="@dimen/ds_text_body_lg"/>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="Предпочитать ASS, затем VTT"
-                        android:textColor="?attr/accentTextColor"
-                        android:textSize="12.5sp"/>
+                        android:textColor="?attr/dsTextSecondary"
+                        android:textSize="@dimen/ds_text_caption"/>
                 </LinearLayout>
 
                 <FrameLayout
@@ -163,7 +163,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_check"
-                        app:tint="#FFFFFF"
+                        app:tint="@color/ds_icon_on_accent"
                         android:contentDescription="Selected"/>
                 </FrameLayout>
 
@@ -200,17 +200,17 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="ASS (Advanced SubStation Alpha)"
-                        android:textColor="?attr/primaryTextColor"
+                        android:textColor="?attr/dsTextPrimary"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textSize="15.5sp"/>
+                        android:textSize="@dimen/ds_text_body_lg"/>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="Полный стиль и оформление аниме"
-                        android:textColor="?attr/accentTextColor"
-                        android:textSize="12.5sp"/>
+                        android:textColor="?attr/dsTextSecondary"
+                        android:textSize="@dimen/ds_text_caption"/>
                 </LinearLayout>
 
                 <FrameLayout
@@ -226,7 +226,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_check"
-                        app:tint="#FFFFFF"
+                        app:tint="@color/ds_icon_on_accent"
                         android:contentDescription="Selected"/>
                 </FrameLayout>
 
@@ -262,17 +262,17 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="WebVTT (VTT)"
-                        android:textColor="?attr/primaryTextColor"
+                        android:textColor="?attr/dsTextPrimary"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textSize="15.5sp"/>
+                        android:textSize="@dimen/ds_text_body_lg"/>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="Стандартные текстовые субтитры"
-                        android:textColor="?attr/accentTextColor"
-                        android:textSize="12.5sp"/>
+                        android:textColor="?attr/dsTextSecondary"
+                        android:textSize="@dimen/ds_text_caption"/>
                 </LinearLayout>
 
                 <FrameLayout
@@ -288,7 +288,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_check"
-                        app:tint="#FFFFFF"
+                        app:tint="@color/ds_icon_on_accent"
                         android:contentDescription="Selected"/>
                 </FrameLayout>
 
@@ -305,8 +305,8 @@
         <!-- Subtitle Style Section -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="0.5dp"
-            android:background="@color/bs_divider_color"
+            android:layout_height="@dimen/ds_divider_thickness"
+            android:background="@color/ds_divider"
             android:layout_marginTop="8dp"/>
 
         <TextView
@@ -317,8 +317,8 @@
             android:paddingTop="12dp"
             android:paddingBottom="6dp"
             android:text="@string/bs_subtitle_style_title"
-            android:textColor="@color/secondary_text_color"
-            android:textSize="@dimen/bs_subtitle_text_size"
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_caption"
             android:textStyle="bold"
             android:fontFamily="@font/open_sans_bold"/>
 
@@ -342,7 +342,7 @@
                 android:layout_height="18dp"
                 android:layout_marginEnd="10dp"
                 android:src="@drawable/ic_player_ctrl_lock"
-                app:tint="@color/purple_primary"
+                app:tint="@color/ds_accent"
                 android:contentDescription="Locked"/>
 
             <TextView
@@ -350,8 +350,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/bs_subtitle_ass_customization_locked"
-                android:textColor="?attr/accentTextColor"
-                android:textSize="12.5sp"
+                android:textColor="?attr/dsTextSecondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:fontFamily="@font/open_sans_semibold"/>
         </LinearLayout>
 
@@ -379,8 +379,8 @@
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="4dp"
                 android:text="@string/bs_subtitle_style_preview_text"
-                android:textColor="@color/app_text_primary"
-                android:textSize="18sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_title"
                 android:fontFamily="@font/open_sans_bold"
                 android:textStyle="bold"/>
         </FrameLayout>
@@ -397,8 +397,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/bs_subtitle_style_size"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="@dimen/bs_subtitle_text_size"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:fontFamily="@font/open_sans_semibold"
                 android:layout_marginBottom="6dp"/>
 
@@ -417,8 +417,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_size_14"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -432,8 +432,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_size_16"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -447,8 +447,8 @@
                     android:background="@drawable/chip_selected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_size_18"
-                    android:textColor="@color/purple_primary"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_accent"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -462,8 +462,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_size_22"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -476,8 +476,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_size_26"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -496,8 +496,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/bs_subtitle_style_color"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="@dimen/bs_subtitle_text_size"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:fontFamily="@font/open_sans_semibold"
                 android:layout_marginBottom="6dp"/>
 
@@ -516,8 +516,8 @@
                     android:background="@drawable/chip_selected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_color_white"
-                    android:textColor="@color/purple_primary"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_accent"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -531,8 +531,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_color_yellow"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -546,8 +546,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_color_cyan"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -560,8 +560,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_color_green"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -580,8 +580,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/bs_subtitle_style_bg"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="@dimen/bs_subtitle_text_size"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:fontFamily="@font/open_sans_semibold"
                 android:layout_marginBottom="6dp"/>
 
@@ -600,8 +600,8 @@
                     android:background="@drawable/chip_selected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_bg_none"
-                    android:textColor="@color/purple_primary"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_accent"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -615,8 +615,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_bg_translucent"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -629,8 +629,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_bg_black"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -649,8 +649,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/bs_subtitle_style_edge"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="@dimen/bs_subtitle_text_size"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:fontFamily="@font/open_sans_semibold"
                 android:layout_marginBottom="6dp"/>
 
@@ -669,8 +669,8 @@
                     android:background="@drawable/chip_selected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_edge_outline"
-                    android:textColor="@color/purple_primary"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_accent"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -684,8 +684,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_edge_shadow"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -698,8 +698,8 @@
                     android:background="@drawable/chip_unselected"
                     android:gravity="center"
                     android:text="@string/bs_subtitle_edge_none"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_semibold"
                     android:clickable="true"
                     android:focusable="true"/>
@@ -717,8 +717,8 @@
 
             <View
                 android:layout_width="match_parent"
-                android:layout_height="0.5dp"
-                android:background="@color/bs_divider_color"
+                android:layout_height="@dimen/ds_divider_thickness"
+                android:background="@color/ds_divider"
                 android:layout_marginTop="8dp"/>
 
             <TextView
@@ -728,8 +728,8 @@
                 android:paddingTop="12dp"
                 android:paddingBottom="6dp"
                 android:text="@string/bs_subtitle_available_tracks"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="@dimen/bs_subtitle_text_size"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:textStyle="bold"
                 android:fontFamily="@font/open_sans_bold"/>
 

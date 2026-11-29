@@ -76,8 +76,8 @@ public class CustomSelectAdapter extends RecyclerView.Adapter<CustomSelectAdapte
 
         TypedValue primaryColorVal = new TypedValue();
         TypedValue secondaryColorVal = new TypedValue();
-        context.getTheme().resolveAttribute(R.attr.primaryTextColor, primaryColorVal, true);
-        context.getTheme().resolveAttribute(R.attr.secondaryColor, secondaryColorVal, true);
+        context.getTheme().resolveAttribute(R.attr.dsTextPrimary, primaryColorVal, true);
+        context.getTheme().resolveAttribute(R.attr.dsAccent, secondaryColorVal, true);
 
         if (holder.optionText != null) {
             holder.optionText.setTextColor(isCurrent ? secondaryColorVal.data : primaryColorVal.data);

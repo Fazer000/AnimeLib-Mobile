@@ -8,8 +8,8 @@ import android.graphics.RectF;
 import android.util.AttributeSet;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import com.example.animelib.R;
+import com.example.animelib.util.DesignTokens;
 import com.google.android.material.slider.LabelFormatter;
 import com.google.android.material.slider.Slider;
 
@@ -45,14 +45,15 @@ public class ExpressiveSlider extends Slider {
         endDotPaint.setStyle(Paint.Style.FILL);
         activeDotPaint.setStyle(Paint.Style.FILL);
 
-        int primaryColor = ContextCompat.getColor(context, R.color.purple_primary);
-        int inactiveColor = ContextCompat.getColor(context, R.color.purple_alpha_25);
+        int primaryColor = DesignTokens.color(context, R.color.ds_accent);
+        int inactiveColor = DesignTokens.color(context, R.color.ds_accent_alpha_25);
 
         activeTrackPaint.setColor(primaryColor);
         inactiveTrackPaint.setColor(inactiveColor);
         thumbPaint.setColor(primaryColor);
         endDotPaint.setColor(primaryColor);
-        activeDotPaint.setColor(android.graphics.Color.argb(160, 255, 255, 255));
+        activeDotPaint.setColor(DesignTokens.withAlphaInt(
+                DesignTokens.color(context, R.color.ds_text_on_accent), 160));
 
         setTickVisible(false);
         setLabelBehavior(LabelFormatter.LABEL_GONE);
@@ -64,8 +65,8 @@ public class ExpressiveSlider extends Slider {
 
         float density = getResources().getDisplayMetrics().density;
 
-        // Custom Expressive Slider Dimensions (exact match to screenshot)
-        float trackHeight = 14f * density;
+        // Custom Expressive Slider Dimensions
+        float trackHeight = DesignTokens.dimen(getContext(), R.dimen.ds_slider_track_height);
         float thumbWidth = 5.5f * density; // Thicker thumb
         float thumbHeight = 30f * density;
         float gap = 5.5f * density;

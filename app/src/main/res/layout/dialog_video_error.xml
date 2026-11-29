@@ -25,7 +25,7 @@
                 android:layout_height="20dp"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_exclamation_mark"
-                app:tint="@color/dialog_danger_text"
+                app:tint="@color/ds_status_danger_fg"
                 android:contentDescription="Ошибка" />
         </FrameLayout>
 
@@ -35,8 +35,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Ошибка загрузки видео"
-            android:textColor="@color/dialog_text_title"
-            android:textSize="18sp"
+            android:textColor="@color/ds_text_strong"
+            android:textSize="@dimen/ds_text_title"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold" />
 
@@ -46,7 +46,7 @@
             android:layout_height="32dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_close"
-            app:tint="@color/dialog_icon_close"
+            app:tint="@color/ds_icon_secondary"
             android:contentDescription="Закрыть"
             android:padding="4dp" />
     </LinearLayout>
@@ -58,8 +58,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
         android:text="Не удалось воспроизвести видео с выбранного источника."
-        android:textColor="@color/dialog_text_body"
-        android:textSize="14sp"
+        android:textColor="@color/ds_text_body_dialog"
+        android:textSize="@dimen/ds_text_body"
         android:fontFamily="@font/open_sans"
         android:lineSpacingExtra="2dp" />
 
@@ -71,8 +71,8 @@
         android:layout_marginTop="10dp"
         android:padding="10dp"
         android:text="Плеер: -"
-        android:textColor="@color/dialog_text_muted"
-        android:textSize="13sp"
+        android:textColor="@color/ds_text_muted"
+        android:textSize="@dimen/ds_text_body_sm"
         android:fontFamily="@font/open_sans"
         android:background="@drawable/bg_ignore_info_card"
         android:visibility="visible" />
@@ -94,7 +94,7 @@
             android:layout_height="16dp"
             android:layout_marginEnd="8dp"
             android:src="@drawable/ic_exclamation_mark"
-            app:tint="@color/dialog_danger_text"
+            app:tint="@color/ds_status_danger_fg"
             android:contentDescription="@null" />
 
         <TextView
@@ -103,8 +103,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Для работы плеера Kodik необходимо выключить VPN"
-            android:textColor="@color/dialog_danger_text"
-            android:textSize="12.5sp"
+            android:textColor="@color/ds_status_danger_fg"
+            android:textSize="@dimen/ds_text_caption"
             android:fontFamily="@font/open_sans_semibold"
             android:lineSpacingExtra="1dp" />
     </LinearLayout>
@@ -124,8 +124,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
-            android:textColor="@color/app_text_secondary"
-            android:textSize="11sp"
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_micro"
             android:textIsSelectable="true"
             android:text="Лог пуст" />
     </ScrollView>
@@ -149,10 +149,10 @@
             app:iconGravity="textStart"
             app:iconPadding="0dp"
             app:iconSize="20dp"
-            app:iconTint="@color/dialog_btn_neutral_text"
-            android:backgroundTint="@color/dialog_btn_neutral_bg"
-            app:cornerRadius="10dp"
-            app:strokeWidth="0dp"
+            app:iconTint="@color/ds_text_strong"
+            android:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none"
             android:contentDescription="Обновить"
             android:layout_marginEnd="6dp" />
 
@@ -167,10 +167,10 @@
             app:iconGravity="textStart"
             app:iconPadding="0dp"
             app:iconSize="20dp"
-            app:iconTint="@color/purple_primary"
-            android:backgroundTint="@color/dialog_btn_neutral_bg"
-            app:cornerRadius="10dp"
-            app:strokeWidth="0dp"
+            app:iconTint="@color/ds_accent"
+            android:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none"
             android:contentDescription="Скачанное"
             android:layout_marginEnd="6dp" />
 
@@ -185,10 +185,10 @@
             app:iconGravity="textStart"
             app:iconPadding="0dp"
             app:iconSize="20dp"
-            app:iconTint="@color/purple_primary"
-            android:backgroundTint="@color/dialog_btn_neutral_bg"
-            app:cornerRadius="10dp"
-            app:strokeWidth="0dp"
+            app:iconTint="@color/ds_accent"
+            android:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none"
             android:contentDescription="Сообщить об ошибке на GitHub"
             android:layout_marginEnd="6dp" />
 
@@ -203,10 +203,10 @@
             app:iconGravity="textStart"
             app:iconPadding="0dp"
             app:iconSize="20dp"
-            app:iconTint="@color/dialog_btn_neutral_text"
-            android:backgroundTint="@color/dialog_btn_neutral_bg"
-            app:cornerRadius="10dp"
-            app:strokeWidth="0dp"
+            app:iconTint="@color/ds_text_strong"
+            android:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none"
             android:contentDescription="Скопировать лог"
             android:layout_marginEnd="6dp" />
 
@@ -219,13 +219,13 @@
             android:insetBottom="0dp"
             android:padding="0dp"
             android:text="Выйти"
-            android:textColor="@color/dialog_danger_text"
-            android:textSize="13sp"
+            android:textColor="@color/ds_status_danger_fg"
+            android:textSize="@dimen/ds_text_body_sm"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold"
-            android:backgroundTint="@color/dialog_danger_bg"
-            app:strokeWidth="0dp"
-            app:cornerRadius="10dp" />
+            android:backgroundTint="@color/ds_status_danger_bg"
+            app:strokeWidth="@dimen/ds_stroke_none"
+            app:cornerRadius="@dimen/ds_radius_sm_plus" />
     </LinearLayout>
 
 </LinearLayout>

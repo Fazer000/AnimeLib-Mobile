@@ -127,7 +127,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         if (getWindow() != null) {
             getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-            int headerColor = androidx.core.content.ContextCompat.getColor(this, R.color.toolbar_header_bg);
+            int headerColor = androidx.core.content.ContextCompat.getColor(this, R.color.ds_bg_header);
             getWindow().setStatusBarColor(headerColor);
             boolean isDark = ThemeUtils.getSavedThemePreference(this) == ThemeUtils.THEME_DARK ||
                     (ThemeUtils.getSavedThemePreference(this) == ThemeUtils.THEME_SYSTEM &&
@@ -535,14 +535,14 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
     private void resetSortItemStyle(TextView tv) {
         if (tv != null) {
             tv.setBackgroundResource(R.drawable.bg_popup_item_ripple);
-            tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.accent_text_color));
+            tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.ds_text_secondary));
         }
     }
 
     private void setSortItemSelectedStyle(TextView tv) {
         if (tv != null) {
             tv.setBackgroundResource(R.drawable.bg_sort_popup_item_selected);
-            tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.sort_popup_item_selected_text));
+            tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.ds_text_selected_neutral));
         }
     }
 
@@ -806,12 +806,12 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             holder.tvQueueProgressText.setText(info.overallPercent + "%  " + info.completedCount + " из " + info.totalCount);
             holder.tvQueueBadgeProgress.setText(info.completedCount + " / " + info.totalCount);
 
-            int primaryPurple = ContextCompat.getColor(DownloadsActivity.this, R.color.purple_primary);
-            int purpleTrack = ContextCompat.getColor(DownloadsActivity.this, R.color.purple_alpha_25);
-            int secondaryText = ContextCompat.getColor(DownloadsActivity.this, R.color.secondary_text_color);
+            int primaryPurple = ContextCompat.getColor(DownloadsActivity.this, R.color.ds_accent);
+            int purpleTrack = ContextCompat.getColor(DownloadsActivity.this, R.color.ds_accent_alpha_25);
+            int secondaryText = ContextCompat.getColor(DownloadsActivity.this, R.color.ds_text_secondary);
             int mutedTrack = ColorUtils.setAlphaComponent(secondaryText, 64);
-            int accentText = ContextCompat.getColor(DownloadsActivity.this, R.color.accent_text_color);
-            int unselectedStroke = ContextCompat.getColor(DownloadsActivity.this, R.color.chip_unselected_stroke);
+            int accentText = ContextCompat.getColor(DownloadsActivity.this, R.color.ds_text_secondary);
+            int unselectedStroke = ContextCompat.getColor(DownloadsActivity.this, R.color.ds_border_default);
 
             if (info.isFirstInQueue) {
                 if (info.isDownloading) {

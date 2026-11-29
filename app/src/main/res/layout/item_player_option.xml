@@ -37,8 +37,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Дубляжная"
-            android:textColor="@color/app_text_primary"
-            android:textSize="15sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_body_lg"
             android:fontFamily="@font/open_sans_bold"
             android:maxLines="1"
             android:ellipsize="end" />
@@ -68,7 +68,7 @@
                     android:layout_height="11dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_download"
-                    app:tint="@color/downloaded_tag_fg" />
+                    app:tint="@color/ds_status_success_fg" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -78,8 +78,8 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="@string/tag_downloaded"
-                    android:textColor="@color/downloaded_tag_fg"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/ds_status_success_fg"
+                    android:textSize="@dimen/ds_text_nano" />
 
             </LinearLayout>
 
@@ -89,8 +89,8 @@
                 android:layout_height="wrap_content"
                 android:text="SUB"
                 android:textStyle="bold"
-                android:textSize="12sp"
-                android:textColor="@color/app_text_accent_blue"
+                android:textSize="@dimen/ds_text_caption"
+                android:textColor="@color/ds_text_link"
                 android:visibility="gone"
                 android:layout_marginStart="6dp"/>
 
@@ -100,8 +100,8 @@
                 android:layout_height="wrap_content"
                 android:text="FHD"
                 android:textStyle="bold"
-                android:textSize="12sp"
-                android:textColor="@color/app_text_accent_blue"
+                android:textSize="@dimen/ds_text_caption"
+                android:textColor="@color/ds_text_link"
                 android:visibility="visible"
                 android:layout_marginStart="6dp"/>
 
@@ -111,8 +111,8 @@
                 android:layout_height="wrap_content"
                 android:text="4K"
                 android:textStyle="bold"
-                android:textSize="12sp"
-                android:textColor="@color/app_text_accent_blue"
+                android:textSize="@dimen/ds_text_caption"
+                android:textColor="@color/ds_text_link"
                 android:visibility="gone"
                 android:layout_marginStart="6dp"/>
 

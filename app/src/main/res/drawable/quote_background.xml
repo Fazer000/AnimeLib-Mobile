@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Card background starting at 4dp to align seamlessly with accent stripe -->
-    <item android:left="4dp">
+    <!-- Card background starting after accent stripe -->
+    <item android:left="@dimen/ds_quote_stripe_width">
         <shape android:shape="rectangle">
-            <solid android:color="@color/card_bg_color" />
+            <solid android:color="@color/ds_bg_surface_elevated" />
             <corners
-                android:topLeftRadius="0dp"
-                android:bottomLeftRadius="0dp"
-                android:topRightRadius="10dp"
-                android:bottomRightRadius="10dp" />
+                android:topLeftRadius="@dimen/ds_radius_none"
+                android:bottomLeftRadius="@dimen/ds_radius_none"
+                android:topRightRadius="@dimen/ds_radius_sm_plus"
+                android:bottomRightRadius="@dimen/ds_radius_sm_plus" />
             <stroke
-                android:width="0.5dp"
-                android:color="@color/comment_input_stroke" />
+                android:width="@dimen/ds_stroke_hairline"
+                android:color="@color/ds_border_default" />
         </shape>
     </item>
-    <!-- Left purple accent stripe -->
+    <!-- Left accent stripe -->
     <item
-        android:width="4dp"
+        android:width="@dimen/ds_quote_stripe_width"
         android:gravity="left">
         <shape android:shape="rectangle">
-            <solid android:color="@color/purple_primary" />
+            <solid android:color="@color/ds_accent" />
             <corners
-                android:topLeftRadius="10dp"
-                android:bottomLeftRadius="10dp"
-                android:topRightRadius="0dp"
-                android:bottomRightRadius="0dp" />
+                android:topLeftRadius="@dimen/ds_radius_sm_plus"
+                android:bottomLeftRadius="@dimen/ds_radius_sm_plus"
+                android:topRightRadius="@dimen/ds_radius_none"
+                android:bottomRightRadius="@dimen/ds_radius_none" />
         </shape>
     </item>
 </layer-list>

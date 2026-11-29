@@ -15,8 +15,8 @@
         android:id="@+id/episodeText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="@color/player_item_inactive_text"
-        android:textSize="14sp"
+        android:textColor="@color/ds_player_text_secondary"
+        android:textSize="@dimen/ds_text_body"
         android:textStyle="bold"
         android:gravity="center"
         android:text="1 серия" />
@@ -31,8 +31,8 @@
         android:background="@drawable/tag_status_background"
         android:text="RECAP"
         android:textStyle="bold"
-        android:textSize="9.5sp"
-        android:textColor="@color/app_text_accent_blue"
+        android:textSize="@dimen/ds_text_nano"
+        android:textColor="@color/ds_text_link"
         android:gravity="center"
         android:visibility="gone" />
     

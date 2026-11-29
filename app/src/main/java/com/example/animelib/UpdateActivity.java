@@ -224,7 +224,7 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
             if (getWindow() != null) {
                 getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                 getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-                int headerColor = ContextCompat.getColor(this, R.color.toolbar_header_bg);
+                int headerColor = ContextCompat.getColor(this, R.color.ds_bg_header);
                 getWindow().setStatusBarColor(headerColor);
                 boolean isDark = ThemeUtils.isDarkTheme(this);
                 androidx.core.view.WindowInsetsControllerCompat insetsController =

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/chip_selected_bg" />
-    <corners android:radius="6dp" />
+    <solid android:color="@color/ds_accent_container" />
+    <corners android:radius="@dimen/ds_radius_xs_plus" />
     <stroke
-        android:width="0.5dp"
-        android:color="@color/chip_selected_stroke" />
+        android:width="@dimen/ds_stroke_hairline"
+        android:color="@color/ds_accent" />
 </shape>

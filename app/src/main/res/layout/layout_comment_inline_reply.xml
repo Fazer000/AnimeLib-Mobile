@@ -26,8 +26,8 @@
             android:ellipsize="end"
             android:fontFamily="@font/open_sans_semibold"
             android:singleLine="true"
-            android:textColor="@color/secondary_color"
-            android:textSize="12.5sp" />
+            android:textColor="@color/ds_accent"
+            android:textSize="@dimen/ds_text_caption" />
 
         <ImageButton
             android:id="@+id/btnInlineCancelReply"
@@ -37,7 +37,7 @@
             android:contentDescription="Cancel reply"
             android:padding="2dp"
             android:src="@drawable/ic_close"
-            app:tint="@color/accent_text_color" />
+            app:tint="@color/ds_text_secondary" />
     </LinearLayout>
 
     <!-- Formatting Bar Row (above input) -->
@@ -65,8 +65,8 @@
             android:paddingHorizontal="6dp"
             android:paddingVertical="4dp"
             android:text=" B "
-            android:textColor="@color/accent_text_color"
-            android:textSize="15sp" />
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_body_lg" />
 
         <TextView
             android:id="@+id/btnInlineFormatItalic"
@@ -83,8 +83,8 @@
             android:paddingHorizontal="6dp"
             android:paddingVertical="4dp"
             android:text=" I "
-            android:textColor="@color/accent_text_color"
-            android:textSize="15sp"
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_body_lg"
             android:textStyle="italic" />
 
         <TextView
@@ -102,8 +102,8 @@
             android:paddingHorizontal="6dp"
             android:paddingVertical="4dp"
             android:text=" U "
-            android:textColor="@color/accent_text_color"
-            android:textSize="15sp" />
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_body_lg" />
 
         <TextView
             android:id="@+id/btnInlineFormatStrike"
@@ -120,8 +120,8 @@
             android:paddingHorizontal="6dp"
             android:paddingVertical="4dp"
             android:text=" S "
-            android:textColor="@color/accent_text_color"
-            android:textSize="15sp" />
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_body_lg" />
 
         <TextView
             android:id="@+id/btnInlineFormatSpoiler"
@@ -138,8 +138,8 @@
             android:paddingHorizontal="6dp"
             android:paddingVertical="4dp"
             android:text=" [!] "
-            android:textColor="@color/accent_text_color"
-            android:textSize="15sp" />
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_body_lg" />
 
         <TextView
             android:id="@+id/btnInlineFormatQuote"
@@ -156,8 +156,8 @@
             android:paddingHorizontal="6dp"
             android:paddingVertical="4dp"
             android:text=" ” "
-            android:textColor="@color/accent_text_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_subtitle" />
     </LinearLayout>
 
     <!-- Field row -->
@@ -179,9 +179,9 @@
             android:maxLines="3"
             android:paddingHorizontal="6dp"
             android:paddingVertical="6dp"
-            android:textColor="@color/primary_text_color"
-            android:textColorHint="@color/accent_text_color"
-            android:textSize="14sp" />
+            android:textColor="@color/ds_text_primary"
+            android:textColorHint="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_body" />
 
         <FrameLayout
             android:layout_width="36dp"
@@ -197,7 +197,7 @@
                 android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_send_rounded"
-                app:tint="@color/secondary_color" />
+                app:tint="@color/ds_accent" />
 
             <FrameLayout
                 android:id="@+id/inlineSendCommentLoadingContainer"
@@ -211,11 +211,11 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:indeterminate="true"
-                    app:indicatorColor="@color/secondary_color"
+                    app:indicatorColor="@color/ds_accent"
                     app:indicatorInset="0dp"
-                    app:indicatorSize="20dp"
-                    app:trackCornerRadius="4dp"
-                    app:trackThickness="2.5dp" />
+                    app:indicatorSize="@dimen/ds_progress_size_sm"
+                    app:trackCornerRadius="@dimen/ds_radius_xs"
+                    app:trackThickness="@dimen/ds_progress_thickness_sm" />
             </FrameLayout>
         </FrameLayout>
     </LinearLayout>

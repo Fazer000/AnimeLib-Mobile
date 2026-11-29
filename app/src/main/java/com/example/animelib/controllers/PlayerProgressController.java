@@ -737,7 +737,7 @@ public class PlayerProgressController {
                 bmBtn.setEnabled(true);
                 bmBtn.setClickable(true);
                 bmBtn.setAlpha(alpha);
-                int targetColor = isBookmarked ? context.getResources().getColor(R.color.bookmark_color) : context.getResources().getColor(R.color.white_color);
+                int targetColor = isBookmarked ? context.getResources().getColor(R.color.ds_bookmark_accent) : context.getResources().getColor(R.color.ds_player_text_primary);
                 animateImageColorFilter(bmBtn, targetColor);
             }
 
@@ -747,7 +747,7 @@ public class PlayerProgressController {
                 portraitBmBtn.setClickable(true);
                 portraitBmBtn.setFocusable(true);
                 portraitBmBtn.setAlpha(alpha);
-                int targetColor = isBookmarked ? context.getResources().getColor(R.color.bookmark_color) : context.getResources().getColor(R.color.primary_text_color);
+                int targetColor = isBookmarked ? context.getResources().getColor(R.color.ds_bookmark_accent) : context.getResources().getColor(R.color.ds_icon_primary);
                 animateImageColorFilter(portraitBmBtn, targetColor);
             }
         });

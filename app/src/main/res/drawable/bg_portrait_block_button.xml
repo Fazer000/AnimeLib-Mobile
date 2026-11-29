@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/colorControlHighlight">
+    android:color="@color/ds_ripple">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/chip_unselected_bg" />
+            <solid android:color="@color/ds_bg_surface_elevated" />
             <stroke
-                android:width="0.5dp"
-                android:color="@color/chip_unselected_stroke" />
-            <corners android:radius="12dp" />
+                android:width="@dimen/ds_stroke_hairline"
+                android:color="@color/ds_border_default" />
+            <corners android:radius="@dimen/ds_radius_md" />
         </shape>
     </item>
 </ripple>

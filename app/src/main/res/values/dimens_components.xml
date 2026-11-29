@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM: COMPONENT SPECS (STROKES, ICONS, CONTROLS)           -->
+    <!-- =================================================================== -->
+
+    <!-- Stroke & Divider Thickness -->
+    <dimen name="ds_stroke_none">0dp</dimen>
+    <dimen name="ds_stroke_hairline">0.5dp</dimen>
+    <dimen name="ds_stroke_thin">1dp</dimen>
+    <dimen name="ds_stroke_medium">1.5dp</dimen>
+    <dimen name="ds_stroke_thick">2dp</dimen>
+    <dimen name="ds_stroke_heavy">3dp</dimen>
+    <dimen name="ds_divider_thickness">@dimen/ds_stroke_hairline</dimen>
+    <dimen name="ds_quote_stripe_width">4dp</dimen>
+    <dimen name="ds_drag_handle_width">32dp</dimen>
+    <dimen name="ds_drag_handle_height">4dp</dimen>
+
+    <!-- Icon Sizes -->
+    <dimen name="ds_icon_xs">14dp</dimen>
+    <dimen name="ds_icon_sm">16dp</dimen>
+    <dimen name="ds_icon_sm_plus">18dp</dimen>
+    <dimen name="ds_icon_md">20dp</dimen>
+    <dimen name="ds_icon_lg">24dp</dimen>
+    <dimen name="ds_icon_xl">32dp</dimen>
+    <dimen name="ds_icon_xxl">48dp</dimen>
+
+    <!-- Control & Touch Target Sizes -->
+    <dimen name="ds_touch_target_min">48dp</dimen>
+    <dimen name="ds_button_height_sm">36dp</dimen>
+    <dimen name="ds_button_height_md">48dp</dimen>
+    <dimen name="ds_button_height_lg">52dp</dimen>
+    <dimen name="ds_player_btn_size">36dp</dimen>
+    <dimen name="ds_progress_size_sm">20dp</dimen>
+    <dimen name="ds_progress_size_lg">48dp</dimen>
+    <dimen name="ds_progress_thickness">4dp</dimen>
+    <dimen name="ds_progress_thickness_sm">2.5dp</dimen>
+    <dimen name="ds_progress_thickness_xs">1.8dp</dimen>
+
+    <!-- Slider & Scrubber Specs -->
+    <dimen name="ds_slider_track_height">14dp</dimen>
+    <dimen name="ds_slider_track_radius">7dp</dimen>
+    <dimen name="ds_slider_halo_radius">12dp</dimen>
+    <dimen name="ds_scrubber_size_normal">16dp</dimen>
+    <dimen name="ds_scrubber_size_pressed">20dp</dimen>
+
+    <!-- Elevation -->
+    <dimen name="ds_elevation_none">0dp</dimen>
+    <dimen name="ds_elevation_sm">2dp</dimen>
+    <dimen name="ds_elevation_md">4dp</dimen>
+    <dimen name="ds_elevation_lg">8dp</dimen>
+</resources>

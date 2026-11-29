@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Градиент в левом верхнем углу -->
     <item>
         <shape>
             <gradient
-                android:startColor="#00000000"
-                android:endColor="#7D000000"
+                android:startColor="@android:color/transparent"
+                android:endColor="@color/ds_player_scrim_top"
                 android:type="linear"
                 android:angle="90" />
         </shape>
@@ -15,8 +14,8 @@
     <item>
         <shape>
             <gradient
-                android:startColor="#00000000"
-                android:endColor="#8F000000"
+                android:startColor="@android:color/transparent"
+                android:endColor="@color/ds_player_scrim_bottom"
                 android:type="linear"
                 android:angle="270" />
         </shape>

@@ -2,7 +2,6 @@ package com.example.animelib.views;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
@@ -10,7 +9,9 @@ import android.view.View;
 
 import androidx.annotation.Nullable;
 
+import com.example.animelib.R;
 import com.example.animelib.models.EpisodeResponse;
+import com.example.animelib.util.DesignTokens;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -59,22 +60,22 @@ public class TimebarSegmentsView extends View {
     }
 
     private void init() {
+        Context ctx = getContext();
         playedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        playedPaint.setColor(Color.parseColor("#A855F7")); // Акцентный фиолетовый
+        playedPaint.setColor(DesignTokens.color(ctx, R.color.ds_player_track_played));
 
         bufferedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bufferedPaint.setColor(Color.parseColor("#80FFFFFF")); // Полупрозрачный белый
+        bufferedPaint.setColor(DesignTokens.color(ctx, R.color.ds_player_track_buffered));
 
         unplayedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        unplayedPaint.setColor(Color.parseColor("#4DFFFFFF")); // Темно-серый трек
+        unplayedPaint.setColor(DesignTokens.color(ctx, R.color.ds_player_track_unplayed));
 
         rectF = new RectF();
 
-        float density = getResources().getDisplayMetrics().density;
-        defaultPaddingPx = 8f * density;
-        barHeightPx = 4f * density; // Высота полоски таймбара 4dp
+        defaultPaddingPx = DesignTokens.dimen(ctx, R.dimen.ds_space_sm);
+        barHeightPx = DesignTokens.dimen(ctx, R.dimen.ds_progress_thickness);
         cornerRadiusPx = barHeightPx / 2f; // Скругление концов сегмента (полный pill)
-        gapWidthPx = 3f * density; // Прозрачный разделитель между сегментами
+        gapWidthPx = DesignTokens.dimen(ctx, R.dimen.ds_stroke_heavy);
     }
 
     @Override

@@ -1,74 +1,75 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Theme.AnimeLIB" parent="Theme.MaterialComponents.Light.NoActionBar">
+    <!-- =================================================================== -->
+    <!-- BASE APPLICATION THEME (UNIFIED MATERIAL 3 DAY/NIGHT)               -->
+    <!-- All color references resolve automatically via ds_* Day/Night tokens.-->
+    <!-- Only light/dark status/nav flags and logoDrawable override in night. -->
+    <!-- =================================================================== -->
+    <style name="Base.Theme.AnimeLIB" parent="Theme.Material3.DayNight.NoActionBar">
 
-        <!-- Custom Colors -->
-        <item name="primaryColor">@color/lt_primary_color</item>
-        <item name="secondaryColor">@color/lt_secondary_color</item>
-        <item name="blueColor">@color/lt_blue_color</item>
-        <item name="alphaPrimaryColor">@color/lt_alpha_primary_color</item>
+        <!-- Design System Semantic Theme Attrs -->
+        <item name="dsCanvas">@color/ds_bg_canvas</item>
+        <item name="dsSurface">@color/ds_bg_surface</item>
+        <item name="dsSurfaceElevated">@color/ds_bg_surface_elevated</item>
+        <item name="dsSurfaceSubtle">@color/ds_bg_surface_subtle</item>
+        <item name="dsHeader">@color/ds_bg_header</item>
+        <item name="dsTextPrimary">@color/ds_text_primary</item>
+        <item name="dsTextStrong">@color/ds_text_strong</item>
+        <item name="dsTextSecondary">@color/ds_text_secondary</item>
+        <item name="dsTextLink">@color/ds_text_link</item>
+        <item name="dsBorder">@color/ds_border_default</item>
+        <item name="dsDivider">@color/ds_divider</item>
+        <item name="dsAccent">@color/ds_accent</item>
 
-        <item name="statusBarColor">@color/lt_header_color</item>
+        <!-- Material 3 Standard Roles -->
+        <item name="colorPrimary">@color/ds_accent</item>
+        <item name="colorOnPrimary">@color/ds_text_on_accent</item>
+        <item name="colorPrimaryContainer">@color/ds_accent_container</item>
+        <item name="colorOnPrimaryContainer">@color/ds_accent</item>
+        <item name="colorSecondary">@color/ds_accent</item>
+        <item name="colorOnSecondary">@color/ds_text_on_accent</item>
+        <item name="colorSurface">@color/ds_bg_surface</item>
+        <item name="colorOnSurface">@color/ds_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/ds_text_secondary</item>
+        <item name="colorOutline">@color/ds_border_default</item>
+        <item name="colorOutlineVariant">@color/ds_divider</item>
+        <item name="colorError">@color/ds_status_danger_accent</item>
 
-        <item name="borderColor">@color/lt_border_color</item>
-        <item name="alphaBorderColor">@color/lt_alpha_border_color</item>
+        <!-- Window & System Bars -->
+        <item name="android:windowBackground">@color/ds_bg_header</item>
+        <item name="android:navigationBarColor">@color/ds_bg_canvas</item>
+        <item name="android:statusBarColor">@color/ds_bg_header</item>
 
-        <item name="lineColor">@color/lt_line_color</item>
-
-        <item name="primaryTextColor">@color/app_text_primary</item>
-        <item name="secondaryTextColor">@color/app_text_secondary</item>
-        <item name="accentTextColor">@color/app_text_secondary</item>
-        <item name="brandButtonTextColor">@color/app_text_brand_button</item>
-        <item name="accentBlueTextColor">@color/app_text_accent_blue</item>
-
-        <item name="rvItemBackground">@color/lt_player_item_background</item>
-        <item name="cardBackgroundColor">@color/lt_card_background</item>
-        <item name="bookmarkCardBackground">@color/white_color</item>
-        <item name="cardElevationColor">@color/lt_card_elevation</item>
-        <item name="ratingStarColor">@color/lt_rating_star</item>
-        <item name="playerItemBackground">@color/lt_player_item_background</item>
-        <item name="relatedPanelBackground">@color/lt_related_panel_background</item>
-        <item name="relatedTitleColor">@color/lt_related_title_color</item>
-        <item name="relatedSubtitleColor">@color/lt_related_subtitle_color</item>
-
-        <!-- System Color -->
-        <item name="colorPrimary">@color/lt_primary_color</item>
-        <item name="colorPrimaryVariant">@color/lt_alpha_primary_color</item>
-        <item name="colorOnPrimary">@color/lt_secondary_color</item>
-        <item name="colorSecondary">@color/white_color</item>
-
-        <item name="android:windowBackground">@color/lt_header_color</item>
-        <item name="android:navigationBarColor">@color/lt_primary_color</item>
-
-        <item name="android:iconTint">@color/lt_primary_color</item>
-
-        <!-- Status Bar -->
-        <item name="android:statusBarColor">@color/lt_header_color</item>
-        <item name="android:windowLightStatusBar">true</item>
-
-        <!-- Global font family -->
+        <!-- Global Font Family & Default Text Color -->
         <item name="android:fontFamily">@font/open_sans</item>
         <item name="fontFamily">@font/open_sans</item>
-        <item name="android:textColor">@color/lt_primary_text_color</item>
+        <item name="android:textColor">@color/ds_text_primary</item>
 
-        <item name="logoDrawable">@drawable/ic_logo_non_back_light</item>
+        <!-- Component Styles -->
         <item name="materialSwitchStyle">@style/Widget.AnimeLIB.MaterialSwitch</item>
         <item name="sliderStyle">@style/Widget.AnimeLIB.Slider</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.AnimeLIB.BottomSheetDialog</item>
-
-<!--        <item name="android:fitsSystemWindows">true</item>-->
     </style>
 
-    <style name="SplashScreenTheme" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/bs_bg_color</item>
+    <style name="Theme.AnimeLIB" parent="Base.Theme.AnimeLIB">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+        <item name="logoDrawable">@drawable/ic_logo_non_back_light</item>
+    </style>
+
+    <style name="Base.SplashScreenTheme" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ds_bg_surface</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_transparent</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/Theme.AnimeLIB</item>
-        <item name="android:windowBackground">@color/bs_bg_color</item>
-        <item name="android:statusBarColor">@color/bs_bg_color</item>
-        <item name="android:navigationBarColor">@color/bs_bg_color</item>
+        <item name="android:windowBackground">@color/ds_bg_surface</item>
+        <item name="android:statusBarColor">@color/ds_bg_surface</item>
+        <item name="android:navigationBarColor">@color/ds_bg_surface</item>
+    </style>
+
+    <style name="SplashScreenTheme" parent="Base.SplashScreenTheme">
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
     </style>
 
     <style name="SplashScreenTheme.WebView" parent="SplashScreenTheme">
@@ -76,145 +77,69 @@
     </style>
 
     <style name="Theme.AnimeLIB.WebView" parent="Theme.AnimeLIB">
-        <item name="statusBarColor">@color/lt_webview_status_bar_color</item>
-        <item name="android:statusBarColor">@color/lt_webview_status_bar_color</item>
-        <item name="android:windowBackground">@color/lt_webview_status_bar_color</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/ds_bg_header</item>
+        <item name="android:windowBackground">@color/ds_bg_header</item>
     </style>
 
     <style name="Theme.AnimeLIB.HeaderBar" parent="Theme.AnimeLIB">
-        <item name="statusBarColor">@color/toolbar_header_bg</item>
-        <item name="android:statusBarColor">@color/toolbar_header_bg</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/ds_bg_header</item>
     </style>
 
-    <style name="CustomSpinnerShapeAppearance" parent="ShapeAppearance.MaterialComponents.SmallComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">30dp</item>
-        <item name="android:textColor">@color/lt_primary_text_color</item>
-    </style>
-
-    <style name="SearchItemCoverShape" parent="ShapeAppearance.Material3.Corner.None">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">14dp</item>
-        <item name="cornerSizeBottomLeft">14dp</item>
-        <item name="cornerSizeTopRight">14dp</item>
-        <item name="cornerSizeBottomRight">14dp</item>
-    </style>
-
-    <style name="ShapeAppearance.AnimeLIB.M3GroupTop" parent="ShapeAppearance.Material3.Corner.None">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">24dp</item>
-        <item name="cornerSizeTopRight">24dp</item>
-        <item name="cornerSizeBottomLeft">8dp</item>
-        <item name="cornerSizeBottomRight">8dp</item>
-    </style>
-
-    <style name="ShapeAppearance.AnimeLIB.M3GroupBottom" parent="ShapeAppearance.Material3.Corner.None">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">8dp</item>
-        <item name="cornerSizeTopRight">8dp</item>
-        <item name="cornerSizeBottomLeft">24dp</item>
-        <item name="cornerSizeBottomRight">24dp</item>
-    </style>
-
-    <style name="ShapeAppearance.AnimeLIB.SegmentLeft" parent="ShapeAppearance.Material3.Corner.None">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">16dp</item>
-        <item name="cornerSizeBottomLeft">16dp</item>
-        <item name="cornerSizeTopRight">6dp</item>
-        <item name="cornerSizeBottomRight">6dp</item>
-    </style>
-
-    <style name="ShapeAppearance.AnimeLIB.SegmentRight" parent="ShapeAppearance.Material3.Corner.None">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">6dp</item>
-        <item name="cornerSizeBottomLeft">6dp</item>
-        <item name="cornerSizeTopRight">16dp</item>
-        <item name="cornerSizeBottomRight">16dp</item>
-    </style>
-
-    <!-- Основная тема для BottomSheetDialog -->
+    <!-- BottomSheetDialog ThemeOverlay -->
     <style name="ThemeOverlay.AnimeLIB.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
-        <item name="primaryTextColor">@color/app_text_primary</item>
-        <item name="secondaryTextColor">@color/app_text_secondary</item>
-        <item name="accentTextColor">@color/app_text_secondary</item>
-        <item name="brandButtonTextColor">@color/app_text_brand_button</item>
-        <item name="accentBlueTextColor">@color/app_text_accent_blue</item>
-        <item name="android:textColorPrimary">@color/app_text_primary</item>
-        <item name="android:textColorSecondary">@color/app_text_secondary</item>
-        <item name="android:textColor">@color/app_text_primary</item>
-        <item name="colorOnSurface">@color/app_text_primary</item>
-        <item name="colorOnSurfaceVariant">@color/app_text_secondary</item>
+        <item name="dsCanvas">@color/ds_bg_canvas</item>
+        <item name="dsSurface">@color/ds_bg_surface</item>
+        <item name="dsSurfaceElevated">@color/ds_bg_surface_elevated</item>
+        <item name="dsSurfaceSubtle">@color/ds_bg_surface_subtle</item>
+        <item name="dsTextPrimary">@color/ds_text_primary</item>
+        <item name="dsTextStrong">@color/ds_text_strong</item>
+        <item name="dsTextSecondary">@color/ds_text_secondary</item>
+        <item name="dsTextLink">@color/ds_text_link</item>
+        <item name="dsBorder">@color/ds_border_default</item>
+        <item name="dsDivider">@color/ds_divider</item>
+        <item name="dsAccent">@color/ds_accent</item>
+        <item name="android:textColorPrimary">@color/ds_text_primary</item>
+        <item name="android:textColorSecondary">@color/ds_text_secondary</item>
+        <item name="android:textColor">@color/ds_text_primary</item>
+        <item name="colorOnSurface">@color/ds_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/ds_text_secondary</item>
     </style>
 
-    <!-- Основная тема для AlertDialog -->
+    <!-- AlertDialog ThemeOverlay -->
     <style name="MaterialAlertDialog.AnimeLIB" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:background">@color/lt_primary_color</item>
+        <item name="android:background">@color/ds_bg_surface</item>
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:backgroundDimAmount">0.5</item>
-
-        <!-- Цвета текста -->
-        <item name="android:textColorPrimary">@color/lt_primary_text_color</item>
-        <item name="android:textColorSecondary">@color/lt_accent_text_color</item>
-
-        <!-- Радиус скругления -->
-        <item name="cornerRadius">16dp</item>
+        <item name="android:textColorPrimary">@color/ds_text_strong</item>
+        <item name="android:textColorSecondary">@color/ds_text_secondary</item>
+        <item name="cornerRadius">@dimen/ds_radius_lg</item>
     </style>
 
-    <!-- Video player theme - always fullscreen, landscape -->
-    <style name="Theme.AnimeLIB.VideoPlayer" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:colorBackground">@color/black_color</item>
+    <!-- Video Player Theme (Fullscreen dark video canvas + adaptive portrait panels & bottom sheets) -->
+    <style name="Theme.AnimeLIB.VideoPlayer" parent="Theme.AnimeLIB">
+        <item name="android:colorBackground">@color/ds_player_canvas</item>
+        <item name="android:windowBackground">@color/ds_player_canvas</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:fitsSystemWindows">false</item>
-        <item name="android:windowBackground">@color/black_color</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
-        <!-- Ensure landscape orientation -->
         <item name="android:screenOrientation">landscape</item>
-        <!-- Global font family -->
-        <item name="android:fontFamily">@font/open_sans</item>
-        <item name="fontFamily">@font/open_sans</item>
-        
-        <!-- Custom Colors -->
-        <item name="primaryColor">@color/lt_primary_color</item>
-        <item name="secondaryColor">@color/lt_secondary_color</item>
-        <item name="blueColor">@color/lt_blue_color</item>
-        <item name="alphaPrimaryColor">@color/lt_alpha_primary_color</item>
-        <item name="borderColor">@color/lt_border_color</item>
-        <item name="alphaBorderColor">@color/lt_alpha_border_color</item>
-        <item name="lineColor">@color/lt_line_color</item>
-        <item name="primaryTextColor">@color/dt_primary_text_color</item>
-        <item name="secondaryTextColor">@color/dt_secondary_text_color</item>
-        <item name="accentTextColor">@color/dt_accent_text_color</item>
-        <item name="brandButtonTextColor">@color/app_text_brand_button</item>
-        <item name="accentBlueTextColor">#79A5D8</item>
-        <item name="cardBackgroundColor">@color/lt_card_background</item>
-        <item name="cardElevationColor">@color/lt_card_elevation</item>
-        <item name="ratingStarColor">@color/lt_rating_star</item>
-        <item name="playerItemBackground">@color/lt_player_item_background</item>
-        <item name="relatedPanelBackground">@color/lt_related_panel_background</item>
-        <item name="relatedTitleColor">@color/lt_related_title_color</item>
-        <item name="relatedSubtitleColor">@color/lt_related_subtitle_color</item>
-        <item name="materialSwitchStyle">@style/Widget.AnimeLIB.MaterialSwitch</item>
-        <item name="sliderStyle">@style/Widget.AnimeLIB.Slider</item>
-        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.AnimeLIB.BottomSheetDialog</item>
     </style>
 
     <!-- Custom Style for Material Slider -->
     <style name="Widget.AnimeLIB.Slider" parent="Widget.Material3.Slider">
-        <item name="trackHeight">14dp</item>
-        <item name="trackCornerRadius">7dp</item>
-        <item name="thumbColor">@color/purple_primary</item>
-        <item name="trackColorActive">@color/purple_primary</item>
-        <item name="trackColorInactive">@color/purple_alpha_25</item>
-        <item name="haloColor">@color/purple_alpha_10</item>
-        <item name="haloRadius">12dp</item>
+        <item name="trackHeight">@dimen/ds_slider_track_height</item>
+        <item name="trackCornerRadius">@dimen/ds_slider_track_radius</item>
+        <item name="thumbColor">@color/ds_accent</item>
+        <item name="trackColorActive">@color/ds_accent</item>
+        <item name="trackColorInactive">@color/ds_accent_alpha_25</item>
+        <item name="haloColor">@color/ds_accent_alpha_10</item>
+        <item name="haloRadius">@dimen/ds_slider_halo_radius</item>
         <item name="labelBehavior">gone</item>
     </style>
 
@@ -231,62 +156,55 @@
     </style>
 
     <style name="SpinnerTextStyle" parent="Widget.AppCompat.Spinner">
-        <item name="android:textColor">@color/lt_primary_text_color</item>
+        <item name="android:textColor">@color/ds_text_primary</item>
         <item name="android:gravity">center</item>
     </style>
 
-    <!-- Кастомный стиль для спиннера -->
+    <!-- Custom Circular Progress Indicator -->
     <style name="CustomProgressIndicator" parent="Widget.Material3.CircularProgressIndicator">
-        <item name="indicatorColor">?attr/secondaryColor</item>
+        <item name="indicatorColor">@color/ds_accent</item>
         <item name="trackColor">@android:color/transparent</item>
-        <item name="trackThickness">4dp</item>
-        <item name="indicatorSize">48dp</item>
-    </style>
-
-    <!-- Стиль для текста табов поиска -->
-    <style name="SearchTabTextAppearance" parent="TextAppearance.Design.Tab">
-        <item name="android:textSize">14sp</item>
-        <item name="textAllCaps">false</item>
-        <item name="android:textAllCaps">false</item>
+        <item name="trackThickness">@dimen/ds_progress_thickness</item>
+        <item name="indicatorSize">@dimen/ds_progress_size_lg</item>
     </style>
 
     <!-- Standardized Button Styles -->
     <style name="Widget.AnimeLIB.Button" parent="Widget.Material3.Button">
-        <item name="android:height">@dimen/button_height_standard</item>
+        <item name="android:height">@dimen/ds_button_height_md</item>
         <item name="android:fontFamily">@font/open_sans_semibold</item>
-        <item name="android:textSize">@dimen/button_text_size_standard</item>
+        <item name="android:textSize">@dimen/ds_text_body_lg</item>
         <item name="android:textAllCaps">false</item>
-        <item name="cornerRadius">@dimen/button_corner_radius</item>
-        <item name="backgroundTint">@color/purple_primary</item>
-        <item name="android:textColor">@color/white_color</item>
-        <item name="iconTint">@color/white_color</item>
-        <item name="iconSize">@dimen/button_icon_size</item>
-        <item name="iconPadding">@dimen/button_icon_padding</item>
+        <item name="cornerRadius">@dimen/ds_radius_md</item>
+        <item name="backgroundTint">@color/ds_accent</item>
+        <item name="android:textColor">@color/ds_text_on_accent</item>
+        <item name="iconTint">@color/ds_icon_on_accent</item>
+        <item name="iconSize">@dimen/ds_icon_md</item>
+        <item name="iconPadding">@dimen/ds_space_sm</item>
     </style>
 
     <style name="Widget.AnimeLIB.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="android:height">@dimen/button_height_standard</item>
+        <item name="android:height">@dimen/ds_button_height_md</item>
         <item name="android:fontFamily">@font/open_sans_semibold</item>
-        <item name="android:textSize">@dimen/button_text_size_standard</item>
+        <item name="android:textSize">@dimen/ds_text_body_lg</item>
         <item name="android:textAllCaps">false</item>
-        <item name="cornerRadius">@dimen/button_corner_radius</item>
-        <item name="strokeColor">@color/bs_divider_color</item>
-        <item name="strokeWidth">0.5dp</item>
-        <item name="android:textColor">@color/primary_text_color</item>
-        <item name="iconSize">@dimen/button_icon_size</item>
-        <item name="iconPadding">@dimen/button_icon_padding</item>
+        <item name="cornerRadius">@dimen/ds_radius_md</item>
+        <item name="strokeColor">@color/ds_divider</item>
+        <item name="strokeWidth">@dimen/ds_stroke_hairline</item>
+        <item name="android:textColor">@color/ds_text_primary</item>
+        <item name="iconSize">@dimen/ds_icon_md</item>
+        <item name="iconPadding">@dimen/ds_space_sm</item>
     </style>
 
     <style name="Widget.AnimeLIB.Button.Danger" parent="Widget.AnimeLIB.Button">
-        <item name="backgroundTint">@color/dialog_danger_bg</item>
-        <item name="android:textColor">@color/dialog_danger_text</item>
+        <item name="backgroundTint">@color/ds_status_danger_bg</item>
+        <item name="android:textColor">@color/ds_status_danger_fg</item>
     </style>
 
     <style name="Widget.AnimeLIB.Button.Text" parent="Widget.Material3.Button.TextButton">
         <item name="android:fontFamily">@font/open_sans_semibold</item>
-        <item name="android:textSize">@dimen/button_text_size_standard</item>
+        <item name="android:textSize">@dimen/ds_text_body_lg</item>
         <item name="android:textAllCaps">false</item>
-        <item name="cornerRadius">@dimen/button_corner_radius</item>
-        <item name="android:textColor">@color/primary_text_color</item>
+        <item name="cornerRadius">@dimen/ds_radius_md</item>
+        <item name="android:textColor">@color/ds_text_primary</item>
     </style>
 </resources>

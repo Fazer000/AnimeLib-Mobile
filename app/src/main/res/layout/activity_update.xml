@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/toolbar_header_bg"
+    android:background="@color/ds_bg_header"
     android:fitsSystemWindows="true">
 
     <!-- Top Toolbar -->
@@ -16,7 +16,7 @@
         android:orientation="horizontal"
         android:paddingStart="8dp"
         android:paddingEnd="12dp"
-        android:background="@color/toolbar_header_bg">
+        android:background="@color/ds_bg_header">
 
         <ImageButton
             android:id="@+id/btnBack"
@@ -26,7 +26,7 @@
             android:scaleType="fitCenter"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_arrow_back"
-            app:tint="@color/primary_text_color"
+            app:tint="@color/ds_text_primary"
             android:contentDescription="Назад" />
 
         <TextView
@@ -35,8 +35,8 @@
             android:layout_weight="1"
             android:layout_marginStart="4dp"
             android:text="Обновление приложения"
-            android:textColor="@color/primary_text_color"
-            android:textSize="18sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_title"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold" />
 
@@ -44,15 +44,15 @@
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="0.5dp"
-        android:background="@color/bs_divider_color" />
+        android:layout_height="@dimen/ds_divider_thickness"
+        android:background="@color/ds_divider" />
 
     <!-- Content ScrollView -->
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@color/bs_bg_color"
+        android:background="@color/ds_bg_surface"
         android:fillViewport="true"
         android:overScrollMode="never">
 
@@ -85,8 +85,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Доступна версия v1.8.5"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="20sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_headline"
                     android:fontFamily="@font/open_sans_bold"
                     android:textStyle="bold"
                     android:gravity="center" />
@@ -96,8 +96,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="У вас: v1.8.4  ➔  Новая: v1.8.5"
-                    android:textColor="@color/purple_primary"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_accent"
+                    android:textSize="@dimen/ds_text_body"
                     android:layout_marginTop="4dp"
                     android:gravity="center" />
 
@@ -106,8 +106,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Опубликовано: 06.08.2026"
-                    android:textColor="@color/accent_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_secondary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:layout_marginTop="6dp" />
 
             </LinearLayout>
@@ -117,8 +117,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Что нового в этой версии:"
-                android:textColor="@color/primary_text_color"
-                android:textSize="16sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_subtitle"
                 android:fontFamily="@font/open_sans_bold"
                 android:textStyle="bold"
                 android:layout_marginTop="20dp"
@@ -135,8 +135,8 @@
                     android:id="@+id/tvChangelog"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body"
                     android:lineSpacingExtra="4dp"
                     android:textIsSelectable="true"
                     tools:text="- Исправлены ошибки плеера\n- Добавлены новые настройки\n- Оптимизация загрузок" />
@@ -169,7 +169,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_flask"
-                        app:tint="@color/primary_text_color"
+                        app:tint="@color/ds_text_primary"
                         android:layout_marginEnd="12dp"
                         android:contentDescription="@null" />
 
@@ -183,16 +183,16 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Получать бета-версии"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="15sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body_lg"
                             android:fontFamily="@font/open_sans_bold" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Уведомлять и обновлять до тестовых сборок"
-                            android:textColor="@color/accent_text_color"
-                            android:textSize="12sp"
+                            android:textColor="@color/ds_text_secondary"
+                            android:textSize="@dimen/ds_text_caption"
                             android:layout_marginTop="2dp" />
                     </LinearLayout>
 
@@ -233,7 +233,7 @@
                             android:layout_width="22dp"
                             android:layout_height="22dp"
                             android:src="@drawable/ic_restore"
-                            app:tint="@color/purple_primary"
+                            app:tint="@color/ds_accent"
                             android:layout_marginEnd="10dp"
                             android:contentDescription="@null" />
 
@@ -241,8 +241,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Управление бета-версией"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="15sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body_lg"
                             android:fontFamily="@font/open_sans_bold" />
                     </LinearLayout>
 
@@ -251,8 +251,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="У вас установлена тестовая версия. Вы можете переустановить её или вернуться на стабильную сборку."
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:layout_marginTop="6dp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -263,15 +263,15 @@
                         android:layout_marginTop="12dp"
                         android:text="@string/btn_reinstall_beta"
                         android:textAllCaps="true"
-                        android:textColor="@color/purple_primary"
+                        android:textColor="@color/ds_accent"
                         android:elevation="0dp"
                         android:stateListAnimator="@null"
-                        app:backgroundTint="@color/popup_item_selected_bg"
-                        app:rippleColor="@color/purple_alpha_25"
-                        app:strokeWidth="0dp"
+                        app:backgroundTint="@color/ds_accent_selection_bg"
+                        app:rippleColor="@color/ds_accent_alpha_25"
+                        app:strokeWidth="@dimen/ds_stroke_none"
                         app:icon="@drawable/ic_refresh"
                         app:iconGravity="textStart"
-                        app:iconTint="@color/purple_primary" />
+                        app:iconTint="@color/ds_accent" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnRollbackToStable"
@@ -281,15 +281,15 @@
                         android:layout_marginTop="8dp"
                         android:text="ОТКАТИТЬСЯ ДО СТАБИЛЬНОЙ ВЕРСИИ"
                         android:textAllCaps="true"
-                        android:textColor="@color/purple_primary"
+                        android:textColor="@color/ds_accent"
                         android:elevation="0dp"
                         android:stateListAnimator="@null"
-                        app:backgroundTint="@color/popup_item_selected_bg"
-                        app:rippleColor="@color/purple_alpha_25"
-                        app:strokeWidth="0dp"
+                        app:backgroundTint="@color/ds_accent_selection_bg"
+                        app:rippleColor="@color/ds_accent_alpha_25"
+                        app:strokeWidth="@dimen/ds_stroke_none"
                         app:icon="@drawable/ic_restore"
                         app:iconGravity="textStart"
-                        app:iconTint="@color/purple_primary" />
+                        app:iconTint="@color/ds_accent" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -318,8 +318,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:textColor="@color/accent_text_color"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:layout_marginTop="6dp"
                 android:visibility="gone" />
 
@@ -334,7 +334,7 @@
                 android:textAllCaps="true"
                 app:icon="@drawable/ic_download"
                 app:iconGravity="textStart"
-                app:iconTint="@color/white_color" />
+                app:iconTint="@color/ds_icon_on_accent" />
 
             <!-- Cancel Active Download Button (replaces Download Button while downloading) -->
             <com.google.android.material.button.MaterialButton
@@ -345,15 +345,15 @@
                 android:layout_marginTop="16dp"
                 android:text="@string/btn_cancel_download"
                 android:textAllCaps="true"
-                android:textColor="@color/stop_btn_text"
+                android:textColor="@color/ds_status_danger_accent"
                 android:elevation="0dp"
                 android:stateListAnimator="@null"
-                app:backgroundTint="@color/stop_btn_bg"
-                app:rippleColor="@color/stop_btn_stroke"
-                app:strokeWidth="0dp"
+                app:backgroundTint="@color/ds_status_danger_bg"
+                app:rippleColor="@color/ds_status_danger_stroke"
+                app:strokeWidth="@dimen/ds_stroke_none"
                 app:icon="@drawable/ic_close"
                 app:iconGravity="textStart"
-                app:iconTint="@color/stop_btn_text"
+                app:iconTint="@color/ds_status_danger_accent"
                 android:visibility="gone" />
 
             <!-- GitHub Button -->

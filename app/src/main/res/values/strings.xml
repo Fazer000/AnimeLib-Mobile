@@ -1,5 +1,4 @@
 <resources>
-    <dimen name="dialog_margin">10dp</dimen>
     <string name="app_name">AnimeLib</string>
     <string name="site_url">v5.animelib.org</string>
 
@@ -12,11 +11,6 @@
     <string name="url_input_other_title">Остальные страны</string>
     <string name="url_input_other_url">animelib.org</string>
     <string name="url_input_other_details">AnimeLib: animelib.org • MangaLib: mangalib.org • RanobeLib: ranobelib.org</string>
-    <dimen name="line_height">0.5dp</dimen>
-    <dimen name="splash_screen_ic_dp">50</dimen>
-
-    <dimen name="bs_title_text_size">18sp</dimen>
-    <dimen name="bs_subtitle_text_size">12sp</dimen>
 
     <!-- Bottom Sheet Titles -->
     <string name="bs_title_settings">Настройки плеера</string>

@@ -24,9 +24,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="1 Серия"
-            android:textSize="13.5sp"
+            android:textSize="@dimen/ds_text_body_sm"
             android:fontFamily="@font/open_sans_bold"
-            android:textColor="@color/primary_text_color"
+            android:textColor="@color/ds_text_primary"
             android:gravity="center"
             android:maxLines="1"
             android:ellipsize="end" />
@@ -41,8 +41,8 @@
             android:background="@drawable/tag_status_background"
             android:text="RECAP"
             android:textStyle="bold"
-            android:textSize="9sp"
-            android:textColor="@color/app_text_accent_blue"
+            android:textSize="@dimen/ds_text_nano"
+            android:textColor="@color/ds_text_link"
             android:gravity="center"
             android:visibility="gone" />
     </LinearLayout>
@@ -60,7 +60,7 @@
             android:layout_height="12dp"
             android:layout_marginEnd="3dp"
             android:src="@drawable/ic_check"
-            app:tint="@color/white_color"
+            app:tint="@color/ds_icon_on_accent"
             android:contentDescription="@null"
             android:visibility="gone" />
 
@@ -69,9 +69,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Доступно"
-            android:textSize="11sp"
+            android:textSize="@dimen/ds_text_micro"
             android:fontFamily="@font/open_sans_semibold"
-            android:textColor="@color/accent_text_color"
+            android:textColor="@color/ds_text_secondary"
             android:gravity="center"
             android:maxLines="1"
             android:ellipsize="end" />

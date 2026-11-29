@@ -58,9 +58,6 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     public static final String PAYLOAD_CONTENT_PARSED = "payload_content_parsed";
     public static final String PAYLOAD_REPLY_STATE = "payload_reply_state";
 
-    private static final int COLOR_VOTE_UP = 0xFF4ADE80;
-    private static final int COLOR_VOTE_DOWN = 0xFFF87171;
-
     public interface CommentActionListener {
         void onReplyClicked(CommentsResponse.CommentItem comment);
         void onReplyCancelled(CommentsResponse.CommentItem comment);
@@ -96,8 +93,10 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     // Cached theme/metrics values for zero-allocation binding
     private CommentHtmlProcessor htmlProcessor;
     private Integer cachedNeutralVoteColor;
-    private int cachedPrimaryTextColor = Color.WHITE;
-    private int cachedPurpleColor = 0xFF8B5CF6;
+    private int cachedVoteUpColor;
+    private int cachedVoteDownColor;
+    private int cachedPrimaryTextColor;
+    private int cachedPurpleColor;
     private float cachedDensity = 0f;
     private int padBaseH;
     private int padReplyIndent;
@@ -1154,18 +1153,20 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             return;
         }
         cachedDensity = context.getResources().getDisplayMetrics().density;
-        padBaseH = (int) (12 * cachedDensity);
-        padReplyIndent = (int) (12 * cachedDensity);
-        threadColumnMarginPx = Math.round(16f * cachedDensity);
-        padBaseV = (int) (8 * cachedDensity);
-        stickyPadH = (int) (14 * cachedDensity);
-        stickyPadV = (int) (10 * cachedDensity);
-        stickyMarginPx = (int) (4 * cachedDensity);
+        padBaseH = com.example.animelib.util.DesignTokens.dimenPx(context, R.dimen.ds_space_md);
+        padReplyIndent = com.example.animelib.util.DesignTokens.dimenPx(context, R.dimen.ds_space_md);
+        threadColumnMarginPx = com.example.animelib.util.DesignTokens.dimenPx(context, R.dimen.ds_space_lg);
+        padBaseV = com.example.animelib.util.DesignTokens.dimenPx(context, R.dimen.ds_space_sm);
+        stickyPadH = com.example.animelib.util.DesignTokens.dimenPx(context, R.dimen.ds_radius_md_plus);
+        stickyPadV = com.example.animelib.util.DesignTokens.dimenPx(context, R.dimen.ds_space_sm_plus);
+        stickyMarginPx = com.example.animelib.util.DesignTokens.dimenPx(context, R.dimen.ds_space_xs);
         avatarTargetPx = Math.max(68, Math.round(34f * cachedDensity));
-        avatarCornerRadiusPx = 8f * cachedDensity;
-        cachedNeutralVoteColor = ContextCompat.getColor(context, R.color.accent_text_color);
+        avatarCornerRadiusPx = com.example.animelib.util.DesignTokens.dimen(context, R.dimen.ds_radius_sm);
+        cachedNeutralVoteColor = com.example.animelib.util.DesignTokens.color(context, R.color.ds_text_secondary);
+        cachedVoteUpColor = com.example.animelib.util.DesignTokens.color(context, R.color.ds_vote_up);
+        cachedVoteDownColor = com.example.animelib.util.DesignTokens.color(context, R.color.ds_vote_down);
         cachedPrimaryTextColor = CommentHtmlProcessor.resolvePrimaryTextColor(context);
-        cachedPurpleColor = ContextCompat.getColor(context, R.color.purple_primary);
+        cachedPurpleColor = com.example.animelib.util.DesignTokens.color(context, R.color.ds_accent);
         htmlProcessor = new CommentHtmlProcessor(context);
     }
 
@@ -1481,9 +1482,10 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     private void bindVotes(CommentVH holder, CommentsResponse.CommentItem item) {
-        int neutralColor = cachedNeutralVoteColor != null ? cachedNeutralVoteColor : Color.GRAY;
+        ensureThemeMetricsInitialized(holder.itemView.getContext());
+        int neutralColor = cachedNeutralVoteColor;
         int score = item.getVotes() != null ? (item.getVotes().getUp() - item.getVotes().getDown()) : 0;
-        int targetScoreColor = score > 0 ? COLOR_VOTE_UP : (score < 0 ? COLOR_VOTE_DOWN : neutralColor);
+        int targetScoreColor = score > 0 ? cachedVoteUpColor : (score < 0 ? cachedVoteDownColor : neutralColor);
 
         if (holder.boundVoteScore == null || holder.boundVoteScore != score) {
             holder.boundVoteScore = score;
@@ -1495,8 +1497,8 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
 
         Integer userVote = getUserVoteValue(item.getVotes());
-        int upTint = (userVote != null && userVote == 1) ? COLOR_VOTE_UP : neutralColor;
-        int downTint = (userVote != null && userVote == 0) ? COLOR_VOTE_DOWN : neutralColor;
+        int upTint = (userVote != null && userVote == 1) ? cachedVoteUpColor : neutralColor;
+        int downTint = (userVote != null && userVote == 0) ? cachedVoteDownColor : neutralColor;
 
         if (holder.voteUpIcon instanceof ImageView
                 && (holder.boundVoteUpColor == null || holder.boundVoteUpColor != upTint)) {
@@ -1838,9 +1840,12 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                         DisplayItem item = a.flat.get(pos);
                         if (item.type == DisplayItem.TYPE_SHOW_MORE) {
                             if (ivShowMoreIcon != null) {
-                                ivShowMoreIcon.animate().rotation(180f).setDuration(140).withEndAction(() ->
-                                        a.expandReplies(item.parentId, pos, item.hiddenReplies)
-                                ).start();
+                                ivShowMoreIcon.animate()
+                                        .rotation(180f)
+                                        .setDuration(com.example.animelib.util.DesignTokens.animDuration(
+                                                ivShowMoreIcon.getContext(), R.integer.ds_anim_fast))
+                                        .withEndAction(() -> a.expandReplies(item.parentId, pos, item.hiddenReplies))
+                                        .start();
                             } else {
                                 a.expandReplies(item.parentId, pos, item.hiddenReplies);
                             }

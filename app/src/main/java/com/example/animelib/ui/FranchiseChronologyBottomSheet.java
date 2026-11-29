@@ -197,13 +197,13 @@ public class FranchiseChronologyBottomSheet extends FlexibleBottomSheetDialog {
     private void resetPopupItemStyle(TextView textView) {
         if (textView == null) return;
         textView.setBackgroundResource(R.drawable.bg_popup_item_ripple);
-        textView.setTextColor(androidx.core.content.ContextCompat.getColor(getContext(), R.color.accent_text_color));
+        textView.setTextColor(androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_text_secondary));
     }
 
     private void setPopupItemSelectedStyle(TextView textView) {
         if (textView == null) return;
         textView.setBackgroundResource(R.drawable.bg_sort_popup_item_selected);
-        textView.setTextColor(androidx.core.content.ContextCompat.getColor(getContext(), R.color.sort_popup_item_selected_text));
+        textView.setTextColor(androidx.core.content.ContextCompat.getColor(getContext(), R.color.ds_text_selected_neutral));
     }
 
     private String currentSortMode = "asc";

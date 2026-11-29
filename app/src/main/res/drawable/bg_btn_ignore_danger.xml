@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#40FF4444">
+    android:color="@color/ds_ripple_danger">
     <item>
         <shape>
-            <solid android:color="@color/dialog_danger_bg" />
-            <corners android:radius="@dimen/button_corner_radius" />
+            <solid android:color="@color/ds_status_danger_bg" />
+            <corners android:radius="@dimen/ds_radius_md" />
         </shape>
     </item>
 </ripple>

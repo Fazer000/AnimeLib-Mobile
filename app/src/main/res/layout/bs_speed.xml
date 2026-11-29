@@ -37,7 +37,7 @@
             android:layout_width="34dp"
             android:layout_height="34dp"
             android:padding="6dp"
-            app:tint="@color/accent_text_color"
+            app:tint="@color/ds_text_secondary"
             android:background="@drawable/button_close_background"
             android:src="@drawable/ic_arrow_back"
             android:scaleType="fitCenter"
@@ -48,10 +48,10 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/bs_title_speed"
-            android:textColor="@color/primary_text_color"
+            android:textColor="@color/ds_text_primary"
             android:textStyle="bold"
             android:fontFamily="@font/open_sans_bold"
-            android:textSize="@dimen/bs_title_text_size"
+            android:textSize="@dimen/ds_text_title"
             android:paddingVertical="8dp"
             android:layout_marginStart="8dp"/>
 
@@ -60,8 +60,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="1.0x (Сброс)"
-            android:textColor="@color/purple_primary"
-            android:textSize="12sp"
+            android:textColor="@color/ds_accent"
+            android:textSize="@dimen/ds_text_caption"
             android:fontFamily="@font/open_sans_bold"
             android:paddingHorizontal="10dp"
             android:paddingVertical="5dp"
@@ -91,8 +91,8 @@
                 android:layout_width="38dp"
                 android:layout_height="38dp"
                 android:text="-0.1"
-                android:textColor="@color/purple_primary"
-                android:textSize="13sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans_bold"
                 android:gravity="center"
                 android:background="@drawable/chip_unselected"
@@ -111,9 +111,9 @@
                     android:id="@+id/currentSpeedText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:text="1.0x"
-                    android:textSize="24sp"
+                    android:textSize="@dimen/ds_text_display"
                     android:fontFamily="@font/open_sans_bold"/>
 
                 <TextView
@@ -121,8 +121,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Обычная скорость"
-                    android:textColor="@color/accent_text_color"
-                    android:textSize="11sp"/>
+                    android:textColor="@color/ds_text_secondary"
+                    android:textSize="@dimen/ds_text_micro"/>
             </LinearLayout>
 
             <!-- Stepper Increase -->
@@ -131,8 +131,8 @@
                 android:layout_width="38dp"
                 android:layout_height="38dp"
                 android:text="+0.1"
-                android:textColor="@color/purple_primary"
-                android:textSize="13sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans_bold"
                 android:gravity="center"
                 android:background="@drawable/chip_unselected"
@@ -160,8 +160,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/bs_subtitle_quick_select"
-        android:textColor="@color/secondary_text_color"
-        android:textSize="@dimen/bs_subtitle_text_size"
+        android:textColor="@color/ds_text_secondary"
+        android:textSize="@dimen/ds_text_caption"
         android:textStyle="bold"
         android:fontFamily="@font/open_sans_bold"
         android:layout_marginStart="16dp"
@@ -184,8 +184,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/chip_unselected"
             android:text="0.5x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
         <TextView android:id="@+id/speed075x"
             android:layout_width="0dp"
@@ -195,8 +195,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/chip_unselected"
             android:text="0.75x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
         <TextView android:id="@+id/speed1x"
             android:layout_width="0dp"
@@ -206,8 +206,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/chip_unselected"
             android:text="1.0x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
         <TextView android:id="@+id/speed125x"
             android:layout_width="0dp"
@@ -217,8 +217,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/chip_unselected"
             android:text="1.25x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
         <TextView android:id="@+id/speed15x"
             android:layout_width="0dp"
@@ -227,8 +227,8 @@
             android:gravity="center"
             android:background="@drawable/chip_unselected"
             android:text="1.5x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
     </LinearLayout>
 
@@ -249,8 +249,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/chip_unselected"
             android:text="1.75x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
         <TextView android:id="@+id/speed2x"
             android:layout_width="0dp"
@@ -260,8 +260,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/chip_unselected"
             android:text="2.0x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
         <TextView android:id="@+id/speed25x"
             android:layout_width="0dp"
@@ -271,8 +271,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/chip_unselected"
             android:text="2.5x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
         <TextView android:id="@+id/speed3x"
             android:layout_width="0dp"
@@ -282,8 +282,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/chip_unselected"
             android:text="3.0x"
-            android:textSize="12sp"
-            android:textColor="@color/purple_primary"/>
+            android:textSize="@dimen/ds_text_caption"
+            android:textColor="@color/ds_accent"/>
 
         <TextView android:id="@+id/speedSkip"
             android:layout_width="0dp"
@@ -292,9 +292,9 @@
             android:gravity="center"
             android:background="@drawable/chip_unselected"
             android:text="10.0x"
-            android:textSize="12sp"
+            android:textSize="@dimen/ds_text_caption"
             android:fontFamily="@font/open_sans_bold"
-            android:textColor="@color/purple_primary"/>
+            android:textColor="@color/ds_accent"/>
 
     </LinearLayout>
 

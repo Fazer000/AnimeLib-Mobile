@@ -35,7 +35,7 @@
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:padding="6dp"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:background="@drawable/button_close_background"
                 android:src="@drawable/ic_arrow_back"
                 android:scaleType="fitCenter"
@@ -47,12 +47,12 @@
                 android:layout_weight="1"
                 android:text="@string/bs_title_theme"
                 android:gravity="center_vertical"
-                android:textColor="@color/primary_text_color"
+                android:textColor="@color/ds_text_primary"
                 android:textStyle="bold"
                 android:fontFamily="@font/open_sans_bold"
                 android:paddingVertical="8dp"
                 android:layout_marginStart="8dp"
-                android:textSize="@dimen/bs_title_text_size"/>
+                android:textSize="@dimen/ds_text_title"/>
         </LinearLayout>
 
         <LinearLayout
@@ -80,7 +80,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:src="@drawable/ic_auto"
-                    app:tint="@color/primary_text_color"
+                    app:tint="@color/ds_text_primary"
                     android:layout_marginEnd="14dp"
                     android:contentDescription="Auto theme"/>
 
@@ -89,9 +89,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Авто"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="15.5sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <FrameLayout
                     android:id="@+id/themeAutoPill"
@@ -106,7 +106,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_check"
-                        app:tint="#FFFFFF"
+                        app:tint="@color/ds_icon_on_accent"
                         android:contentDescription="Selected"/>
                 </FrameLayout>
 
@@ -137,7 +137,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:src="@drawable/ic_light"
-                    app:tint="@color/primary_text_color"
+                    app:tint="@color/ds_text_primary"
                     android:layout_marginEnd="14dp"
                     android:contentDescription="Light theme"/>
 
@@ -146,9 +146,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Светлая"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="15.5sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <FrameLayout
                     android:id="@+id/themeLightPill"
@@ -163,7 +163,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_check"
-                        app:tint="#FFFFFF"
+                        app:tint="@color/ds_icon_on_accent"
                         android:contentDescription="Selected"/>
                 </FrameLayout>
 
@@ -193,7 +193,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:src="@drawable/ic_night"
-                    app:tint="@color/primary_text_color"
+                    app:tint="@color/ds_text_primary"
                     android:layout_marginEnd="14dp"
                     android:contentDescription="Dark theme"/>
 
@@ -202,9 +202,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Темная"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="15.5sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <FrameLayout
                     android:id="@+id/themeDarkPill"
@@ -219,7 +219,7 @@
                         android:layout_height="16dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_check"
-                        app:tint="#FFFFFF"
+                        app:tint="@color/ds_icon_on_accent"
                         android:contentDescription="Selected"/>
                 </FrameLayout>
 

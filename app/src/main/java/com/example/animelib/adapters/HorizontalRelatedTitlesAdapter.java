@@ -238,16 +238,16 @@ public class HorizontalRelatedTitlesAdapter extends RecyclerView.Adapter<Horizon
      */
     private void loadCoverImage(ImageView imageView, RelatedTitlesResponse.Media media) {
         if (media.getCover() == null) {
-            imageView.setImageResource(R.color.gray_color);
+            imageView.setImageResource(R.color.ds_bg_placeholder);
             return;
         }
 
         String imageUrl = getImageUrl(media);
 
         if (imageUrl != null && !imageUrl.trim().isEmpty()) {
-            ImageLoader.getInstance().loadInto(imageView, imageUrl, R.color.gray_color);
+            ImageLoader.getInstance().loadInto(imageView, imageUrl, R.color.ds_bg_placeholder);
         } else {
-            imageView.setImageResource(R.color.gray_color);
+            imageView.setImageResource(R.color.ds_bg_placeholder);
         }
     }
 

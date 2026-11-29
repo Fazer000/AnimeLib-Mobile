@@ -1,17 +1,17 @@
 <resources>
     <style name="SplashScreenTheme" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/bs_bg_color</item>
+        <item name="windowSplashScreenBackground">@color/ds_bg_surface</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_transparent</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
-        <item name="android:windowSplashScreenBackground">@color/bs_bg_color</item>
+        <item name="android:windowSplashScreenBackground">@color/ds_bg_surface</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_transparent</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/Theme.AnimeLIB</item>
-        <item name="android:windowBackground">@color/bs_bg_color</item>
-        <item name="android:statusBarColor">@color/bs_bg_color</item>
-        <item name="android:navigationBarColor">@color/bs_bg_color</item>
+        <item name="android:windowBackground">@color/ds_bg_surface</item>
+        <item name="android:statusBarColor">@color/ds_bg_surface</item>
+        <item name="android:navigationBarColor">@color/ds_bg_surface</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

@@ -20,8 +20,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Название тайтла"
-            android:textColor="@color/primary_text_color"
-            android:textSize="13.5sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_body_sm"
             android:fontFamily="@font/open_sans_bold"
             android:maxLines="2"
             android:ellipsize="end" />
@@ -34,9 +34,9 @@
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
             android:text="НЕ НАЙДЕНО"
-            android:textSize="10sp"
+            android:textSize="@dimen/ds_text_nano"
             android:fontFamily="@font/open_sans_bold"
-            android:textColor="#FFB74D"
+            android:textColor="@color/ds_status_warning_fg"
             android:background="@drawable/badge_not_found" />
 
     </LinearLayout>
@@ -48,8 +48,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
         android:text="Поиск по: Kimi no koto ga..."
-        android:textColor="@color/accent_text_color"
-        android:textSize="11.5sp"
+        android:textColor="@color/ds_text_secondary"
+        android:textSize="@dimen/ds_text_micro"
         android:fontFamily="@font/open_sans"
         android:visibility="gone" />
 
@@ -60,8 +60,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:text="Не найдено в базе AnimeLib"
-        android:textColor="@color/secondary_text_color"
-        android:textSize="12sp"
+        android:textColor="@color/ds_text_secondary"
+        android:textSize="@dimen/ds_text_caption"
         android:fontFamily="@font/open_sans" />
 
 </LinearLayout>

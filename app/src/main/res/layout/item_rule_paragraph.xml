@@ -10,10 +10,10 @@
         android:id="@+id/tvRuleText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/primary_text_color"
-        android:textColorLink="?attr/secondaryColor"
+        android:textColor="@color/ds_text_primary"
+        android:textColorLink="?attr/dsAccent"
         android:fontFamily="@font/open_sans"
-        android:textSize="14sp"
+        android:textSize="@dimen/ds_text_body"
         android:lineSpacingExtra="3dp" />
 
 </LinearLayout>

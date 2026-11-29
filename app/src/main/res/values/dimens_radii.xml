@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM: CORNER RADIUS SCALE (DP)                             -->
+    <!-- =================================================================== -->
+
+    <dimen name="ds_radius_none">0dp</dimen>
+    <dimen name="ds_radius_xxs">2dp</dimen>
+    <dimen name="ds_radius_xs">4dp</dimen>
+    <dimen name="ds_radius_xs_plus">6dp</dimen>
+    <dimen name="ds_radius_sm">8dp</dimen>
+    <dimen name="ds_radius_sm_plus">10dp</dimen>
+    <dimen name="ds_radius_md">12dp</dimen>
+    <dimen name="ds_radius_md_plus">14dp</dimen>
+    <dimen name="ds_radius_lg">16dp</dimen>
+    <dimen name="ds_radius_xl">20dp</dimen>
+    <dimen name="ds_radius_xxl">24dp</dimen>
+    <dimen name="ds_radius_pill">999dp</dimen>
+</resources>

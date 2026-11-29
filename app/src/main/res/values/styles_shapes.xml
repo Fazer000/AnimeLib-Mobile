@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM: SHAPE APPEARANCE STYLES                              -->
+    <!-- All corner sizes reference @dimen/ds_radius_* tokens.               -->
+    <!-- =================================================================== -->
+
+    <style name="ShapeAppearance.DS.Small" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/ds_radius_sm</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.Medium" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/ds_radius_md</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.Large" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/ds_radius_lg</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.ExtraLarge" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/ds_radius_xl</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.Pill" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/ds_radius_pill</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.Cover" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/ds_radius_md_plus</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.GroupTop" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">@dimen/ds_radius_xxl</item>
+        <item name="cornerSizeTopRight">@dimen/ds_radius_xxl</item>
+        <item name="cornerSizeBottomLeft">@dimen/ds_radius_sm</item>
+        <item name="cornerSizeBottomRight">@dimen/ds_radius_sm</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.GroupBottom" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">@dimen/ds_radius_sm</item>
+        <item name="cornerSizeTopRight">@dimen/ds_radius_sm</item>
+        <item name="cornerSizeBottomLeft">@dimen/ds_radius_xxl</item>
+        <item name="cornerSizeBottomRight">@dimen/ds_radius_xxl</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.SegmentLeft" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">@dimen/ds_radius_lg</item>
+        <item name="cornerSizeBottomLeft">@dimen/ds_radius_lg</item>
+        <item name="cornerSizeTopRight">@dimen/ds_radius_xs_plus</item>
+        <item name="cornerSizeBottomRight">@dimen/ds_radius_xs_plus</item>
+    </style>
+
+    <style name="ShapeAppearance.DS.SegmentRight" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">@dimen/ds_radius_xs_plus</item>
+        <item name="cornerSizeBottomLeft">@dimen/ds_radius_xs_plus</item>
+        <item name="cornerSizeTopRight">@dimen/ds_radius_lg</item>
+        <item name="cornerSizeBottomRight">@dimen/ds_radius_lg</item>
+    </style>
+
+    <!-- Backward-compatible ShapeAppearance Aliases -->
+    <style name="SearchItemCoverShape" parent="ShapeAppearance.DS.Cover" />
+    <style name="ShapeAppearance.AnimeLIB.M3GroupTop" parent="ShapeAppearance.DS.GroupTop" />
+    <style name="ShapeAppearance.AnimeLIB.M3GroupBottom" parent="ShapeAppearance.DS.GroupBottom" />
+    <style name="ShapeAppearance.AnimeLIB.SegmentLeft" parent="ShapeAppearance.DS.SegmentLeft" />
+    <style name="ShapeAppearance.AnimeLIB.SegmentRight" parent="ShapeAppearance.DS.SegmentRight" />
+
+    <style name="CustomSpinnerShapeAppearance" parent="ShapeAppearance.DS.Pill">
+        <item name="android:textColor">@color/ds_text_primary</item>
+    </style>
+</resources>

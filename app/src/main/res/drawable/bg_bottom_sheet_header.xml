@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/toolbar_header_bg" />
+    <solid android:color="@color/ds_bg_header" />
     <corners
-        android:topLeftRadius="20dp"
-        android:topRightRadius="20dp"
-        android:bottomLeftRadius="0dp"
-        android:bottomRightRadius="0dp" />
+        android:topLeftRadius="@dimen/ds_radius_xl"
+        android:topRightRadius="@dimen/ds_radius_xl"
+        android:bottomLeftRadius="@dimen/ds_radius_none"
+        android:bottomRightRadius="@dimen/ds_radius_none" />
 </shape>

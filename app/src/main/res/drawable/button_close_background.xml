@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#33FFFFFF">
+    android:color="@color/ds_ripple">
     <item>
         <shape android:shape="oval">
-            <solid android:color="@color/close_btn_bg" />
+            <solid android:color="@color/ds_bg_close_btn" />
         </shape>
     </item>
 </ripple>

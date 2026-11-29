@@ -4,7 +4,7 @@
     android:id="@+id/urlInputRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bs_bg_color"
+    android:background="@color/ds_bg_surface"
     android:orientation="vertical">
 
     <androidx.core.widget.NestedScrollView
@@ -39,10 +39,10 @@
                     <com.google.android.material.card.MaterialCardView
                         android:layout_width="68dp"
                         android:layout_height="68dp"
-                        app:cardBackgroundColor="@color/chip_selected_bg"
-                        app:cardCornerRadius="22dp"
+                        app:cardBackgroundColor="@color/ds_accent_container"
+                        app:cardCornerRadius="@dimen/ds_radius_xl"
                         app:cardElevation="0dp"
-                        app:strokeWidth="0dp">
+                        app:strokeWidth="@dimen/ds_stroke_none">
 
                         <ImageView
                             android:layout_width="40dp"
@@ -58,8 +58,8 @@
                         android:layout_marginTop="20dp"
                         android:fontFamily="@font/open_sans_bold"
                         android:text="@string/url_input_title"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="24sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_display"
                         android:textStyle="bold" />
 
                     <com.google.android.material.textview.MaterialTextView
@@ -69,8 +69,8 @@
                         android:fontFamily="@font/open_sans"
                         android:lineSpacingExtra="2dp"
                         android:text="@string/url_input_subtitle"
-                        android:textColor="@color/secondary_text_color"
-                        android:textSize="14sp" />
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body" />
                 </LinearLayout>
 
                 <!-- Grouped M3 Expressive Cards -->
@@ -88,11 +88,11 @@
                         android:layout_marginBottom="4dp"
                         android:clickable="true"
                         android:focusable="true"
-                        app:cardBackgroundColor="@color/chip_selected_bg"
+                        app:cardBackgroundColor="@color/ds_accent_container"
                         app:cardElevation="0dp"
                         app:shapeAppearanceOverlay="@style/ShapeAppearance.AnimeLIB.M3GroupTop"
-                        app:strokeColor="@color/purple_primary"
-                        app:strokeWidth="0.5dp">
+                        app:strokeColor="@color/ds_accent"
+                        app:strokeWidth="@dimen/ds_stroke_hairline">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -119,7 +119,7 @@
                                         android:layout_gravity="center"
                                         android:contentDescription="@string/url_input_cis_title"
                                         android:src="@drawable/ic_link"
-                                        app:tint="@color/purple_primary" />
+                                        app:tint="@color/ds_accent" />
                                 </FrameLayout>
 
                                 <LinearLayout
@@ -134,8 +134,8 @@
                                         android:layout_height="wrap_content"
                                         android:fontFamily="@font/open_sans_bold"
                                         android:text="@string/url_input_cis_title"
-                                        android:textColor="@color/primary_text_color"
-                                        android:textSize="16.5sp"
+                                        android:textColor="@color/ds_text_primary"
+                                        android:textSize="@dimen/ds_text_subtitle"
                                         android:textStyle="bold" />
 
                                     <com.google.android.material.textview.MaterialTextView
@@ -145,8 +145,8 @@
                                         android:layout_marginTop="2dp"
                                         android:fontFamily="@font/open_sans_semibold"
                                         android:text="@string/url_input_cis_url"
-                                        android:textColor="@color/purple_primary"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_accent"
+                                        android:textSize="@dimen/ds_text_caption" />
                                 </LinearLayout>
 
                                 <FrameLayout
@@ -163,7 +163,7 @@
                                         android:layout_gravity="center"
                                         android:contentDescription="Выбрано"
                                         android:src="@drawable/ic_check"
-                                        app:tint="#FFFFFF" />
+                                        app:tint="@color/ds_icon_on_accent" />
                                 </FrameLayout>
 
                                 <View
@@ -205,16 +205,16 @@
                                         android:layout_weight="1"
                                         android:fontFamily="@font/open_sans_semibold"
                                         android:text="AnimeLib"
-                                        android:textColor="@color/primary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_primary"
+                                        android:textSize="@dimen/ds_text_caption" />
 
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:fontFamily="@font/open_sans"
                                         android:text="v5.animelib.org"
-                                        android:textColor="@color/secondary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_secondary"
+                                        android:textSize="@dimen/ds_text_caption" />
                                 </LinearLayout>
 
                                 <LinearLayout
@@ -237,16 +237,16 @@
                                         android:layout_weight="1"
                                         android:fontFamily="@font/open_sans_semibold"
                                         android:text="MangaLib"
-                                        android:textColor="@color/primary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_primary"
+                                        android:textSize="@dimen/ds_text_caption" />
 
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:fontFamily="@font/open_sans"
                                         android:text="mangalib.me"
-                                        android:textColor="@color/secondary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_secondary"
+                                        android:textSize="@dimen/ds_text_caption" />
                                 </LinearLayout>
 
                                 <LinearLayout
@@ -269,16 +269,16 @@
                                         android:layout_weight="1"
                                         android:fontFamily="@font/open_sans_semibold"
                                         android:text="RanobeLib"
-                                        android:textColor="@color/primary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_primary"
+                                        android:textSize="@dimen/ds_text_caption" />
 
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:fontFamily="@font/open_sans"
                                         android:text="ranobelib.me"
-                                        android:textColor="@color/secondary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_secondary"
+                                        android:textSize="@dimen/ds_text_caption" />
                                 </LinearLayout>
                             </LinearLayout>
                         </LinearLayout>
@@ -291,11 +291,11 @@
                         android:layout_height="wrap_content"
                         android:clickable="true"
                         android:focusable="true"
-                        app:cardBackgroundColor="@color/card_bg_color"
+                        app:cardBackgroundColor="@color/ds_bg_surface_elevated"
                         app:cardElevation="0dp"
                         app:shapeAppearanceOverlay="@style/ShapeAppearance.AnimeLIB.M3GroupBottom"
-                        app:strokeColor="@color/chip_unselected_stroke"
-                        app:strokeWidth="0.5dp">
+                        app:strokeColor="@color/ds_border_default"
+                        app:strokeWidth="@dimen/ds_stroke_hairline">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -322,7 +322,7 @@
                                         android:layout_gravity="center"
                                         android:contentDescription="@string/url_input_other_title"
                                         android:src="@drawable/ic_link"
-                                        app:tint="@color/secondary_text_color" />
+                                        app:tint="@color/ds_text_secondary" />
                                 </FrameLayout>
 
                                 <LinearLayout
@@ -337,8 +337,8 @@
                                         android:layout_height="wrap_content"
                                         android:fontFamily="@font/open_sans_bold"
                                         android:text="@string/url_input_other_title"
-                                        android:textColor="@color/primary_text_color"
-                                        android:textSize="16.5sp"
+                                        android:textColor="@color/ds_text_primary"
+                                        android:textSize="@dimen/ds_text_subtitle"
                                         android:textStyle="bold" />
 
                                     <com.google.android.material.textview.MaterialTextView
@@ -348,8 +348,8 @@
                                         android:layout_marginTop="2dp"
                                         android:fontFamily="@font/open_sans_semibold"
                                         android:text="@string/url_input_other_url"
-                                        android:textColor="@color/secondary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_secondary"
+                                        android:textSize="@dimen/ds_text_caption" />
                                 </LinearLayout>
 
                                 <FrameLayout
@@ -366,7 +366,7 @@
                                         android:layout_gravity="center"
                                         android:contentDescription="Выбрано"
                                         android:src="@drawable/ic_check"
-                                        app:tint="#FFFFFF" />
+                                        app:tint="@color/ds_icon_on_accent" />
                                 </FrameLayout>
 
                                 <View
@@ -408,16 +408,16 @@
                                         android:layout_weight="1"
                                         android:fontFamily="@font/open_sans_semibold"
                                         android:text="AnimeLib"
-                                        android:textColor="@color/primary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_primary"
+                                        android:textSize="@dimen/ds_text_caption" />
 
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:fontFamily="@font/open_sans"
                                         android:text="animelib.org"
-                                        android:textColor="@color/secondary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_secondary"
+                                        android:textSize="@dimen/ds_text_caption" />
                                 </LinearLayout>
 
                                 <LinearLayout
@@ -440,16 +440,16 @@
                                         android:layout_weight="1"
                                         android:fontFamily="@font/open_sans_semibold"
                                         android:text="MangaLib"
-                                        android:textColor="@color/primary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_primary"
+                                        android:textSize="@dimen/ds_text_caption" />
 
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:fontFamily="@font/open_sans"
                                         android:text="mangalib.org"
-                                        android:textColor="@color/secondary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_secondary"
+                                        android:textSize="@dimen/ds_text_caption" />
                                 </LinearLayout>
 
                                 <LinearLayout
@@ -472,16 +472,16 @@
                                         android:layout_weight="1"
                                         android:fontFamily="@font/open_sans_semibold"
                                         android:text="RanobeLib"
-                                        android:textColor="@color/primary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_primary"
+                                        android:textSize="@dimen/ds_text_caption" />
 
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:fontFamily="@font/open_sans"
                                         android:text="ranobelib.org"
-                                        android:textColor="@color/secondary_text_color"
-                                        android:textSize="12.5sp" />
+                                        android:textColor="@color/ds_text_secondary"
+                                        android:textSize="@dimen/ds_text_caption" />
                                 </LinearLayout>
                             </LinearLayout>
                         </LinearLayout>
@@ -508,16 +508,16 @@
             android:insetBottom="0dp"
             android:text="@string/btn_save"
             android:textAllCaps="false"
-            android:textColor="@color/white_color"
-            android:textSize="16sp"
+            android:textColor="@color/ds_text_on_accent"
+            android:textSize="@dimen/ds_text_subtitle"
             android:textStyle="bold"
-            app:backgroundTint="@color/purple_primary"
-            app:cornerRadius="27dp"
+            app:backgroundTint="@color/ds_accent"
+            app:cornerRadius="@dimen/ds_radius_pill"
             app:icon="@drawable/ic_check"
             app:iconGravity="textStart"
             app:iconPadding="8dp"
             app:iconSize="20dp"
-            app:iconTint="@color/white_color" />
+            app:iconTint="@color/ds_icon_on_accent" />
     </FrameLayout>
 
 </LinearLayout>

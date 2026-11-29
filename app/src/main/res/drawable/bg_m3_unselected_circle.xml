@@ -2,6 +2,6 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
     <stroke
-        android:width="2dp"
-        android:color="#4D94A3B8" />
+        android:width="@dimen/ds_stroke_thick"
+        android:color="@color/ds_circle_unselected_stroke" />
 </shape>

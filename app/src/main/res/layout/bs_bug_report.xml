@@ -36,7 +36,7 @@
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:padding="6dp"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:background="@drawable/button_close_background"
                 android:src="@drawable/ic_arrow_back"
                 android:scaleType="fitCenter"
@@ -48,19 +48,19 @@
                 android:layout_weight="1"
                 android:text="Сообщить об ошибке"
                 android:gravity="center_vertical"
-                android:textColor="@color/primary_text_color"
+                android:textColor="@color/ds_text_primary"
                 android:textStyle="bold"
                 android:fontFamily="@font/open_sans_bold"
                 android:paddingVertical="8dp"
                 android:layout_marginStart="8dp"
-                android:textSize="@dimen/bs_title_text_size"/>
+                android:textSize="@dimen/ds_text_title"/>
 
             <ImageButton
                 android:id="@+id/bs_bug_report_close"
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:padding="6dp"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:background="@drawable/button_close_background"
                 android:src="@drawable/ic_close"
                 android:scaleType="fitCenter"
@@ -88,15 +88,15 @@
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:src="@drawable/ic_bug_report"
-                    app:tint="@color/purple_primary"
+                    app:tint="@color/ds_accent"
                     android:layout_marginEnd="10dp" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Опишите проблему и нажмите «Создать issue на GitHub». Информация об устройстве и версии приложения добавится автоматически."
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="13sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:fontFamily="@font/open_sans"
                     android:lineSpacingExtra="2dp" />
             </LinearLayout>
@@ -106,8 +106,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Краткое название проблемы"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 android:layout_marginBottom="6dp" />
 
@@ -120,9 +120,9 @@
                 android:paddingHorizontal="14dp"
                 android:paddingVertical="10dp"
                 android:hint="Например: Ошибка воспроизведения серии"
-                android:textColorHint="@color/app_text_secondary"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColorHint="@color/ds_text_secondary"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans"
                 android:inputType="textCapSentences"
                 android:maxLines="2"
@@ -133,8 +133,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Подробности / Шаги воспроизведения"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 android:layout_marginBottom="6dp" />
 
@@ -148,9 +148,9 @@
                 android:paddingHorizontal="14dp"
                 android:paddingVertical="10dp"
                 android:hint="Опишите, что произошло и при каких действиях..."
-                android:textColorHint="@color/app_text_secondary"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColorHint="@color/ds_text_secondary"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans"
                 android:inputType="textMultiLine"
                 android:layout_marginBottom="14dp" />
@@ -160,8 +160,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Системная информация"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 android:layout_marginBottom="6dp" />
 
@@ -172,8 +172,8 @@
                 android:background="@drawable/bg_ignore_info_card"
                 android:padding="12dp"
                 android:fontFamily="monospace"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="12sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:lineSpacingExtra="3dp"
                 android:text="Приложение: v1.8.9\nУстройство: -\nОС: Android -"
                 android:layout_marginBottom="18dp" />
@@ -184,15 +184,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
                 android:text="Создать issue на GitHub"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textColor="@color/ds_text_on_accent"
+                android:textSize="@dimen/ds_text_body_lg"
                 android:fontFamily="@font/open_sans_bold"
                 app:icon="@drawable/ic_github"
                 app:iconGravity="textStart"
-                app:iconTint="#FFFFFF"
+                app:iconTint="@color/ds_icon_on_accent"
                 app:iconSize="20dp"
-                android:backgroundTint="@color/purple_primary"
-                app:cornerRadius="12dp"
+                android:backgroundTint="@color/ds_accent"
+                app:cornerRadius="@dimen/ds_radius_md"
                 android:layout_marginBottom="8dp" />
 
             <com.google.android.material.button.MaterialButton
@@ -200,15 +200,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:text="Скопировать отчет в буфер"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 app:icon="@drawable/ic_copy"
                 app:iconGravity="textStart"
-                app:iconTint="@color/primary_text_color"
+                app:iconTint="@color/ds_text_primary"
                 app:iconSize="18dp"
-                android:backgroundTint="@color/dialog_btn_neutral_bg"
-                app:cornerRadius="12dp" />
+                android:backgroundTint="@color/ds_bg_surface_pressed"
+                app:cornerRadius="@dimen/ds_radius_md" />
 
         </LinearLayout>
     </LinearLayout>

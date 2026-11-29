@@ -5,10 +5,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="4dp"
-    app:cardCornerRadius="14dp"
+    app:cardCornerRadius="@dimen/ds_radius_md_plus"
     app:cardElevation="0dp"
-    app:cardBackgroundColor="@color/dialog_card_bg"
-    app:strokeWidth="0dp">
+    app:cardBackgroundColor="@color/ds_bg_surface_tinted"
+    app:strokeWidth="@dimen/ds_stroke_none">
 
     <LinearLayout
         android:id="@+id/itemContainer"
@@ -26,9 +26,9 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="Серия 1"
-            android:textSize="13sp"
+            android:textSize="@dimen/ds_text_body_sm"
             android:fontFamily="@font/open_sans_bold"
-            android:textColor="@color/primary_text_color"
+            android:textColor="@color/ds_text_primary"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -39,9 +39,9 @@
             android:layout_marginTop="3dp"
             android:gravity="center"
             android:text="0%"
-            android:textSize="11.5sp"
+            android:textSize="@dimen/ds_text_micro"
             android:fontFamily="@font/open_sans_semibold"
-            android:textColor="@color/accent_text_color"
+            android:textColor="@color/ds_text_secondary"
             android:maxLines="1"
             android:ellipsize="end" />
 
@@ -50,9 +50,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textSize="11sp"
+            android:textSize="@dimen/ds_text_micro"
             android:fontFamily="@font/open_sans"
-            android:textColor="@color/secondary_text_color"
+            android:textColor="@color/ds_text_secondary"
             android:maxLines="1"
             android:ellipsize="end"
             android:visibility="gone" />

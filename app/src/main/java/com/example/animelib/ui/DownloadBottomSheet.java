@@ -4,6 +4,7 @@ import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
@@ -37,6 +38,7 @@ import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
 import com.example.animelib.services.DownloadService;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.FlexibleBottomSheetDialogFragment;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -614,7 +616,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 GradientDrawable shape = new GradientDrawable();
                 shape.setShape(GradientDrawable.RECTANGLE);
                 RippleDrawable ripple = new RippleDrawable(
-                        ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.dialog_ripple_color)),
+                        ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.ds_ripple)),
                         shape,
                         null
                 );
@@ -664,26 +666,25 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         }
         state.shape.setCornerRadii(radii);
 
-        int inactiveBg = ContextCompat.getColor(requireContext(), R.color.chip_unselected_bg);
-        int activeBg = ContextCompat.getColor(requireContext(), R.color.purple_primary);
-        int inactiveStroke = ContextCompat.getColor(requireContext(), R.color.chip_unselected_stroke);
-        int activeStroke = ContextCompat.getColor(requireContext(), R.color.purple_primary);
-        int inactiveText = ContextCompat.getColor(requireContext(), R.color.primary_text_color);
-        int activeText = ContextCompat.getColor(requireContext(), R.color.white_color);
+        Context ctx = requireContext();
+        int inactiveBg = DesignTokens.color(ctx, R.color.ds_bg_surface_elevated);
+        int activeBg = DesignTokens.color(ctx, R.color.ds_accent);
+        int inactiveStroke = DesignTokens.color(ctx, R.color.ds_border_subtle);
+        int activeStroke = DesignTokens.color(ctx, R.color.ds_accent);
+        int inactiveText = DesignTokens.color(ctx, R.color.ds_text_primary);
+        int activeText = DesignTokens.color(ctx, R.color.ds_text_on_accent);
 
         ArgbEvaluator evaluator = new ArgbEvaluator();
         int currentBg = (int) evaluator.evaluate(progress, inactiveBg, activeBg);
         int currentStroke = (int) evaluator.evaluate(progress, inactiveStroke, activeStroke);
         int currentText = (int) evaluator.evaluate(progress, inactiveText, activeText);
 
-        float density = getResources().getDisplayMetrics().density;
         state.shape.setColor(currentBg);
-        state.shape.setStroke(Math.max(1, Math.round(0.5f * density)), currentStroke);
+        state.shape.setStroke(Math.max(1, DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_hairline)), currentStroke);
         state.view.setTextColor(currentText);
 
-        int rippleColor = progress >= 0.5f
-                ? 0x38FFFFFF
-                : ContextCompat.getColor(requireContext(), R.color.dialog_ripple_color);
+        int rippleColor = DesignTokens.color(ctx,
+                progress >= 0.5f ? R.color.ds_ripple_on_dark_strong : R.color.ds_ripple);
         state.ripple.setColor(ColorStateList.valueOf(rippleColor));
     }
 
@@ -833,24 +834,25 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     }
 
     private TextView createDynamicQualityChip(String qualityKey) {
-        TextView chip = new TextView(requireContext());
+        Context ctx = requireContext();
+        TextView chip = new TextView(ctx);
         float density = getResources().getDisplayMetrics().density;
         chip.setText(qualityKey + "p");
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-        chip.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(requireContext(), R.font.open_sans_bold), android.graphics.Typeface.BOLD);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_PX, DesignTokens.dimen(ctx, R.dimen.ds_text_body));
+        chip.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.open_sans_bold), android.graphics.Typeface.BOLD);
         chip.setGravity(android.view.Gravity.CENTER);
         chip.setMinWidth((int) (64 * density));
-        chip.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary_text_color));
-        int pdH = (int) (12 * density);
+        chip.setTextColor(DesignTokens.color(ctx, R.color.ds_text_primary));
+        int pdH = DesignTokens.dimenPx(ctx, R.dimen.ds_space_md);
         chip.setPadding(pdH, 0, pdH, 0);
         chip.setClickable(true);
         chip.setFocusable(true);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                (int) (36 * density)
+                DesignTokens.dimenPx(ctx, R.dimen.ds_button_height_sm)
         );
-        lp.setMarginEnd((int) (4 * density));
+        lp.setMarginEnd(DesignTokens.dimenPx(ctx, R.dimen.ds_space_xs));
         chip.setLayoutParams(lp);
 
         chip.setOnClickListener(v -> {
@@ -1239,7 +1241,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 holder.unselectedIndicator.setVisibility(isSelected ? View.GONE : View.VISIBLE);
             }
             if (holder.tvVoiceoverName != null) {
-                holder.tvVoiceoverName.setTextColor(androidx.core.content.ContextCompat.getColor(holder.itemView.getContext(), isSelected ? R.color.purple_primary : R.color.primary_text_color));
+                holder.tvVoiceoverName.setTextColor(androidx.core.content.ContextCompat.getColor(holder.itemView.getContext(), isSelected ? R.color.ds_accent : R.color.ds_text_primary));
             }
 
             holder.itemContainer.setScaleX(1.0f);
@@ -1323,25 +1325,23 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             }
             holder.tileShape.setCornerRadii(radii);
 
-            int cardBg = ContextCompat.getColor(ctx, R.color.chip_unselected_bg);
-            int inactiveStroke = ContextCompat.getColor(ctx, R.color.chip_unselected_stroke);
-            int activeStroke = ContextCompat.getColor(ctx, R.color.purple_primary);
-            int titleColor = ContextCompat.getColor(ctx, R.color.primary_text_color);
-            int inactiveStatus = ContextCompat.getColor(ctx, R.color.accent_text_color);
-            int activeStatus = ContextCompat.getColor(ctx, R.color.purple_primary);
+            int cardBg = DesignTokens.color(ctx, R.color.ds_bg_surface_elevated);
+            int inactiveStroke = DesignTokens.color(ctx, R.color.ds_border_subtle);
+            int activeStroke = DesignTokens.color(ctx, R.color.ds_accent);
+            int titleColor = DesignTokens.color(ctx, R.color.ds_text_primary);
+            int inactiveStatus = DesignTokens.color(ctx, R.color.ds_text_secondary);
+            int activeStatus = DesignTokens.color(ctx, R.color.ds_accent);
 
             ArgbEvaluator evaluator = new ArgbEvaluator();
-            float density = ctx.getResources().getDisplayMetrics().density;
-            int strokeWidthPx = Math.max(1, Math.round(0.5f * density));
+            int strokeWidthPx = Math.max(1, DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_hairline));
 
             holder.tileShape.setColor(cardBg);
             holder.tileShape.setStroke(strokeWidthPx, (int) evaluator.evaluate(progress, inactiveStroke, activeStroke));
             holder.tvEpisodeName.setTextColor(titleColor);
             holder.tvStatus.setTextColor((int) evaluator.evaluate(progress, inactiveStatus, activeStatus));
 
-            int rippleColor = progress >= 0.5f
-                    ? ContextCompat.getColor(ctx, R.color.purple_alpha_25)
-                    : ContextCompat.getColor(ctx, R.color.dialog_ripple_color);
+            int rippleColor = DesignTokens.color(ctx,
+                    progress >= 0.5f ? R.color.ds_accent_alpha_25 : R.color.ds_ripple);
             holder.tileRipple.setColor(ColorStateList.valueOf(rippleColor));
 
             boolean showCheck = progress >= 0.5f;
@@ -1393,19 +1393,19 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             Context ctx = holder.itemView.getContext();
             holder.inactiveRadii = computeGridInactiveRadii(ctx, position, checkItems.size());
 
-            int cardBgColor = ContextCompat.getColor(ctx, R.color.card_bg_color);
-            int primaryTextColor = ContextCompat.getColor(ctx, R.color.primary_text_color);
-            int downloadedBgColor = ContextCompat.getColor(ctx, R.color.downloaded_tag_bg);
-            int downloadedFgColor = ContextCompat.getColor(ctx, R.color.downloaded_tag_fg);
-            int blueColor = ContextCompat.getColor(ctx, R.color.app_text_accent_blue);
-            int errorBgColor = ContextCompat.getColor(ctx, R.color.stop_btn_bg);
-            int errorColor = ContextCompat.getColor(ctx, R.color.stop_btn_text);
-            int neutralRipple = ContextCompat.getColor(ctx, R.color.dialog_ripple_color);
+            int cardBgColor = DesignTokens.color(ctx, R.color.ds_bg_surface_elevated);
+            int primaryTextColor = DesignTokens.color(ctx, R.color.ds_text_primary);
+            int downloadedBgColor = DesignTokens.color(ctx, R.color.ds_status_success_bg);
+            int downloadedFgColor = DesignTokens.color(ctx, R.color.ds_status_success_fg);
+            int blueColor = DesignTokens.color(ctx, R.color.ds_status_info);
+            int errorBgColor = DesignTokens.color(ctx, R.color.ds_status_danger_bg);
+            int errorColor = DesignTokens.color(ctx, R.color.ds_status_danger_fg);
+            int neutralRipple = DesignTokens.color(ctx, R.color.ds_ripple);
 
-            int thinStrokePx = Math.max(1, Math.round(0.5f * ctx.getResources().getDisplayMetrics().density));
-            int downloadedStrokeColor = ContextCompat.getColor(ctx, R.color.downloaded_tag_stroke);
-            int unavailableStrokeColor = ContextCompat.getColor(ctx, R.color.stop_btn_stroke);
-            int neutralStrokeColor = ContextCompat.getColor(ctx, R.color.chip_unselected_stroke);
+            int thinStrokePx = Math.max(1, DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_hairline));
+            int downloadedStrokeColor = DesignTokens.color(ctx, R.color.ds_status_success_stroke);
+            int unavailableStrokeColor = DesignTokens.color(ctx, R.color.ds_status_danger_stroke);
+            int neutralStrokeColor = DesignTokens.color(ctx, R.color.ds_border_subtle);
 
             holder.itemView.setScaleX(1.0f);
             holder.itemView.setScaleY(1.0f);
@@ -1414,7 +1414,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 holder.tileShape.setCornerRadii(holder.inactiveRadii);
                 holder.tileShape.setColor(downloadedBgColor);
                 holder.tileShape.setStroke(thinStrokePx, downloadedStrokeColor);
-                holder.tileRipple.setColor(ColorStateList.valueOf(0x00000000));
+                holder.tileRipple.setColor(ColorStateList.valueOf(Color.TRANSPARENT));
                 holder.tvStatus.setText("Скачано");
                 holder.tvStatus.setTextColor(downloadedFgColor);
                 holder.tvEpisodeName.setTextColor(downloadedFgColor);
@@ -1442,7 +1442,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 holder.tileShape.setCornerRadii(holder.inactiveRadii);
                 holder.tileShape.setColor(errorBgColor);
                 holder.tileShape.setStroke(thinStrokePx, unavailableStrokeColor);
-                holder.tileRipple.setColor(ColorStateList.valueOf(0x00000000));
+                holder.tileRipple.setColor(ColorStateList.valueOf(Color.TRANSPARENT));
                 holder.tvStatus.setText("Недоступно");
                 holder.tvStatus.setTextColor(errorColor);
                 holder.tvEpisodeName.setTextColor(primaryTextColor);
@@ -1495,7 +1495,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 tileShape = new GradientDrawable();
                 tileShape.setShape(GradientDrawable.RECTANGLE);
                 tileRipple = new RippleDrawable(
-                        ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.dialog_ripple_color)),
+                        ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ds_ripple)),
                         tileShape,
                         null
                 );

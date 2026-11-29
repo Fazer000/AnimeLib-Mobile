@@ -18,8 +18,8 @@
         android:paddingHorizontal="6dp"
         android:paddingVertical="2dp"
         android:text="ASS"
-        android:textColor="#FFFFFF"
-        android:textSize="10sp"
+        android:textColor="@color/ds_text_on_accent"
+        android:textSize="@dimen/ds_text_nano"
         android:textStyle="bold"
         android:layout_marginEnd="12dp" />
 
@@ -31,8 +31,8 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Субтитры"
-        android:textColor="?attr/primaryTextColor"
-        android:textSize="15sp" />
+        android:textColor="?attr/dsTextPrimary"
+        android:textSize="@dimen/ds_text_body_lg" />
 
     <FrameLayout
         android:id="@+id/selectedPill"
@@ -47,7 +47,7 @@
             android:layout_height="16dp"
             android:layout_gravity="center"
             android:src="@drawable/ic_check"
-            app:tint="#FFFFFF"
+            app:tint="@color/ds_icon_on_accent"
             android:contentDescription="Selected"/>
     </FrameLayout>
 

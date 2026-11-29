@@ -42,18 +42,18 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/anixart_import_title"
-                    android:textSize="@dimen/bs_title_text_size"
+                    android:textSize="@dimen/ds_text_title"
                     android:textStyle="bold"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color" />
+                    android:textColor="@color/ds_text_primary" />
 
                 <TextView
                     android:id="@+id/tvImportSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/anixart_import_subtitle"
-                    android:textSize="12sp"
-                    android:textColor="@color/accent_text_color"
+                    android:textSize="@dimen/ds_text_caption"
+                    android:textColor="@color/ds_text_secondary"
                     android:layout_marginTop="1dp" />
 
             </LinearLayout>
@@ -66,7 +66,7 @@
                 android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_close"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:contentDescription="Close" />
 
         </LinearLayout>
@@ -74,8 +74,8 @@
         <!-- Divider line matching design -->
         <View
             android:layout_width="match_parent"
-            android:layout_height="0.5dp"
-            android:background="@color/bs_divider_color"
+            android:layout_height="@dimen/ds_divider_thickness"
+            android:background="@color/ds_divider"
             android:layout_marginTop="6dp"
             android:layout_marginBottom="12dp" />
 
@@ -91,8 +91,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Файл списка"
-                android:textColor="@color/primary_text_color"
-                android:textSize="14sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 android:layout_marginBottom="8dp"
                 android:layout_marginStart="4dp" />
@@ -115,7 +115,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:src="@drawable/ic_file_upload"
-                    app:tint="@color/purple_primary"
+                    app:tint="@color/ds_accent"
                     android:layout_marginEnd="12dp" />
 
                 <LinearLayout
@@ -129,8 +129,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/anixart_import_select_file"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"
                         android:singleLine="true"
                         android:ellipsize="middle" />
@@ -141,8 +141,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="@string/anixart_import_status_ready"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="12sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans" />
                 </LinearLayout>
 
@@ -150,7 +150,7 @@
                     android:layout_width="16dp"
                     android:layout_height="16dp"
                     android:src="@drawable/ic_chevron_right"
-                    app:tint="@color/accent_text_color"
+                    app:tint="@color/ds_text_secondary"
                     android:layout_marginStart="8dp" />
             </LinearLayout>
 
@@ -174,7 +174,7 @@
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:src="@drawable/ic_info"
-                        app:tint="@color/purple_primary"
+                        app:tint="@color/ds_accent"
                         android:layout_marginEnd="8dp" />
 
                     <TextView
@@ -182,16 +182,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Инструкция и требования (FAQ)"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="13.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_sm"
                         android:fontFamily="@font/open_sans_bold" />
 
                 </LinearLayout>
 
                 <View
                     android:layout_width="match_parent"
-                    android:layout_height="0.5dp"
-                    android:background="@color/bs_divider_color"
+                    android:layout_height="@dimen/ds_divider_thickness"
+                    android:background="@color/ds_divider"
                     android:layout_marginTop="10dp"
                     android:layout_marginBottom="10dp" />
 
@@ -208,8 +208,8 @@
                         android:layout_height="20dp"
                         android:background="@drawable/badge_success"
                         android:text="1"
-                        android:textColor="#3CCE7B"
-                        android:textSize="11sp"
+                        android:textColor="@color/ds_status_success_fg"
+                        android:textSize="@dimen/ds_text_micro"
                         android:fontFamily="@font/open_sans_bold"
                         android:gravity="center"
                         android:layout_marginEnd="10dp" />
@@ -219,8 +219,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Файл нужен строго в формате .txt из приложения Anixart."
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
                 </LinearLayout>
 
@@ -237,8 +237,8 @@
                         android:layout_height="20dp"
                         android:background="@drawable/badge_not_found"
                         android:text="2"
-                        android:textColor="#FFB74D"
-                        android:textSize="11sp"
+                        android:textColor="@color/ds_status_warning_fg"
+                        android:textSize="@dimen/ds_text_micro"
                         android:fontFamily="@font/open_sans_bold"
                         android:gravity="center"
                         android:layout_marginEnd="10dp" />
@@ -248,8 +248,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="В настройках экспорта в Anixart необходимо поставить галочку «Оригинальное название»."
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
                 </LinearLayout>
 
@@ -265,8 +265,8 @@
                         android:layout_height="20dp"
                         android:background="@drawable/badge_error"
                         android:text="3"
-                        android:textColor="#FCA5A5"
-                        android:textSize="11sp"
+                        android:textColor="@color/ds_status_danger_fg"
+                        android:textSize="@dimen/ds_text_micro"
                         android:fontFamily="@font/open_sans_bold"
                         android:gravity="center"
                         android:layout_marginEnd="10dp" />
@@ -276,8 +276,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Принимаются только списки «Просмотрено» (статус 24)."
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
                 </LinearLayout>
 
@@ -307,18 +307,18 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Прогресс импорта"
-                        android:textSize="13sp"
+                        android:textSize="@dimen/ds_text_body_sm"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/primary_text_color" />
+                        android:textColor="@color/ds_text_primary" />
 
                     <TextView
                         android:id="@+id/tvImportProgressFraction"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0 / 0"
-                        android:textSize="13sp"
+                        android:textSize="@dimen/ds_text_body_sm"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/secondary_text_color" />
+                        android:textColor="@color/ds_text_secondary" />
                 </LinearLayout>
 
                 <!-- M3 Linear Progress Indicator -->
@@ -347,8 +347,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Добавлено: 0"
-                        android:textColor="#3cce7b"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_status_success_fg"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
 
                     <TextView
@@ -357,8 +357,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:text="Уже в списке: 0"
-                        android:textColor="#2196f3"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_status_info"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
 
                     <TextView
@@ -367,8 +367,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:text="Не найдено: 0"
-                        android:textColor="#ff9b40"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_bookmark_accent"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
 
                     <TextView
@@ -377,8 +377,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:text="Ошибки: 0"
-                        android:textColor="#f3382a"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_status_danger_fg"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
                 </LinearLayout>
 
@@ -406,8 +406,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Обработка тайтла"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="12sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
 
                     <TextView
@@ -417,9 +417,9 @@
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="3dp"
                         android:text="ПОИСК"
-                        android:textSize="10sp"
+                        android:textSize="@dimen/ds_text_nano"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="#FFFFFF"
+                        android:textColor="@color/ds_status_success_fg"
                         android:background="@drawable/badge_success" />
 
                 </LinearLayout>
@@ -430,8 +430,8 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:text="Название тайтла..."
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans_bold"
                     android:maxLines="2"
                     android:ellipsize="end" />
@@ -442,8 +442,8 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="Поиск в базе AnimeLib..."
-                    android:textColor="@color/secondary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_secondary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans" />
 
             </LinearLayout>
@@ -461,8 +461,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Результаты импорта"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans_bold"
                     android:layout_marginBottom="8dp"
                     android:layout_marginStart="4dp" />
@@ -482,7 +482,7 @@
                         android:layout_width="28dp"
                         android:layout_height="28dp"
                         android:src="@drawable/ic_check"
-                        app:tint="#3CCE7B"
+                        app:tint="@color/ds_status_success_fg"
                         android:layout_marginEnd="12dp" />
 
                     <LinearLayout
@@ -495,8 +495,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Все тайтлы обработаны"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="14sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body"
                             android:fontFamily="@font/open_sans_bold" />
 
                         <TextView
@@ -504,8 +504,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="Все записи успешно добавлены в закладки или уже находились в вашем списке."
-                            android:textColor="@color/secondary_text_color"
-                            android:textSize="12sp"
+                            android:textColor="@color/ds_text_secondary"
+                            android:textSize="@dimen/ds_text_caption"
                             android:fontFamily="@font/open_sans" />
 
                     </LinearLayout>
@@ -525,8 +525,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Не удалось импортировать (0):"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="12.5sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold"
                         android:layout_marginBottom="8dp"
                         android:layout_marginStart="4dp" />
@@ -549,13 +549,13 @@
                 android:layout_height="@dimen/button_height_large"
                 android:layout_marginTop="16dp"
                 android:text="@string/anixart_import_start"
-                android:textColor="@color/white_color"
+                android:textColor="@color/ds_text_on_accent"
                 app:icon="@drawable/ic_file_upload"
                 app:iconGravity="textStart"
-                app:iconTint="@color/white_color"
+                app:iconTint="@color/ds_icon_on_accent"
                 android:fontFamily="@font/open_sans_bold"
                 android:enabled="false"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="@dimen/ds_radius_md" />
 
         </LinearLayout>
 

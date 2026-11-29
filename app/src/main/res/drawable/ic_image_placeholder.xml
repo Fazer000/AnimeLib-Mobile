@@ -7,14 +7,14 @@
     <!-- Centered 24x24 thin rounded outlined image placeholder inside 64x64 canvas so centerCrop posters never clip -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="?attr/accentTextColor"
+        android:strokeColor="?attr/dsTextSecondary"
         android:strokeWidth="1.4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M24,21H40C41.66,21 43,22.34 43,24V40C43,41.66 41.66,43 40,43H24C22.34,43 21,41.66 21,40V24C21,22.34 22.34,21 24,21Z" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="?attr/accentTextColor"
+        android:strokeColor="?attr/dsTextSecondary"
         android:strokeWidth="1.4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"

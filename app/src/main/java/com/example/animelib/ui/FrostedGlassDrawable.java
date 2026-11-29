@@ -1,8 +1,10 @@
 package com.example.animelib.ui;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
@@ -20,6 +22,9 @@ import android.view.ViewParent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.example.animelib.R;
+import com.example.animelib.util.DesignTokens;
+
 import java.lang.ref.WeakReference;
 
 /**
@@ -34,11 +39,19 @@ import java.lang.ref.WeakReference;
  */
 public class FrostedGlassDrawable extends Drawable {
 
-    private static final int FALLBACK_BG_NORMAL = 0xBD09090B;
-    private static final int FALLBACK_BG_SELECTED = 0xC8160E28;
-    private static final int TINT_OVERLAY_NORMAL = 0x9409090B;
-    private static final int TINT_OVERLAY_SELECTED = 0xA4160E28;
-    private static final int STROKE_SELECTED_COLOR = 0xFF8852DE; // @color/purple_primary
+    private final int fallbackBgNormal;
+    private final int fallbackBgSelected;
+    private final int tintOverlayNormal;
+    private final int tintOverlaySelected;
+    private final int strokeSelectedColor;
+    private final int strokeTopColor;
+    private final int strokeBottomColor;
+    private final int strokeFallbackColor;
+    private final int sheenTopColor;
+    private final int sheenBottomColor;
+    private final int strokeBaseColor;
+    private final float strokeSelectedWidthPx;
+    private final float strokeNormalWidthPx;
 
     // Оптимизированный AGSL-шейдер оптического матового зернистого стекла (API 33+):
     // - 1x hash32 вместо 2x hash22 (-45% ALU на пиксель)
@@ -155,6 +168,21 @@ public class FrostedGlassDrawable extends Drawable {
         this.grainCellSize = Math.max(1.0f, (float) Math.floor(density * 0.58f + 0.5f));
         this.scatterPx = 4.5f * density;
         this.isSelected = selected;
+
+        Context ctx = hostView.getContext();
+        this.fallbackBgNormal = DesignTokens.color(ctx, R.color.ds_player_glass_fallback_normal);
+        this.fallbackBgSelected = DesignTokens.color(ctx, R.color.ds_player_glass_fallback_selected);
+        this.tintOverlayNormal = DesignTokens.color(ctx, R.color.ds_player_glass_tint_normal);
+        this.tintOverlaySelected = DesignTokens.color(ctx, R.color.ds_player_glass_tint_selected);
+        this.strokeSelectedColor = DesignTokens.color(ctx, R.color.ds_player_glass_stroke_active);
+        this.strokeTopColor = DesignTokens.color(ctx, R.color.ds_player_glass_stroke_top);
+        this.strokeBottomColor = DesignTokens.color(ctx, R.color.ds_player_glass_stroke_bottom);
+        this.strokeFallbackColor = DesignTokens.color(ctx, R.color.ds_player_glass_stroke_fallback);
+        this.strokeBaseColor = DesignTokens.color(ctx, R.color.ds_player_text_primary);
+        this.sheenTopColor = DesignTokens.withAlpha(this.strokeBaseColor, 0.05f);
+        this.sheenBottomColor = DesignTokens.withAlpha(this.strokeBaseColor, 0f);
+        this.strokeSelectedWidthPx = DesignTokens.dimen(ctx, R.dimen.ds_stroke_thin);
+        this.strokeNormalWidthPx = DesignTokens.dimen(ctx, R.dimen.ds_stroke_hairline);
 
         strokePaint.setStyle(Paint.Style.STROKE);
         updateStrokeStyle(0f);
@@ -303,7 +331,7 @@ public class FrostedGlassDrawable extends Drawable {
                 backdropPaint.setAlpha(drawableAlpha);
                 canvas.drawRoundRect(boundsRect, radius, radius, backdropPaint);
 
-                tintPaint.setColor(isSelected ? TINT_OVERLAY_SELECTED : TINT_OVERLAY_NORMAL);
+                tintPaint.setColor(isSelected ? tintOverlaySelected : tintOverlayNormal);
                 tintPaint.setAlpha(scaleAlpha(tintPaint.getAlpha()));
                 canvas.drawRoundRect(boundsRect, radius, radius, tintPaint);
 
@@ -313,7 +341,7 @@ public class FrostedGlassDrawable extends Drawable {
         }
 
         if (!drewLiveBackdrop) {
-            tintPaint.setColor(isSelected ? FALLBACK_BG_SELECTED : FALLBACK_BG_NORMAL);
+            tintPaint.setColor(isSelected ? fallbackBgSelected : fallbackBgNormal);
             tintPaint.setAlpha(scaleAlpha(tintPaint.getAlpha()));
             canvas.drawRoundRect(boundsRect, radius, radius, tintPaint);
             drawSheenAndGrainFallback(canvas, height, radius);
@@ -396,12 +424,18 @@ public class FrostedGlassDrawable extends Drawable {
             }
 
             if (!cachedAgslSelectedValid || cachedAgslSelected != isSelected) {
+                int tintColor = isSelected ? tintOverlaySelected : tintOverlayNormal;
+                shader.setFloatUniform(
+                        "uTintColor",
+                        Color.red(tintColor) / 255f,
+                        Color.green(tintColor) / 255f,
+                        Color.blue(tintColor) / 255f,
+                        Color.alpha(tintColor) / 255f
+                );
                 if (isSelected) {
-                    shader.setFloatUniform("uTintColor", 0.082f, 0.052f, 0.152f, 0.64f);
                     shader.setFloatUniform("uGrainStrength", 0.040f);
                     shader.setFloatUniform("uSheenStrength", 0.034f);
                 } else {
-                    shader.setFloatUniform("uTintColor", 0.035f, 0.035f, 0.042f, 0.58f);
                     shader.setFloatUniform("uGrainStrength", 0.042f);
                     shader.setFloatUniform("uSheenStrength", 0.026f);
                 }
@@ -429,8 +463,8 @@ public class FrostedGlassDrawable extends Drawable {
             sheenPaint.setShader(new LinearGradient(
                     0f, boundsRect.top,
                     0f, boundsRect.top + height * 0.45f,
-                    0x0CFFFFFF,
-                    0x00FFFFFF,
+                    sheenTopColor,
+                    sheenBottomColor,
                     Shader.TileMode.CLAMP
             ));
         }
@@ -460,23 +494,23 @@ public class FrostedGlassDrawable extends Drawable {
 
         if (isSelected) {
             strokePaint.setShader(null);
-            strokePaint.setStrokeWidth(1.0f * density);
-            strokePaint.setColor(STROKE_SELECTED_COLOR);
+            strokePaint.setStrokeWidth(strokeSelectedWidthPx);
+            strokePaint.setColor(strokeSelectedColor);
             strokePaint.setAlpha(drawableAlpha);
         } else {
-            strokePaint.setStrokeWidth(0.55f * density);
-            strokePaint.setColor(0xFFFFFFFF);
+            strokePaint.setStrokeWidth(strokeNormalWidthPx);
+            strokePaint.setColor(strokeBaseColor);
             if (height > 1f) {
                 strokePaint.setShader(new LinearGradient(
                         0f, boundsRect.top,
                         0f, boundsRect.bottom,
-                        0x38FFFFFF,
-                        0x1CFFFFFF,
+                        strokeTopColor,
+                        strokeBottomColor,
                         Shader.TileMode.CLAMP
                 ));
             } else {
                 strokePaint.setShader(null);
-                strokePaint.setColor(0x2EFFFFFF);
+                strokePaint.setColor(strokeFallbackColor);
             }
             strokePaint.setAlpha(drawableAlpha);
         }

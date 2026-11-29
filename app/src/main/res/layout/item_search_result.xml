@@ -9,12 +9,12 @@
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
-    app:cardBackgroundColor="@color/card_bg_color"
-    app:cardCornerRadius="14dp"
+    app:cardBackgroundColor="@color/ds_bg_surface_elevated"
+    app:cardCornerRadius="@dimen/ds_radius_md_plus"
     app:cardElevation="0dp"
     app:cardPreventCornerOverlap="false"
-    app:strokeColor="@color/dialog_input_stroke"
-    app:strokeWidth="0.5dp">
+    app:strokeColor="@color/ds_border_default"
+    app:strokeWidth="@dimen/ds_stroke_hairline">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -48,8 +48,8 @@
                 android:id="@+id/searchItemTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/dialog_text_title"
-                android:textSize="14.5sp"
+                android:textColor="@color/ds_text_strong"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
                 android:textStyle="bold"
                 android:maxLines="2"
@@ -62,8 +62,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
-                android:textColor="@color/dialog_text_muted"
-                android:textSize="11.5sp"
+                android:textColor="@color/ds_text_muted"
+                android:textSize="@dimen/ds_text_micro"
                 android:fontFamily="@font/open_sans"
                 android:maxLines="1"
                 android:ellipsize="end"
@@ -86,8 +86,8 @@
                     android:background="@drawable/bg_search_pill_badge_accent"
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
-                    android:textColor="@color/purple_primary"
-                    android:textSize="10.5sp"
+                    android:textColor="@color/ds_accent"
+                    android:textSize="@dimen/ds_text_nano"
                     android:fontFamily="@font/open_sans_semibold"
                     android:textStyle="bold"
                     android:visibility="gone"
@@ -102,8 +102,8 @@
                     android:background="@drawable/bg_search_pill_badge"
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
-                    android:textColor="@color/dialog_text_muted"
-                    android:textSize="10.5sp"
+                    android:textColor="@color/ds_text_muted"
+                    android:textSize="@dimen/ds_text_nano"
                     android:fontFamily="@font/open_sans"
                     android:visibility="gone"
                     tools:text="Онгоинг"
@@ -117,8 +117,8 @@
                     android:background="@drawable/bg_search_pill_badge"
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
-                    android:textColor="@color/dialog_text_muted"
-                    android:textSize="10.5sp"
+                    android:textColor="@color/ds_text_muted"
+                    android:textSize="@dimen/ds_text_nano"
                     android:fontFamily="@font/open_sans"
                     android:visibility="gone"
                     tools:text="2024"
@@ -138,7 +138,7 @@
                     android:layout_width="13dp"
                     android:layout_height="13dp"
                     android:src="@drawable/ic_star"
-                    app:tint="@color/dt_rating_star"
+                    app:tint="@color/ds_rating_star"
                     android:contentDescription="Рейтинг" />
 
                 <TextView
@@ -146,8 +146,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
-                    android:textColor="@color/dialog_text_title"
-                    android:textSize="13sp"
+                    android:textColor="@color/ds_text_strong"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:fontFamily="@font/open_sans_bold"
                     android:textStyle="bold"
                     tools:text="9.1" />
@@ -158,8 +158,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="4dp"
-                    android:textColor="@color/dialog_text_muted"
-                    android:textSize="11sp"
+                    android:textColor="@color/ds_text_muted"
+                    android:textSize="@dimen/ds_text_micro"
                     android:fontFamily="@font/open_sans"
                     tools:text="(14.2k)" />
 
@@ -168,7 +168,7 @@
                     android:layout_width="16dp"
                     android:layout_height="16dp"
                     android:src="@drawable/ic_chevron_right"
-                    app:tint="@color/dialog_icon_close"
+                    app:tint="@color/ds_icon_secondary"
                     android:alpha="0.7"
                     android:contentDescription="Открыть" />
 

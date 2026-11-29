@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="@color/purple_alpha_25">
+    android:color="@color/ds_ripple_accent">
     <item>
         <shape>
-            <solid android:color="@color/chip_selected_bg" />
-            <corners android:radius="10dp" />
-            <stroke android:width="0.5dp" android:color="@color/chip_selected_stroke" />
+            <solid android:color="@color/ds_accent_container" />
+            <corners android:radius="@dimen/ds_radius_sm_plus" />
+            <stroke
+                android:width="@dimen/ds_stroke_hairline"
+                android:color="@color/ds_accent" />
         </shape>
     </item>
 </ripple>

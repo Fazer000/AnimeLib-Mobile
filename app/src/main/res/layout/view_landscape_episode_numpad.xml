@@ -34,8 +34,8 @@
             android:includeFontPadding="false"
             android:singleLine="true"
             android:text="Поиск серии"
-            android:textColor="@color/player_item_inactive_text"
-            android:textSize="12sp" />
+            android:textColor="@color/ds_player_text_secondary"
+            android:textSize="@dimen/ds_text_caption" />
 
         <TextView
             android:id="@+id/tvNumpadRange"
@@ -46,8 +46,8 @@
             android:fontFamily="@font/open_sans_semibold"
             android:includeFontPadding="false"
             android:singleLine="true"
-            android:textColor="#99CBD5E1"
-            android:textSize="11sp"
+            android:textColor="@color/ds_player_text_dim"
+            android:textSize="@dimen/ds_text_micro"
             android:visibility="gone" />
 
         <ImageButton
@@ -60,7 +60,7 @@
             android:padding="5dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_close"
-            app:tint="@color/player_item_inactive_text" />
+            app:tint="@color/ds_player_text_secondary" />
     </LinearLayout>
 
     <!-- Row 1: 1 2 3 -->
@@ -83,8 +83,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="1"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
 
         <TextView
             android:id="@+id/numpadKey2"
@@ -99,8 +99,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="2"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
 
         <TextView
             android:id="@+id/numpadKey3"
@@ -114,8 +114,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="3"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
     </LinearLayout>
 
     <!-- Row 2: 4 5 6 -->
@@ -138,8 +138,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="4"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
 
         <TextView
             android:id="@+id/numpadKey5"
@@ -154,8 +154,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="5"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
 
         <TextView
             android:id="@+id/numpadKey6"
@@ -169,8 +169,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="6"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
     </LinearLayout>
 
     <!-- Row 3: 7 8 9 -->
@@ -193,8 +193,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="7"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
 
         <TextView
             android:id="@+id/numpadKey8"
@@ -209,8 +209,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="8"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
 
         <TextView
             android:id="@+id/numpadKey9"
@@ -224,8 +224,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="9"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
     </LinearLayout>
 
     <!-- Row 4: Backspace | 0 | Confirm -->
@@ -251,7 +251,7 @@
                 android:layout_gravity="center"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_backspace"
-                app:tint="@color/white_color" />
+                app:tint="@color/ds_player_text_primary" />
         </FrameLayout>
 
         <TextView
@@ -267,8 +267,8 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="0"
-            android:textColor="@color/white_color"
-            android:textSize="16sp" />
+            android:textColor="@color/ds_player_text_primary"
+            android:textSize="@dimen/ds_text_subtitle" />
 
         <FrameLayout
             android:id="@+id/numpadKeyConfirm"
@@ -286,7 +286,7 @@
                 android:layout_gravity="center"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_check"
-                app:tint="@color/white_color" />
+                app:tint="@color/ds_player_text_primary" />
         </FrameLayout>
     </LinearLayout>
 

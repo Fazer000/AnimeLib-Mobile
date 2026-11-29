@@ -190,7 +190,7 @@ public class HorizontalEpisodesAdapter extends RecyclerView.Adapter<HorizontalEp
         if (holder.bookmarkIcon != null) {
             holder.bookmarkIcon.setVisibility(hasBookmark ? android.view.View.VISIBLE : android.view.View.GONE);
             if (hasBookmark) {
-                holder.bookmarkIcon.setColorFilter(ContextCompat.getColor(context, R.color.bookmark_color)); // Красный цвет
+                holder.bookmarkIcon.setColorFilter(ContextCompat.getColor(context, R.color.ds_bookmark_accent));
             }
         }
 
@@ -202,9 +202,9 @@ public class HorizontalEpisodesAdapter extends RecyclerView.Adapter<HorizontalEp
 
         if (isHorizontalInPlayer) {
             if (isCurrentEpisode) {
-                holder.episodeText.setTextColor(ContextCompat.getColor(context, R.color.purple_primary));
+                holder.episodeText.setTextColor(ContextCompat.getColor(context, R.color.ds_accent));
             } else {
-                holder.episodeText.setTextColor(ContextCompat.getColor(context, R.color.player_item_inactive_text));
+                holder.episodeText.setTextColor(ContextCompat.getColor(context, R.color.ds_player_text_secondary));
             }
             if (backdropBlurManager != null) {
                 backdropBlurManager.applyOrUpdateInteractiveGlass(holder.itemView, 12f, isCurrentEpisode);
@@ -215,10 +215,10 @@ public class HorizontalEpisodesAdapter extends RecyclerView.Adapter<HorizontalEp
             }
         } else {
             if (isCurrentEpisode) {
-                holder.episodeText.setTextColor(ContextCompat.getColor(context, R.color.purple_primary));
+                holder.episodeText.setTextColor(ContextCompat.getColor(context, R.color.ds_accent));
                 holder.itemView.setBackgroundResource(R.drawable.player_episode_item_selected);
             } else {
-                holder.episodeText.setTextColor(ContextCompat.getColor(context, R.color.accent_text_color));
+                holder.episodeText.setTextColor(ContextCompat.getColor(context, R.color.ds_text_secondary));
                 holder.itemView.setBackgroundResource(R.drawable.player_episode_item_normal);
             }
         }

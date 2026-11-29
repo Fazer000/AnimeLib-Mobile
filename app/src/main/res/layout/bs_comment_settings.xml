@@ -36,7 +36,7 @@
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:padding="6dp"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:background="@drawable/button_close_background"
                 android:src="@drawable/ic_close"
                 android:scaleType="fitCenter"
@@ -47,17 +47,17 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Настройки комментариев"
-                android:textColor="@color/primary_text_color"
+                android:textColor="@color/ds_text_primary"
                 android:fontFamily="@font/open_sans_bold"
-                android:textSize="@dimen/bs_title_text_size"
+                android:textSize="@dimen/ds_text_title"
                 android:paddingVertical="8dp"
                 android:layout_marginStart="8dp"/>
         </LinearLayout>
 
         <View
             android:layout_width="match_parent"
-            android:layout_height="0.5dp"
-            android:background="@color/bs_divider_color"
+            android:layout_height="@dimen/ds_divider_thickness"
+            android:background="@color/ds_divider"
             android:layout_marginTop="4dp"
             android:layout_marginBottom="12dp"/>
 
@@ -66,8 +66,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Плеер"
-            android:textColor="@color/primary_text_color"
-            android:textSize="14.5sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_body"
             android:fontFamily="@font/open_sans_bold"
             android:layout_marginStart="16dp"
             android:layout_marginTop="4dp"
@@ -95,7 +95,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:src="@drawable/ic_comments"
-                    app:tint="@color/primary_text_color"
+                    app:tint="@color/ds_text_primary"
                     android:layout_marginEnd="14dp"
                     android:contentDescription="Комментарии"/>
 
@@ -109,8 +109,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Отключить комментарии в плеере"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="15.5sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body_lg"
                         android:fontFamily="@font/open_sans_bold"/>
 
                     <TextView
@@ -119,8 +119,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="Скрыть кнопку и панель комментариев в плеере"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="12sp"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans"/>
                 </LinearLayout>
 
@@ -144,8 +144,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Ответы на комментарии"
-            android:textColor="@color/primary_text_color"
-            android:textSize="14.5sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_body"
             android:fontFamily="@font/open_sans_bold"
             android:layout_marginStart="16dp"
             android:layout_marginTop="18dp"
@@ -172,7 +172,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:src="@drawable/ic_down_right_arrow"
-                    app:tint="@color/primary_text_color"
+                    app:tint="@color/ds_text_primary"
                     android:layout_marginEnd="14dp"
                     android:contentDescription="Ответы"/>
 
@@ -181,8 +181,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Отображаемые ответы"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="15.5sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body_lg"
                     android:fontFamily="@font/open_sans_bold"/>
 
                 <!-- Readout Badge -->
@@ -194,8 +194,8 @@
                     android:paddingHorizontal="10dp"
                     android:paddingVertical="5dp"
                     android:text="3 ответа"
-                    android:textColor="@color/purple_primary"
-                    android:textSize="13sp"
+                    android:textColor="@color/ds_accent"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:fontFamily="@font/open_sans_bold"/>
             </LinearLayout>
 
@@ -206,8 +206,8 @@
                 android:layout_marginTop="6dp"
                 android:layout_marginBottom="16dp"
                 android:text="Остальные ответы скрыты под кнопкой «Показать ещё»"
-                android:textColor="@color/accent_text_color"
-                android:textSize="12sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:fontFamily="@font/open_sans"/>
 
             <!-- Material 3 Expressive Slider (Stepped, last division unlimited) -->

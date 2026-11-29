@@ -307,10 +307,10 @@ public class DownloadProgressBottomSheet extends FlexibleBottomSheetDialogFragme
 
         if (!isAdded() || getContext() == null) return;
         Context ctx = requireContext();
-        int purpleColor = ContextCompat.getColor(ctx, R.color.purple_primary);
-        int purpleTrackColor = ContextCompat.getColor(ctx, R.color.purple_alpha_25);
-        int successColor = ContextCompat.getColor(ctx, R.color.downloaded_tag_fg);
-        int accentTextColor = ContextCompat.getColor(ctx, R.color.accent_text_color);
+        int purpleColor = ContextCompat.getColor(ctx, R.color.ds_accent);
+        int purpleTrackColor = ContextCompat.getColor(ctx, R.color.ds_accent_alpha_25);
+        int successColor = ContextCompat.getColor(ctx, R.color.ds_status_success_fg);
+        int accentTextColor = ContextCompat.getColor(ctx, R.color.ds_text_secondary);
 
         if (total == 0) {
             tvProgressHeaderSubtitle.setText("Нет активных скачиваний");
@@ -403,7 +403,7 @@ public class DownloadProgressBottomSheet extends FlexibleBottomSheetDialogFragme
             tvProgressHeaderSubtitle.setText(animeName.isEmpty() ? "Завершено" : animeName);
             if (tvOverallStatus != null) {
                 tvOverallStatus.setText(isAllCompleted ? "Загрузка завершена" : "Завершено с ошибками");
-                tvOverallStatus.setTextColor(isAllCompleted ? successColor : ContextCompat.getColor(ctx, R.color.stop_btn_text));
+                tvOverallStatus.setTextColor(isAllCompleted ? successColor : ContextCompat.getColor(ctx, R.color.ds_status_danger_accent));
             }
             if (btnPauseResumeDownload != null) {
                 btnPauseResumeDownload.setVisibility(View.GONE);
@@ -416,18 +416,18 @@ public class DownloadProgressBottomSheet extends FlexibleBottomSheetDialogFragme
         if (btnStopDownload == null || !isAdded() || getContext() == null) return;
         Context ctx = requireContext();
         if (isActiveDanger) {
-            int dangerText = ContextCompat.getColor(ctx, R.color.stop_btn_text);
+            int dangerText = ContextCompat.getColor(ctx, R.color.ds_status_danger_accent);
             btnStopDownload.setText("Остановить");
-            btnStopDownload.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.stop_btn_bg)));
-            btnStopDownload.setRippleColor(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.stop_btn_stroke)));
+            btnStopDownload.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ds_status_danger_bg)));
+            btnStopDownload.setRippleColor(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ds_status_danger_stroke)));
             btnStopDownload.setTextColor(dangerText);
             btnStopDownload.setIconResource(R.drawable.ic_close);
             btnStopDownload.setIconTint(ColorStateList.valueOf(dangerText));
         } else {
-            int neutralText = ContextCompat.getColor(ctx, R.color.dialog_btn_neutral_text);
+            int neutralText = ContextCompat.getColor(ctx, R.color.ds_text_strong);
             btnStopDownload.setText("Закрыть");
-            btnStopDownload.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.dialog_btn_neutral_bg)));
-            btnStopDownload.setRippleColor(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.dialog_ripple_color)));
+            btnStopDownload.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ds_bg_surface_pressed)));
+            btnStopDownload.setRippleColor(ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ds_ripple)));
             btnStopDownload.setTextColor(neutralText);
             btnStopDownload.setIcon(null);
         }
@@ -491,20 +491,20 @@ public class DownloadProgressBottomSheet extends FlexibleBottomSheetDialogFragme
                 }
 
                 Context context = taskHolder.itemView.getContext();
-                int primaryTextColor = ContextCompat.getColor(context, R.color.primary_text_color);
-                int accentColor = ContextCompat.getColor(context, R.color.accent_text_color);
-                int purpleColor = ContextCompat.getColor(context, R.color.purple_primary);
-                int purpleTrackColor = ContextCompat.getColor(context, R.color.purple_alpha_25);
+                int primaryTextColor = ContextCompat.getColor(context, R.color.ds_text_primary);
+                int accentColor = ContextCompat.getColor(context, R.color.ds_text_secondary);
+                int purpleColor = ContextCompat.getColor(context, R.color.ds_accent);
+                int purpleTrackColor = ContextCompat.getColor(context, R.color.ds_accent_alpha_25);
 
-                int activeBg = ContextCompat.getColor(context, R.color.popup_item_selected_bg);
-                int idleBg = ContextCompat.getColor(context, R.color.dialog_card_bg);
-                int neutralStroke = ContextCompat.getColor(context, R.color.chip_unselected_stroke);
-                int successBg = ContextCompat.getColor(context, R.color.downloaded_tag_bg);
-                int successFg = ContextCompat.getColor(context, R.color.downloaded_tag_fg);
-                int successStroke = ContextCompat.getColor(context, R.color.downloaded_tag_stroke);
-                int errorBg = ContextCompat.getColor(context, R.color.stop_btn_bg);
-                int errorFg = ContextCompat.getColor(context, R.color.stop_btn_text);
-                int errorStroke = ContextCompat.getColor(context, R.color.stop_btn_stroke);
+                int activeBg = ContextCompat.getColor(context, R.color.ds_accent_selection_bg);
+                int idleBg = ContextCompat.getColor(context, R.color.ds_bg_surface_tinted);
+                int neutralStroke = ContextCompat.getColor(context, R.color.ds_border_default);
+                int successBg = ContextCompat.getColor(context, R.color.ds_status_success_bg);
+                int successFg = ContextCompat.getColor(context, R.color.ds_status_success_fg);
+                int successStroke = ContextCompat.getColor(context, R.color.ds_status_success_stroke);
+                int errorBg = ContextCompat.getColor(context, R.color.ds_status_danger_bg);
+                int errorFg = ContextCompat.getColor(context, R.color.ds_status_danger_accent);
+                int errorStroke = ContextCompat.getColor(context, R.color.ds_status_danger_stroke);
 
                 if (taskHolder.itemContainer != null) {
                     taskHolder.itemContainer.setBackground(null);

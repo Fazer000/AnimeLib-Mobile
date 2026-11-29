@@ -15,6 +15,7 @@ import androidx.media3.ui.CaptionStyleCompat;
 
 import com.example.animelib.R;
 import com.example.animelib.models.EpisodeResponse;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.FlexibleBottomSheetDialog;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
@@ -42,10 +43,10 @@ public class SubtitlesBottomSheet extends FlexibleBottomSheetDialog {
     private boolean subtitlesEnabled;
     private String currentFormat; // "ass", "vtt", "auto"
     private float selectedTextSize = 18f;
-    private int selectedTextColor = 0xFFFFFFFF;
-    private int selectedBgColor = 0x00000000;
+    private int selectedTextColor;
+    private int selectedBgColor;
     private int selectedEdgeType = CaptionStyleCompat.EDGE_TYPE_OUTLINE;
-    private int selectedEdgeColor = 0xFF000000;
+    private int selectedEdgeColor;
 
     private final List<EpisodeResponse.SubtitleData> availableSubtitles;
     private final OnSubtitlesToggledListener toggledListener;
@@ -77,6 +78,9 @@ public class SubtitlesBottomSheet extends FlexibleBottomSheetDialog {
         this.availableSubtitles = availableSubtitles;
         this.toggledListener = toggledListener;
         this.formatListener = formatListener;
+        this.selectedTextColor = DesignTokens.color(context, R.color.ds_subtitle_text_white);
+        this.selectedBgColor = DesignTokens.color(context, R.color.ds_subtitle_bg_none);
+        this.selectedEdgeColor = DesignTokens.color(context, R.color.ds_subtitle_edge_black);
     }
 
     public void setStyleSettings(float textSize, int textColor, int bgColor, int edgeType, int edgeColor,
@@ -212,15 +216,23 @@ public class SubtitlesBottomSheet extends FlexibleBottomSheetDialog {
         if (chipSize26 != null) chipSize26.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextSize = 26f; notifyStyleChanged(); } });
 
         // Setup color chip listeners
-        if (chipColorWhite != null) chipColorWhite.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextColor = 0xFFFFFFFF; notifyStyleChanged(); } });
-        if (chipColorYellow != null) chipColorYellow.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextColor = 0xFFFFEB3B; notifyStyleChanged(); } });
-        if (chipColorCyan != null) chipColorCyan.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextColor = 0xFF00E5FF; notifyStyleChanged(); } });
-        if (chipColorGreen != null) chipColorGreen.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextColor = 0xFF76FF03; notifyStyleChanged(); } });
+        final Context ctx = getContext();
+        final int colorWhite = DesignTokens.color(ctx, R.color.ds_subtitle_text_white);
+        final int colorYellow = DesignTokens.color(ctx, R.color.ds_subtitle_text_yellow);
+        final int colorCyan = DesignTokens.color(ctx, R.color.ds_subtitle_text_cyan);
+        final int colorGreen = DesignTokens.color(ctx, R.color.ds_subtitle_text_green);
+        if (chipColorWhite != null) chipColorWhite.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextColor = colorWhite; notifyStyleChanged(); } });
+        if (chipColorYellow != null) chipColorYellow.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextColor = colorYellow; notifyStyleChanged(); } });
+        if (chipColorCyan != null) chipColorCyan.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextColor = colorCyan; notifyStyleChanged(); } });
+        if (chipColorGreen != null) chipColorGreen.setOnClickListener(v -> { if (!isAssSelected()) { selectedTextColor = colorGreen; notifyStyleChanged(); } });
 
         // Setup background chip listeners
-        if (chipBgNone != null) chipBgNone.setOnClickListener(v -> { if (!isAssSelected()) { selectedBgColor = 0x00000000; notifyStyleChanged(); } });
-        if (chipBgTranslucent != null) chipBgTranslucent.setOnClickListener(v -> { if (!isAssSelected()) { selectedBgColor = 0x80000000; notifyStyleChanged(); } });
-        if (chipBgBlack != null) chipBgBlack.setOnClickListener(v -> { if (!isAssSelected()) { selectedBgColor = 0xFF000000; notifyStyleChanged(); } });
+        final int bgNone = DesignTokens.color(ctx, R.color.ds_subtitle_bg_none);
+        final int bgTranslucent = DesignTokens.color(ctx, R.color.ds_subtitle_bg_translucent);
+        final int bgBlack = DesignTokens.color(ctx, R.color.ds_subtitle_bg_black);
+        if (chipBgNone != null) chipBgNone.setOnClickListener(v -> { if (!isAssSelected()) { selectedBgColor = bgNone; notifyStyleChanged(); } });
+        if (chipBgTranslucent != null) chipBgTranslucent.setOnClickListener(v -> { if (!isAssSelected()) { selectedBgColor = bgTranslucent; notifyStyleChanged(); } });
+        if (chipBgBlack != null) chipBgBlack.setOnClickListener(v -> { if (!isAssSelected()) { selectedBgColor = bgBlack; notifyStyleChanged(); } });
 
         // Setup edge chip listeners
         if (chipEdgeOutline != null) chipEdgeOutline.setOnClickListener(v -> { if (!isAssSelected()) { selectedEdgeType = CaptionStyleCompat.EDGE_TYPE_OUTLINE; notifyStyleChanged(); } });
@@ -308,7 +320,8 @@ public class SubtitlesBottomSheet extends FlexibleBottomSheetDialog {
             subtitleAssLockBanner.setVisibility(locked ? View.VISIBLE : View.GONE);
         }
         if (subtitleStyleCustomizationContainer != null) {
-            subtitleStyleCustomizationContainer.setAlpha(locked ? 0.38f : 1.0f);
+            float disabledAlpha = DesignTokens.alpha(getContext(), R.dimen.ds_alpha_disabled);
+            subtitleStyleCustomizationContainer.setAlpha(locked ? disabledAlpha : 1.0f);
         }
 
         TextView[] allChips = new TextView[] {
@@ -349,15 +362,16 @@ public class SubtitlesBottomSheet extends FlexibleBottomSheetDialog {
         updateChipState(chipSize26, Math.abs(selectedTextSize - 26f) < 0.5f);
 
         // Text Color Chips
-        updateChipState(chipColorWhite, selectedTextColor == 0xFFFFFFFF);
-        updateChipState(chipColorYellow, selectedTextColor == 0xFFFFEB3B);
-        updateChipState(chipColorCyan, selectedTextColor == 0xFF00E5FF);
-        updateChipState(chipColorGreen, selectedTextColor == 0xFF76FF03);
+        Context ctx = getContext();
+        updateChipState(chipColorWhite, selectedTextColor == DesignTokens.color(ctx, R.color.ds_subtitle_text_white));
+        updateChipState(chipColorYellow, selectedTextColor == DesignTokens.color(ctx, R.color.ds_subtitle_text_yellow));
+        updateChipState(chipColorCyan, selectedTextColor == DesignTokens.color(ctx, R.color.ds_subtitle_text_cyan));
+        updateChipState(chipColorGreen, selectedTextColor == DesignTokens.color(ctx, R.color.ds_subtitle_text_green));
 
         // Background Color Chips
-        updateChipState(chipBgNone, selectedBgColor == 0x00000000);
-        updateChipState(chipBgTranslucent, selectedBgColor == 0x80000000);
-        updateChipState(chipBgBlack, selectedBgColor == 0xFF000000);
+        updateChipState(chipBgNone, selectedBgColor == DesignTokens.color(ctx, R.color.ds_subtitle_bg_none));
+        updateChipState(chipBgTranslucent, selectedBgColor == DesignTokens.color(ctx, R.color.ds_subtitle_bg_translucent));
+        updateChipState(chipBgBlack, selectedBgColor == DesignTokens.color(ctx, R.color.ds_subtitle_bg_black));
 
         // Edge Chips
         updateChipState(chipEdgeOutline, selectedEdgeType == CaptionStyleCompat.EDGE_TYPE_OUTLINE);
@@ -368,7 +382,7 @@ public class SubtitlesBottomSheet extends FlexibleBottomSheetDialog {
     private void updateChipState(TextView chip, boolean isSelected) {
         if (chip == null || getContext() == null) return;
         chip.setBackgroundResource(isSelected ? R.drawable.chip_selected : R.drawable.chip_unselected);
-        chip.setTextColor(ContextCompat.getColor(getContext(), isSelected ? R.color.purple_primary : R.color.primary_text_color));
+        chip.setTextColor(DesignTokens.color(getContext(), isSelected ? R.color.ds_accent : R.color.ds_text_primary));
     }
 
     private void notifyStyleChanged() {

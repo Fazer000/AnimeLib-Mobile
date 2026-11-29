@@ -8,11 +8,11 @@
     android:layout_marginHorizontal="14dp"
     android:layout_marginTop="10dp"
     android:visibility="gone"
-    app:cardBackgroundColor="@color/bs_bg_color"
-    app:cardCornerRadius="22dp"
+    app:cardBackgroundColor="@color/ds_bg_surface"
+    app:cardCornerRadius="@dimen/ds_radius_xl"
     app:cardElevation="8dp"
-    app:strokeColor="@color/bs_divider_color"
-    app:strokeWidth="0.5dp">
+    app:strokeColor="@color/ds_divider"
+    app:strokeWidth="@dimen/ds_stroke_hairline">
 
     <!-- M3 Expressive Segmented Selector -->
     <LinearLayout
@@ -31,11 +31,11 @@
             android:layout_weight="1"
             android:clickable="true"
             android:focusable="true"
-            app:cardBackgroundColor="@color/chip_selected_bg"
+            app:cardBackgroundColor="@color/ds_accent_container"
             app:cardElevation="0dp"
             app:shapeAppearanceOverlay="@style/ShapeAppearance.AnimeLIB.SegmentLeft"
-            app:strokeColor="@color/purple_primary"
-            app:strokeWidth="0.5dp">
+            app:strokeColor="@color/ds_accent"
+            app:strokeWidth="@dimen/ds_stroke_hairline">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -52,7 +52,7 @@
                     android:contentDescription="Выбрано"
                     android:src="@drawable/ic_check"
                     android:visibility="visible"
-                    app:tint="@color/purple_primary" />
+                    app:tint="@color/ds_accent" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -67,8 +67,8 @@
                         android:fontFamily="@font/open_sans_bold"
                         android:includeFontPadding="false"
                         android:text="СНГ"
-                        android:textColor="@color/purple_primary"
-                        android:textSize="12.5sp" />
+                        android:textColor="@color/ds_accent"
+                        android:textSize="@dimen/ds_text_caption" />
 
                     <TextView
                         android:id="@+id/tvBannerCisHost"
@@ -80,8 +80,8 @@
                         android:includeFontPadding="false"
                         android:singleLine="true"
                         android:text="v5.animelib.org"
-                        android:textColor="@color/purple_primary"
-                        android:textSize="10.5sp" />
+                        android:textColor="@color/ds_accent"
+                        android:textSize="@dimen/ds_text_nano" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -95,11 +95,11 @@
             android:layout_weight="1"
             android:clickable="true"
             android:focusable="true"
-            app:cardBackgroundColor="@color/chip_unselected_bg"
+            app:cardBackgroundColor="@color/ds_bg_surface_elevated"
             app:cardElevation="0dp"
             app:shapeAppearanceOverlay="@style/ShapeAppearance.AnimeLIB.SegmentRight"
-            app:strokeColor="@color/chip_unselected_stroke"
-            app:strokeWidth="0.5dp">
+            app:strokeColor="@color/ds_border_default"
+            app:strokeWidth="@dimen/ds_stroke_hairline">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -116,7 +116,7 @@
                     android:contentDescription="Выбрано"
                     android:src="@drawable/ic_check"
                     android:visibility="gone"
-                    app:tint="@color/purple_primary" />
+                    app:tint="@color/ds_accent" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -131,8 +131,8 @@
                         android:fontFamily="@font/open_sans_bold"
                         android:includeFontPadding="false"
                         android:text="Остальные"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="12.5sp" />
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_caption" />
 
                     <TextView
                         android:id="@+id/tvBannerOtherHost"
@@ -144,8 +144,8 @@
                         android:includeFontPadding="false"
                         android:singleLine="true"
                         android:text="animelib.org"
-                        android:textColor="@color/secondary_text_color"
-                        android:textSize="10.5sp" />
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_nano" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

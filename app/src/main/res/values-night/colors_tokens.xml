@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM LAYER 2: SEMANTIC COLOR TOKENS (DARK MODE OVERRIDES)  -->
+    <!-- Only theme-adaptive tokens are overridden here.                     -->
+    <!-- Player HUD (ds_player_*) and domain palettes remain invariant.      -->
+    <!-- =================================================================== -->
+
+    <!-- Surfaces -->
+    <color name="ds_bg_canvas">@color/palette_dark_900</color>
+    <color name="ds_bg_surface">@color/palette_dark_900</color>
+    <color name="ds_bg_toast">@color/palette_dark_800</color>
+    <color name="ds_bg_surface_elevated">@color/palette_dark_800</color>
+    <color name="ds_bg_surface_subtle">@color/palette_dark_850</color>
+    <color name="ds_bg_surface_tinted">@color/palette_dark_800</color>
+    <color name="ds_bg_surface_pressed">@color/palette_dark_800</color>
+    <color name="ds_bg_surface_selected_neutral">@color/palette_dark_700</color>
+    <color name="ds_bg_header">@color/palette_dark_800</color>
+    <color name="ds_bg_alpha_primary">@color/palette_black_alpha_19</color>
+    <color name="ds_bg_scrim">@color/palette_black_alpha_55</color>
+    <color name="ds_bg_overlay_loading">@color/palette_dark_900_alpha_90</color>
+    <color name="ds_bg_close_btn">@color/palette_white_alpha_13</color>
+    <color name="ds_bg_placeholder">@color/palette_dark_800</color>
+    <color name="ds_bg_badge_neutral">@color/palette_dark_550</color>
+    <color name="ds_progress_track">@color/palette_dark_580</color>
+    <color name="ds_elevation_shadow">@color/palette_black_alpha_25</color>
+
+    <!-- Text & Icons -->
+    <color name="ds_text_primary">@color/palette_dark_text_primary</color>
+    <color name="ds_text_strong">@color/palette_white</color>
+    <color name="ds_text_body_dialog">@color/palette_gray_350</color>
+    <color name="ds_text_secondary">@color/palette_dark_text_secondary</color>
+    <color name="ds_text_muted">@color/palette_gray_400</color>
+    <color name="ds_text_hint">@color/palette_gray_500</color>
+    <color name="ds_text_link">@color/palette_blue_300</color>
+    <color name="ds_text_selected_neutral">@color/palette_white</color>
+    <color name="ds_icon_primary">@color/palette_dark_text_primary</color>
+    <color name="ds_icon_secondary">@color/palette_gray_400</color>
+
+    <!-- Borders & Dividers -->
+    <color name="ds_border_default">@color/palette_dark_600</color>
+    <color name="ds_border_subtle">@color/palette_dark_620</color>
+    <color name="ds_border_strong">@color/palette_dark_500</color>
+    <color name="ds_border_alpha">@color/palette_dark_450_alpha_44</color>
+    <color name="ds_divider">@color/palette_dark_650</color>
+
+    <!-- Brand Accent & Interactive States -->
+    <color name="ds_accent_container">@color/palette_purple_950</color>
+    <color name="ds_accent_selection_bg">@color/palette_purple_alpha_22</color>
+    <color name="ds_ripple">@color/palette_white_alpha_20</color>
+    <color name="ds_switch_track_off">@color/palette_dark_520</color>
+    <color name="ds_switch_thumb_off">@color/palette_slate_400</color>
+    <color name="ds_shimmer_base">@color/palette_white_alpha_13</color>
+    <color name="ds_shimmer_highlight">@color/palette_white_alpha_33</color>
+
+    <!-- Semantic Statuses (Dark Mode) -->
+    <color name="ds_status_success_bg">@color/palette_green_950</color>
+    <color name="ds_status_success_stroke">@color/palette_green_800</color>
+    <color name="ds_status_success_fg">@color/palette_green_450</color>
+    <color name="ds_status_success_accent">@color/palette_green_400</color>
+
+    <color name="ds_status_danger_bg">@color/palette_red_900</color>
+    <color name="ds_status_danger_stroke">@color/palette_red_800</color>
+    <color name="ds_status_danger_fg">@color/palette_red_300</color>
+    <color name="ds_status_danger_accent">@color/palette_red_500</color>
+
+    <color name="ds_status_warning_bg">@color/palette_amber_950</color>
+    <color name="ds_status_warning_stroke">@color/palette_amber_700</color>
+    <color name="ds_status_warning_fg">@color/palette_amber_350</color>
+
+    <color name="ds_tag_age_bg">@color/palette_red_950</color>
+    <color name="ds_tag_age_stroke">@color/palette_red_750</color>
+    <color name="ds_tag_age_fg">@color/palette_red_700</color>
+
+    <color name="ds_status_info">@color/palette_blue_550</color>
+    <color name="ds_rating_star">@color/palette_amber_400</color>
+
+    <!-- Comment Votes (Dark Mode) -->
+    <color name="ds_vote_up">@color/palette_green_400</color>
+    <color name="ds_vote_down">@color/palette_red_400</color>
+
+    <!-- Site Brand Headers (Dark mode: unified dark header) -->
+    <color name="ds_site_header_animelib">@color/palette_dark_800</color>
+    <color name="ds_site_header_mangalib">@color/palette_dark_800</color>
+    <color name="ds_site_header_ranobelib">@color/palette_dark_800</color>
+
+    <!-- Splash Logo Accent -->
+    <color name="ds_splash_logo_accent">@color/palette_white</color>
+    <color name="ds_splash_sheen_peak">@color/palette_white_alpha_56</color>
+</resources>

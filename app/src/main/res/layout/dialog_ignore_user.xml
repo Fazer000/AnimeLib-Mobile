@@ -25,7 +25,7 @@
                 android:layout_height="20dp"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_ignore_user"
-                app:tint="@color/dialog_danger_text"
+                app:tint="@color/ds_status_danger_fg"
                 android:contentDescription="Игнор-лист" />
         </FrameLayout>
 
@@ -35,8 +35,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Добавление в игнор-лист"
-            android:textColor="@color/dialog_text_title"
-            android:textSize="18sp"
+            android:textColor="@color/ds_text_strong"
+            android:textSize="@dimen/ds_text_title"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold" />
 
@@ -46,7 +46,7 @@
             android:layout_height="32dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_close"
-            app:tint="@color/dialog_icon_close"
+            app:tint="@color/ds_icon_secondary"
             android:contentDescription="Закрыть"
             android:padding="4dp" />
     </LinearLayout>
@@ -58,8 +58,8 @@
         android:layout_marginTop="16dp"
         android:layout_marginBottom="8dp"
         android:text="Комментарий (необязательно)"
-        android:textColor="@color/dialog_text_muted"
-        android:textSize="13.5sp"
+        android:textColor="@color/ds_text_muted"
+        android:textSize="@dimen/ds_text_body_sm"
         android:fontFamily="@font/open_sans" />
 
     <!-- Comment Input Field -->
@@ -72,9 +72,9 @@
         android:padding="12dp"
         android:background="@drawable/bg_ignore_input"
         android:hint="Позволит вам помнить причину по которой вы добавили пользователя в игнор-лист"
-        android:textColorHint="@color/dialog_text_hint"
-        android:textColor="@color/dialog_text_title"
-        android:textSize="13.5sp"
+        android:textColorHint="@color/ds_text_hint"
+        android:textColor="@color/ds_text_strong"
+        android:textSize="@dimen/ds_text_body_sm"
         android:fontFamily="@font/open_sans"
         android:inputType="textMultiLine"
         android:importantForAutofill="no" />
@@ -105,8 +105,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Что позволяет игнор-лист?"
-                android:textColor="@color/dialog_text_title"
-                android:textSize="15sp"
+                android:textColor="@color/ds_text_strong"
+                android:textSize="@dimen/ds_text_body_lg"
                 android:fontFamily="@font/open_sans_bold"
                 android:textStyle="bold" />
 
@@ -115,7 +115,7 @@
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:src="@drawable/ic_chevron_up"
-                app:tint="@color/dialog_icon_close"
+                app:tint="@color/ds_icon_secondary"
                 android:contentDescription="Свернуть/Развернуть" />
         </LinearLayout>
 
@@ -134,8 +134,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="• Скрывает комментарии этого пользователя"
-                android:textColor="@color/dialog_text_body"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_body_dialog"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans"
                 android:lineSpacingExtra="2dp" />
 
@@ -144,8 +144,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="• Запрещает этому пользователю отвечать на ваши комментарии"
-                android:textColor="@color/dialog_text_body"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_body_dialog"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans"
                 android:lineSpacingExtra="2dp" />
 
@@ -154,8 +154,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="• Запрещает этому пользователю писать вам личные сообщения"
-                android:textColor="@color/dialog_text_body"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_body_dialog"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans"
                 android:lineSpacingExtra="2dp" />
 
@@ -163,8 +163,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="• Запрещает этому пользователю писать в вашей теме или отвечать на ваши посты форума"
-                android:textColor="@color/dialog_text_body"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_body_dialog"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans"
                 android:lineSpacingExtra="2dp" />
         </LinearLayout>
@@ -185,7 +185,7 @@
             android:paddingHorizontal="@dimen/button_padding_horizontal"
             android:paddingVertical="@dimen/button_padding_vertical"
             android:text="@string/btn_cancel"
-            android:textColor="@color/dialog_cancel_text"
+            android:textColor="@color/ds_text_body_dialog"
             android:textSize="@dimen/button_text_size_standard"
             android:fontFamily="@font/open_sans_semibold"
             android:clickable="true"
@@ -200,7 +200,7 @@
             android:paddingHorizontal="@dimen/button_padding_horizontal"
             android:paddingVertical="@dimen/button_padding_vertical"
             android:text="Добавить в игнор"
-            android:textColor="@color/dialog_danger_text"
+            android:textColor="@color/ds_status_danger_fg"
             android:textSize="@dimen/button_text_size_standard"
             android:fontFamily="@font/open_sans_bold"
             android:textStyle="bold"

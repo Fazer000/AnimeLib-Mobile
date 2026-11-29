@@ -37,7 +37,7 @@
                 android:layout_height="22dp"
                 android:layout_gravity="center_vertical"
                 android:src="@drawable/ic_download"
-                app:tint="@color/purple_primary"
+                app:tint="@color/ds_accent"
                 android:contentDescription="@null"
                 android:layout_marginEnd="10dp"
                 android:visibility="gone" />
@@ -53,19 +53,19 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/bs_title_download_progress"
-                    android:textSize="@dimen/bs_title_text_size"
+                    android:textSize="@dimen/ds_text_title"
                     android:textStyle="bold"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color" />
+                    android:textColor="@color/ds_text_primary" />
 
                 <TextView
                     android:id="@+id/tvProgressHeaderSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Загрузка серий..."
-                    android:textSize="12.5sp"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:layout_marginTop="1dp" />
@@ -81,7 +81,7 @@
                 android:padding="7dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_download"
-                app:tint="@color/purple_primary"
+                app:tint="@color/ds_accent"
                 android:contentDescription="Перейти к загрузкам"
                 android:layout_marginEnd="8dp" />
 
@@ -94,7 +94,7 @@
                 android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_close"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:contentDescription="Закрыть" />
 
         </LinearLayout>
@@ -126,9 +126,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Обработано 0 из 0 серий"
-                        android:textSize="14.5sp"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/primary_text_color" />
+                        android:textColor="@color/ds_text_primary" />
 
                     <TextView
                         android:id="@+id/tvOverallStatus"
@@ -136,9 +136,9 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="Загрузка в фоне"
-                        android:textSize="12sp"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold"
-                        android:textColor="@color/purple_primary" />
+                        android:textColor="@color/ds_accent" />
 
                 </LinearLayout>
 
@@ -149,9 +149,9 @@
                     android:minWidth="52dp"
                     android:gravity="center"
                     android:text="0%"
-                    android:textSize="13.5sp"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/purple_primary"
+                    android:textColor="@color/ds_accent"
                     android:background="@drawable/bg_m3_tonal_pill_purple"
                     android:paddingHorizontal="11dp"
                     android:paddingVertical="5dp"
@@ -206,18 +206,18 @@
                 android:elevation="0dp"
                 android:stateListAnimator="@null"
                 android:text="Выбрать серии"
-                android:textColor="@color/purple_primary"
-                android:textSize="13sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans_bold"
                 android:maxLines="1"
-                app:backgroundTint="@color/popup_item_selected_bg"
-                app:rippleColor="@color/purple_alpha_25"
+                app:backgroundTint="@color/ds_accent_selection_bg"
+                app:rippleColor="@color/ds_accent_alpha_25"
                 app:icon="@drawable/ic_download"
-                app:iconTint="@color/purple_primary"
+                app:iconTint="@color/ds_accent"
                 app:iconGravity="textStart"
                 app:iconPadding="6dp"
                 app:iconSize="18dp"
-                app:strokeWidth="0dp"
+                app:strokeWidth="@dimen/ds_stroke_none"
                 app:cornerRadius="@dimen/button_corner_radius" />
 
             <com.google.android.material.button.MaterialButton
@@ -235,14 +235,14 @@
                 android:stateListAnimator="@null"
                 android:contentDescription="Пауза"
                 android:visibility="gone"
-                app:backgroundTint="@color/dialog_btn_neutral_bg"
-                app:rippleColor="@color/dialog_ripple_color"
+                app:backgroundTint="@color/ds_bg_surface_pressed"
+                app:rippleColor="@color/ds_ripple"
                 app:icon="@drawable/ic_pause"
-                app:iconTint="@color/dialog_btn_neutral_text"
+                app:iconTint="@color/ds_text_strong"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
                 app:iconSize="20dp"
-                app:strokeWidth="0dp"
+                app:strokeWidth="@dimen/ds_stroke_none"
                 app:cornerRadius="@dimen/button_corner_radius" />
 
             <com.google.android.material.button.MaterialButton
@@ -257,16 +257,16 @@
                 android:elevation="0dp"
                 android:stateListAnimator="@null"
                 android:text="Закрыть"
-                android:textColor="@color/dialog_btn_neutral_text"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_strong"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans_bold"
                 android:maxLines="1"
-                app:backgroundTint="@color/dialog_btn_neutral_bg"
-                app:rippleColor="@color/dialog_ripple_color"
+                app:backgroundTint="@color/ds_bg_surface_pressed"
+                app:rippleColor="@color/ds_ripple"
                 app:iconGravity="textStart"
                 app:iconPadding="6dp"
                 app:iconSize="18dp"
-                app:strokeWidth="0dp"
+                app:strokeWidth="@dimen/ds_stroke_none"
                 app:cornerRadius="@dimen/button_corner_radius" />
 
         </LinearLayout>

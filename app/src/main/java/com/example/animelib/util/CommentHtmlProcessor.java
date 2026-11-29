@@ -139,19 +139,24 @@ public class CommentHtmlProcessor {
         this.context = context;
         this.density = context.getResources().getDisplayMetrics().density;
         this.primaryTextColor = resolvePrimaryTextColor(context);
-        this.purpleColor = ContextCompat.getColor(context, R.color.purple_primary);
-        this.dp2 = dpToPx(2);
-        this.dp4 = dpToPx(4);
-        this.dp6 = dpToPx(6);
-        this.dp8 = dpToPx(8);
-        this.dp10 = dpToPx(10);
-        this.dp12 = dpToPx(12);
-        this.dp16 = dpToPx(16);
+        this.purpleColor = DesignTokens.color(context, R.color.ds_accent);
+        this.dp2 = DesignTokens.dimenPx(context, R.dimen.ds_space_xxs);
+        this.dp4 = DesignTokens.dimenPx(context, R.dimen.ds_space_xs);
+        this.dp6 = DesignTokens.dimenPx(context, R.dimen.ds_space_xs_plus);
+        this.dp8 = DesignTokens.dimenPx(context, R.dimen.ds_space_sm);
+        this.dp10 = DesignTokens.dimenPx(context, R.dimen.ds_space_sm_plus);
+        this.dp12 = DesignTokens.dimenPx(context, R.dimen.ds_space_md);
+        this.dp16 = DesignTokens.dimenPx(context, R.dimen.ds_space_lg);
     }
 
     public static int resolvePrimaryTextColor(Context context) {
-        if (context == null) return 0xFF1E1B26;
-        return ContextCompat.getColor(context, R.color.primary_text_color);
+        if (context == null) return 0;
+        return DesignTokens.color(context, R.color.ds_text_primary);
+    }
+
+    public static int resolveAccentColor(Context context) {
+        if (context == null) return 0;
+        return DesignTokens.color(context, R.color.ds_accent);
     }
 
     public static String computeSourceKey(String html) {
@@ -569,7 +574,8 @@ public class CommentHtmlProcessor {
                     TextView textView = createTextView(targetContext, resolvedTextColor);
                     textView.setBackgroundResource(R.drawable.code_block_background);
                     textView.setTypeface(Typeface.MONOSPACE);
-                    textView.setTextSize(12);
+                    textView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                            DesignTokens.dimen(targetContext, R.dimen.ds_text_caption));
                     textView.setPadding(dp10, dp8, dp10, dp8);
                     textView.setText(block.text);
                     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -632,7 +638,8 @@ public class CommentHtmlProcessor {
     private TextView createTextView(Context targetContext, int textColor) {
         TextView textView = new TextView(targetContext);
         textView.setTextColor(textColor);
-        textView.setTextSize(13.5f);
+        textView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                DesignTokens.dimen(targetContext, R.dimen.ds_text_body_sm));
         textView.setLineSpacing(dp2 + (density >= 1f ? Math.round(density) : 1), 1.0f);
         textView.setIncludeFontPadding(false);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(

@@ -15,7 +15,7 @@
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:layout_marginStart="4dp"
-        android:background="@color/bs_divider_color"
+        android:background="@color/ds_divider"
         android:visibility="gone" />
 
     <LinearLayout
@@ -41,7 +41,7 @@
                 android:layout_width="13dp"
                 android:layout_height="13dp"
                 android:src="@drawable/ic_pin"
-                app:tint="@color/purple_primary"
+                app:tint="@color/ds_accent"
                 android:layout_marginEnd="5dp"/>
 
             <TextView
@@ -49,8 +49,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Закреплённый комментарий"
-                android:textColor="@color/purple_primary"
-                android:textSize="11.5sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_micro"
                 android:fontFamily="@font/open_sans_bold"/>
         </LinearLayout>
 
@@ -79,8 +79,8 @@
                     android:id="@+id/usernameView"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans_bold"
                     android:maxLines="1"
                     android:ellipsize="end"
@@ -91,8 +91,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:textColor="@color/accent_text_color"
-                    android:textSize="11.5sp"
+                    android:textColor="@color/ds_text_secondary"
+                    android:textSize="@dimen/ds_text_micro"
                     tools:text="11 дней назад" />
             </LinearLayout>
         </LinearLayout>
@@ -110,7 +110,7 @@
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:src="@drawable/ic_down_right_arrow"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_icon_secondary"
                 android:layout_gravity="center_vertical"
                 android:layout_marginEnd="4dp" />
 
@@ -118,8 +118,8 @@
                 android:id="@+id/replyToView"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/accent_text_color"
-                android:textSize="12sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:textStyle="italic"
                 tools:text="kola_tv" />
         </LinearLayout>
@@ -130,8 +130,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:textColor="@color/primary_text_color"
-            android:textSize="13.5sp"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_body_sm"
             android:lineSpacingExtra="3dp"
             android:includeFontPadding="false"
             tools:text="ну я не часто на тайтлах такого типа но мне даже нравится сюжет ни плохой, ждем продолжения" />
@@ -157,8 +157,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="ответить"
-                android:textColor="@color/app_text_brand_button"
-                android:textSize="13sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans_bold"
                 android:paddingStart="0dp"
                 android:paddingEnd="12dp"
@@ -174,8 +174,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:text="жалоба"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="8dp"
                 android:clickable="true"
@@ -190,7 +190,7 @@
                 android:layout_marginStart="4dp"
                 android:padding="8dp"
                 android:src="@drawable/ic_more_vert"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_icon_secondary"
                 android:contentDescription="Options"
                 android:clickable="true"
                 android:focusable="true"
@@ -214,7 +214,7 @@
                     android:layout_height="32dp"
                     android:padding="7dp"
                     android:src="@drawable/ic_vote_up"
-                    app:tint="@color/accent_text_color"
+                    app:tint="@color/ds_icon_secondary"
                     android:clickable="true"
                     android:focusable="true"
                     android:background="?attr/selectableItemBackgroundBorderless"
@@ -225,8 +225,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="2dp"
-                    android:textColor="#4ADE80"
-                    android:textSize="13sp"
+                    android:textColor="@color/ds_status_success_accent"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:fontFamily="@font/open_sans_bold"
                     tools:text="17" />
 
@@ -236,7 +236,7 @@
                     android:layout_height="32dp"
                     android:padding="7dp"
                     android:src="@drawable/ic_vote_down"
-                    app:tint="@color/accent_text_color"
+                    app:tint="@color/ds_icon_secondary"
                     android:clickable="true"
                     android:focusable="true"
                     android:background="?attr/selectableItemBackgroundBorderless"

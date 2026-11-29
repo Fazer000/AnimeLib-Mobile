@@ -106,12 +106,12 @@ public class MainBannerController {
             tvBannerOtherHost.setText(SiteUtils.getDomainHost(SiteUtils.getUrlForSiteAndRegion(siteKey, true)));
         }
 
-        int selectedBg = ContextCompat.getColor(activity, R.color.chip_selected_bg);
-        int selectedStroke = ContextCompat.getColor(activity, R.color.purple_primary);
-        int unselectedBg = ContextCompat.getColor(activity, R.color.chip_unselected_bg);
-        int unselectedStroke = ContextCompat.getColor(activity, R.color.chip_unselected_stroke);
-        int primaryText = ContextCompat.getColor(activity, R.color.primary_text_color);
-        int secondaryText = ContextCompat.getColor(activity, R.color.secondary_text_color);
+        int selectedBg = ContextCompat.getColor(activity, R.color.ds_accent_container);
+        int selectedStroke = ContextCompat.getColor(activity, R.color.ds_accent);
+        int unselectedBg = ContextCompat.getColor(activity, R.color.ds_bg_surface_elevated);
+        int unselectedStroke = ContextCompat.getColor(activity, R.color.ds_border_default);
+        int primaryText = ContextCompat.getColor(activity, R.color.ds_text_primary);
+        int secondaryText = ContextCompat.getColor(activity, R.color.ds_text_secondary);
 
         int selectedStrokePx = Math.max(1, Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, 0.5f, activity.getResources().getDisplayMetrics())));

@@ -140,8 +140,8 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.QualityV
 
         TypedValue primaryColorVal = new TypedValue();
         TypedValue secondaryColorVal = new TypedValue();
-        context.getTheme().resolveAttribute(R.attr.primaryTextColor, primaryColorVal, true);
-        context.getTheme().resolveAttribute(R.attr.secondaryColor, secondaryColorVal, true);
+        context.getTheme().resolveAttribute(R.attr.dsTextPrimary, primaryColorVal, true);
+        context.getTheme().resolveAttribute(R.attr.dsAccent, secondaryColorVal, true);
 
         if (holder.qualityText != null) {
             holder.qualityText.setTextColor(isCurrent ? secondaryColorVal.data : primaryColorVal.data);

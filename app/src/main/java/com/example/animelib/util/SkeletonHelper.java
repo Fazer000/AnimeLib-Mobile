@@ -32,18 +32,15 @@ public class SkeletonHelper {
         private final int baseColor;
         private final int shimmerColor;
 
-        public SkeletonShimmerDrawable(float cornerRadiusDp, boolean isDarkTheme) {
-            float density = android.content.res.Resources.getSystem().getDisplayMetrics().density;
-            this.cornerRadius = cornerRadiusDp * density;
-
-            if (isDarkTheme) {
-                baseColor = 0x22FFFFFF; // ~13% white
-                shimmerColor = 0x55FFFFFF; // ~33% white
-            } else {
-                baseColor = 0x1A000000; // ~10% black
-                shimmerColor = 0x3D000000; // ~24% black
-            }
+        public SkeletonShimmerDrawable(@NonNull android.content.Context context, float cornerRadiusPx) {
+            this.cornerRadius = cornerRadiusPx;
+            this.baseColor = DesignTokens.color(context, R.color.ds_shimmer_base);
+            this.shimmerColor = DesignTokens.color(context, R.color.ds_shimmer_highlight);
             startAnimation();
+        }
+
+        public SkeletonShimmerDrawable(@NonNull android.content.Context context) {
+            this(context, DesignTokens.dimen(context, R.dimen.ds_radius_sm));
         }
 
         private void startAnimation() {
@@ -177,7 +174,7 @@ public class SkeletonHelper {
             return;
         }
 
-        boolean isDark = CustomToast.isDarkTheme(view.getContext());
+        android.content.Context context = view.getContext();
 
         view.setTag(R.id.tag_skeleton_bg, view.getBackground());
         view.setTag(R.id.tag_skeleton_active, true);
@@ -203,7 +200,10 @@ public class SkeletonHelper {
             view.setMinimumWidth(minPx);
         }
 
-        SkeletonShimmerDrawable drawable = new SkeletonShimmerDrawable(cornerRadiusDp, isDark);
+        float cornerRadiusPx = cornerRadiusDp == 8f
+                ? DesignTokens.dimen(context, R.dimen.ds_radius_sm)
+                : cornerRadiusDp * density;
+        SkeletonShimmerDrawable drawable = new SkeletonShimmerDrawable(context, cornerRadiusPx);
         if (!view.isAttachedToWindow()) {
             drawable.stopAnimation();
         }
@@ -258,7 +258,7 @@ public class SkeletonHelper {
             if (origColor instanceof Integer) {
                 tv.setTextColor((Integer) origColor);
             } else {
-                tv.setTextColor(0xFFFFFFFF);
+                tv.setTextColor(DesignTokens.color(tv.getContext(), R.color.ds_text_primary));
             }
             tv.setTag(R.id.tag_skeleton_color, null);
             tv.setText(actualText != null ? actualText : "");
@@ -281,7 +281,7 @@ public class SkeletonHelper {
             view.setAlpha(0.2f);
             view.animate()
                     .alpha(1.0f)
-                    .setDuration(220)
+                    .setDuration(DesignTokens.animDuration(view.getContext(), R.integer.ds_anim_normal))
                     .start();
         } else {
             view.setAlpha(1.0f);

@@ -81,8 +81,8 @@ public class VideoServerAdapter extends RecyclerView.Adapter<VideoServerAdapter.
         Context context = holder.itemView.getContext();
         TypedValue primaryColorVal = new TypedValue();
         TypedValue secondaryColorVal = new TypedValue();
-        context.getTheme().resolveAttribute(R.attr.primaryTextColor, primaryColorVal, true);
-        context.getTheme().resolveAttribute(R.attr.secondaryColor, secondaryColorVal, true);
+        context.getTheme().resolveAttribute(R.attr.dsTextPrimary, primaryColorVal, true);
+        context.getTheme().resolveAttribute(R.attr.dsAccent, secondaryColorVal, true);
 
         holder.serverNameText.setTextColor(isCurrent ? secondaryColorVal.data : primaryColorVal.data);
         holder.itemView.setSelected(isCurrent);

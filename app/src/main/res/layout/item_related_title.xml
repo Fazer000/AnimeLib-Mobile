@@ -7,8 +7,8 @@
     android:layout_marginTop="4dp"
     android:layout_marginBottom="4dp"
     android:foreground="?attr/selectableItemBackground"
-    app:cardBackgroundColor="@color/card_bg_color"
-    app:cardCornerRadius="12dp"
+    app:cardBackgroundColor="@color/ds_bg_surface_elevated"
+    app:cardCornerRadius="@dimen/ds_radius_md"
     app:cardElevation="2dp"
     android:clickable="true"
     android:focusable="true"
@@ -23,13 +23,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:cardElevation="2dp"
-            app:cardCornerRadius="12dp"
-            app:cardBackgroundColor="@color/placeholder_bg">
+            app:cardCornerRadius="@dimen/ds_radius_md"
+            app:cardBackgroundColor="@color/ds_bg_placeholder">
             <ImageView
                 android:id="@+id/coverImage"
                 android:layout_width="90dp"
                 android:layout_height="120dp"
-                android:background="@color/placeholder_bg"
+                android:background="@color/ds_bg_placeholder"
                 android:contentDescription="Cover image"
                 android:scaleType="centerCrop" />
         </androidx.cardview.widget.CardView>
@@ -53,9 +53,9 @@
                     android:id="@+id/relatedTypeText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/app_text_accent_blue"
+                    android:textColor="@color/ds_text_link"
                     android:text="Текст"
-                    android:textSize="12sp" />
+                    android:textSize="@dimen/ds_text_caption" />
 
                 <!-- Название -->
                 <TextView
@@ -66,8 +66,8 @@
                     android:lineSpacingExtra="2dp"
                     android:maxLines="2"
                     android:text="Текст"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="16sp" />
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_subtitle" />
             </LinearLayout>
 
             <!-- Тип и статус -->
@@ -79,8 +79,8 @@
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/accent_text_color"
-                android:textSize="12sp" />
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption" />
 
         </LinearLayout>
     </LinearLayout>

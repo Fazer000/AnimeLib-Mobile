@@ -10,10 +10,10 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 
 import com.example.animelib.R;
+import com.example.animelib.util.DesignTokens;
 
 public class SliderLabelsView extends View {
 
@@ -43,15 +43,13 @@ public class SliderLabelsView extends View {
             tf = ResourcesCompat.getFont(context, R.font.open_sans_bold);
         } catch (Exception ignored) {}
 
-        float density = getResources().getDisplayMetrics().density;
-
-        textPaint.setColor(ContextCompat.getColor(context, R.color.accent_text_color));
-        textPaint.setTextSize(11f * density);
+        textPaint.setColor(DesignTokens.color(context, R.color.ds_text_secondary));
+        textPaint.setTextSize(DesignTokens.dimen(context, R.dimen.ds_text_micro));
         textPaint.setTextAlign(Paint.Align.CENTER);
         if (tf != null) textPaint.setTypeface(tf);
 
-        selectedTextPaint.setColor(ContextCompat.getColor(context, R.color.purple_primary));
-        selectedTextPaint.setTextSize(12f * density);
+        selectedTextPaint.setColor(DesignTokens.color(context, R.color.ds_accent));
+        selectedTextPaint.setTextSize(DesignTokens.dimen(context, R.dimen.ds_text_caption));
         selectedTextPaint.setTextAlign(Paint.Align.CENTER);
         if (tf != null) selectedTextPaint.setTypeface(tf);
     }

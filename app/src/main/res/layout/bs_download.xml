@@ -40,7 +40,7 @@
                 android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_arrow_back"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:contentDescription="Назад"
                 android:visibility="gone"
                 android:layout_marginEnd="10dp" />
@@ -56,19 +56,19 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/bs_title_download"
-                    android:textSize="@dimen/bs_title_text_size"
+                    android:textSize="@dimen/ds_text_title"
                     android:textStyle="bold"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color" />
+                    android:textColor="@color/ds_text_primary" />
 
                 <TextView
                     android:id="@+id/tvSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Озвучка и качество"
-                    android:textSize="12.5sp"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:layout_marginTop="1dp" />
@@ -83,7 +83,7 @@
                 android:padding="7dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_download"
-                app:tint="@color/purple_primary"
+                app:tint="@color/ds_accent"
                 android:contentDescription="Перейти к загрузкам"
                 android:layout_marginEnd="8dp" />
 
@@ -95,7 +95,7 @@
                 android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_close"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:contentDescription="Закрыть" />
 
         </LinearLayout>
@@ -123,7 +123,7 @@
                     android:layout_width="17dp"
                     android:layout_height="17dp"
                     android:src="@drawable/ic_tv"
-                    app:tint="@color/purple_primary"
+                    app:tint="@color/ds_accent"
                     android:contentDescription="@null"
                     android:layout_marginEnd="8dp" />
 
@@ -131,9 +131,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/bs_subtitle_download_player"
-                    android:textSize="14.5sp"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color" />
+                    android:textColor="@color/ds_text_primary" />
 
             </LinearLayout>
 
@@ -152,10 +152,10 @@
                     android:minWidth="72dp"
                     android:gravity="center"
                     android:text="AnimeLib"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/ds_text_body"
                     android:textStyle="bold"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/white_color"
+                    android:textColor="@color/ds_text_on_accent"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:paddingHorizontal="14dp"
@@ -170,10 +170,10 @@
                     android:minWidth="72dp"
                     android:gravity="center"
                     android:text="Kodik"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/ds_text_body"
                     android:textStyle="bold"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:paddingHorizontal="14dp"
@@ -195,7 +195,7 @@
                     android:layout_width="17dp"
                     android:layout_height="17dp"
                     android:src="@drawable/ic_quality"
-                    app:tint="@color/purple_primary"
+                    app:tint="@color/ds_accent"
                     android:contentDescription="@null"
                     android:layout_marginEnd="8dp" />
 
@@ -203,9 +203,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/bs_subtitle_download_quality"
-                    android:textSize="14.5sp"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color" />
+                    android:textColor="@color/ds_text_primary" />
 
             </LinearLayout>
 
@@ -231,10 +231,10 @@
                         android:minWidth="64dp"
                         android:gravity="center"
                         android:text="2160p"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/ds_text_body"
                         android:textStyle="bold"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/primary_text_color"
+                        android:textColor="@color/ds_text_primary"
                         android:paddingHorizontal="12dp"
                         android:clickable="true"
                         android:focusable="true"
@@ -248,10 +248,10 @@
                         android:minWidth="64dp"
                         android:gravity="center"
                         android:text="1080p"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/ds_text_body"
                         android:textStyle="bold"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/white_color"
+                        android:textColor="@color/ds_text_on_accent"
                         android:paddingHorizontal="12dp"
                         android:clickable="true"
                         android:focusable="true"
@@ -264,10 +264,10 @@
                         android:minWidth="64dp"
                         android:gravity="center"
                         android:text="720p"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/ds_text_body"
                         android:textStyle="bold"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/primary_text_color"
+                        android:textColor="@color/ds_text_primary"
                         android:paddingHorizontal="12dp"
                         android:clickable="true"
                         android:focusable="true"
@@ -280,10 +280,10 @@
                         android:minWidth="64dp"
                         android:gravity="center"
                         android:text="480p"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/ds_text_body"
                         android:textStyle="bold"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/primary_text_color"
+                        android:textColor="@color/ds_text_primary"
                         android:paddingHorizontal="12dp"
                         android:clickable="true"
                         android:focusable="true"
@@ -296,10 +296,10 @@
                         android:minWidth="64dp"
                         android:gravity="center"
                         android:text="360p"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/ds_text_body"
                         android:textStyle="bold"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/primary_text_color"
+                        android:textColor="@color/ds_text_primary"
                         android:paddingHorizontal="12dp"
                         android:clickable="true"
                         android:focusable="true" />
@@ -321,7 +321,7 @@
                     android:layout_width="17dp"
                     android:layout_height="17dp"
                     android:src="@drawable/ic_voice"
-                    app:tint="@color/purple_primary"
+                    app:tint="@color/ds_accent"
                     android:contentDescription="@null"
                     android:layout_marginEnd="8dp" />
 
@@ -329,9 +329,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/bs_subtitle_download_voiceovers"
-                    android:textSize="14.5sp"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textColor="@color/primary_text_color" />
+                    android:textColor="@color/ds_text_primary" />
 
             </LinearLayout>
 
@@ -357,17 +357,17 @@
                 android:elevation="0dp"
                 android:stateListAnimator="@null"
                 android:text="Далее"
-                android:textSize="14.5sp"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
-                android:textColor="@color/white_color"
-                app:backgroundTint="@color/purple_primary"
-                app:rippleColor="#38FFFFFF"
-                app:cornerRadius="24dp"
+                android:textColor="@color/ds_text_on_accent"
+                app:backgroundTint="@color/ds_accent"
+                app:rippleColor="@color/ds_ripple_on_dark_strong"
+                app:cornerRadius="@dimen/ds_radius_xxl"
                 app:icon="@drawable/ic_arrow_forward"
                 app:iconSize="18dp"
                 app:iconPadding="8dp"
                 app:iconGravity="textEnd"
-                app:iconTint="@color/white_color" />
+                app:iconTint="@color/ds_icon_on_accent" />
 
         </LinearLayout>
 
@@ -399,16 +399,16 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Выбрано серий"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/primary_text_color" />
+                        android:textColor="@color/ds_text_primary" />
 
                     <ProgressBar
                         android:id="@+id/pbLoading"
                         android:layout_width="18dp"
                         android:layout_height="18dp"
                         android:layout_marginEnd="8dp"
-                        android:indeterminateTint="@color/purple_primary"
+                        android:indeterminateTint="@color/ds_accent"
                         android:visibility="gone" />
 
                     <TextView
@@ -416,9 +416,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0 из 0"
-                        android:textSize="12.5sp"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_bold"
-                        android:textColor="@color/purple_primary"
+                        android:textColor="@color/ds_accent"
                         android:background="@drawable/bg_m3_tonal_pill_purple"
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="4dp" />
@@ -446,9 +446,9 @@
                             android:layout_height="36dp"
                             android:gravity="center"
                             android:text="Выбрать все"
-                            android:textSize="12.5sp"
+                            android:textSize="@dimen/ds_text_caption"
                             android:fontFamily="@font/open_sans_semibold"
-                            android:textColor="@color/primary_text_color"
+                            android:textColor="@color/ds_text_primary"
                             android:background="@drawable/bg_portrait_block_button"
                             android:paddingHorizontal="14dp"
                             android:clickable="true"
@@ -461,9 +461,9 @@
                             android:layout_height="36dp"
                             android:gravity="center"
                             android:text="Снять все"
-                            android:textSize="12.5sp"
+                            android:textSize="@dimen/ds_text_caption"
                             android:fontFamily="@font/open_sans_semibold"
-                            android:textColor="@color/primary_text_color"
+                            android:textColor="@color/ds_text_primary"
                             android:background="@drawable/bg_portrait_block_button"
                             android:paddingHorizontal="14dp"
                             android:clickable="true"
@@ -476,9 +476,9 @@
                             android:layout_height="36dp"
                             android:gravity="center"
                             android:text="Инвертировать"
-                            android:textSize="12.5sp"
+                            android:textSize="@dimen/ds_text_caption"
                             android:fontFamily="@font/open_sans_semibold"
-                            android:textColor="@color/primary_text_color"
+                            android:textColor="@color/ds_text_primary"
                             android:background="@drawable/bg_portrait_block_button"
                             android:paddingHorizontal="14dp"
                             android:clickable="true"
@@ -513,17 +513,17 @@
                 android:elevation="0dp"
                 android:stateListAnimator="@null"
                 android:text="@string/btn_download"
-                android:textSize="14.5sp"
+                android:textSize="@dimen/ds_text_body"
                 android:fontFamily="@font/open_sans_bold"
-                android:textColor="@color/white_color"
-                app:backgroundTint="@color/purple_primary"
-                app:rippleColor="#38FFFFFF"
-                app:cornerRadius="24dp"
+                android:textColor="@color/ds_text_on_accent"
+                app:backgroundTint="@color/ds_accent"
+                app:rippleColor="@color/ds_ripple_on_dark_strong"
+                app:cornerRadius="@dimen/ds_radius_xxl"
                 app:icon="@drawable/ic_download"
                 app:iconSize="18dp"
                 app:iconPadding="8dp"
                 app:iconGravity="textStart"
-                app:iconTint="@color/white_color" />
+                app:iconTint="@color/ds_icon_on_accent" />
 
         </LinearLayout>
 

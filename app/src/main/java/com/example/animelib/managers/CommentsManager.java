@@ -864,7 +864,7 @@ public class CommentsManager {
             return;
         }
         final int primaryTextColor = CommentHtmlProcessor.resolvePrimaryTextColor(context);
-        final int purpleColor = context != null ? ContextCompat.getColor(context, R.color.purple_primary) : 0xFF8B5CF6;
+        final int purpleColor = CommentHtmlProcessor.resolveAccentColor(context);
         final String rawHtml = item.getComment();
         executeCommentWork(() -> {
             try {
@@ -1183,7 +1183,7 @@ public class CommentsManager {
         }
 
         final int primaryTextColor = CommentHtmlProcessor.resolvePrimaryTextColor(context);
-        final int purpleColor = context != null ? ContextCompat.getColor(context, R.color.purple_primary) : 0xFF8B5CF6;
+        final int purpleColor = CommentHtmlProcessor.resolveAccentColor(context);
         final long episodeId = currentEpisode.getId();
         final int savedRepliesLimit = loadSavedRepliesLimit();
 
@@ -2278,7 +2278,7 @@ public class CommentsManager {
         }
 
         final int primaryTextColor = CommentHtmlProcessor.resolvePrimaryTextColor(context);
-        final int purpleColor = context != null ? ContextCompat.getColor(context, R.color.purple_primary) : 0xFF8B5CF6;
+        final int purpleColor = CommentHtmlProcessor.resolveAccentColor(context);
 
         activeCommentsHandle = apiService.fetchEpisodeCommentsAsync(episodeId, commentsSortType, targetPage, true,
                 new ApiService.EpisodeCommentsCallback() {

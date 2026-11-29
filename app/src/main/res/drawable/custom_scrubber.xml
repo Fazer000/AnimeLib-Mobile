@@ -4,43 +4,59 @@
     <item android:state_pressed="true">
         <layer-list>
             <!-- Shadow -->
-            <item android:top="1dp" android:left="1dp">
+            <item
+                android:top="@dimen/ds_stroke_thin"
+                android:left="@dimen/ds_stroke_thin">
                 <shape android:shape="oval">
-                    <solid android:color="?attr/alphaPrimaryColor" />
-                    <size android:width="20dp" android:height="20dp" />
+                    <solid android:color="@color/ds_bg_alpha_primary" />
+                    <size
+                        android:width="@dimen/ds_scrubber_size_pressed"
+                        android:height="@dimen/ds_scrubber_size_pressed" />
                 </shape>
             </item>
             <!-- Main circle -->
-            <item android:bottom="1dp" android:right="1dp">
+            <item
+                android:bottom="@dimen/ds_stroke_thin"
+                android:right="@dimen/ds_stroke_thin">
                 <shape android:shape="oval">
-                    <solid android:color="?attr/primaryColor" />
-                    <size android:width="20dp" android:height="20dp" />
-                    <stroke 
-                        android:width="3dp"
-                        android:color="?attr/secondaryColor" />
+                    <solid android:color="@color/ds_bg_canvas" />
+                    <size
+                        android:width="@dimen/ds_scrubber_size_pressed"
+                        android:height="@dimen/ds_scrubber_size_pressed" />
+                    <stroke
+                        android:width="@dimen/ds_stroke_heavy"
+                        android:color="@color/ds_accent" />
                 </shape>
             </item>
         </layer-list>
     </item>
-    
+
     <!-- Normal state -->
     <item>
         <layer-list>
             <!-- Shadow -->
-            <item android:top="1dp" android:left="1dp">
+            <item
+                android:top="@dimen/ds_stroke_thin"
+                android:left="@dimen/ds_stroke_thin">
                 <shape android:shape="oval">
-                    <solid android:color="?attr/alphaPrimaryColor" />
-                    <size android:width="16dp" android:height="16dp" />
+                    <solid android:color="@color/ds_bg_alpha_primary" />
+                    <size
+                        android:width="@dimen/ds_scrubber_size_normal"
+                        android:height="@dimen/ds_scrubber_size_normal" />
                 </shape>
             </item>
             <!-- Main circle -->
-            <item android:bottom="1dp" android:right="1dp">
+            <item
+                android:bottom="@dimen/ds_stroke_thin"
+                android:right="@dimen/ds_stroke_thin">
                 <shape android:shape="oval">
-                    <solid android:color="?attr/primaryColor" />
-                    <size android:width="16dp" android:height="16dp" />
-                    <stroke 
-                        android:width="2dp"
-                        android:color="?attr/secondaryColor" />
+                    <solid android:color="@color/ds_bg_canvas" />
+                    <size
+                        android:width="@dimen/ds_scrubber_size_normal"
+                        android:height="@dimen/ds_scrubber_size_normal" />
+                    <stroke
+                        android:width="@dimen/ds_stroke_thick"
+                        android:color="@color/ds_accent" />
                 </shape>
             </item>
         </layer-list>

@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM LAYER 2: SEMANTIC COLOR TOKENS (LIGHT MODE DEFAULTS)  -->
+    <!-- Dark mode overrides live in res/values-night/colors_tokens.xml.     -->
+    <!-- =================================================================== -->
+
+    <!-- Surfaces -->
+    <color name="ds_bg_canvas">@color/palette_white</color>
+    <color name="ds_bg_surface">@color/palette_white</color>
+    <color name="ds_bg_toast">@color/palette_white</color>
+    <color name="ds_bg_surface_elevated">@color/palette_gray_100</color>
+    <color name="ds_bg_surface_subtle">@color/palette_gray_50</color>
+    <color name="ds_bg_surface_tinted">@color/palette_black_alpha_07</color>
+    <color name="ds_bg_surface_pressed">@color/palette_gray_200</color>
+    <color name="ds_bg_surface_selected_neutral">@color/palette_slate_200</color>
+    <color name="ds_bg_header">@color/palette_header_animelib_light</color>
+    <color name="ds_bg_alpha_primary">@color/palette_purple_alpha_10</color>
+    <color name="ds_bg_scrim">@color/palette_black_alpha_50</color>
+    <color name="ds_bg_scrim_strong">@color/palette_black_alpha_55</color>
+    <color name="ds_bg_overlay_loading">@color/palette_white_alpha_90</color>
+    <color name="ds_bg_close_btn">@color/palette_black_alpha_10</color>
+    <color name="ds_bg_placeholder">@color/palette_gray_200</color>
+    <color name="ds_bg_preview_frame">@color/palette_slate_700</color>
+    <color name="ds_bg_preview_bar">@color/palette_preview_bar</color>
+    <color name="ds_bg_badge_neutral">@color/palette_purple_500</color>
+    <color name="ds_progress_track">@color/palette_gray_200</color>
+    <color name="ds_shadow_start">@color/palette_black_alpha_10</color>
+    <color name="ds_elevation_shadow">@color/palette_black_alpha_06</color>
+
+    <!-- Text & Icons -->
+    <color name="ds_text_primary">@color/palette_ink_900</color>
+    <color name="ds_text_strong">@color/palette_ink_900</color>
+    <color name="ds_text_body_dialog">@color/palette_gray_500</color>
+    <color name="ds_text_secondary">@color/palette_gray_500</color>
+    <color name="ds_text_muted">@color/palette_gray_500</color>
+    <color name="ds_text_hint">@color/palette_gray_500</color>
+    <color name="ds_text_on_accent">@color/palette_white</color>
+    <color name="ds_text_link">@color/palette_blue_800</color>
+    <color name="ds_text_selected_neutral">@color/palette_gray_800</color>
+    <color name="ds_icon_primary">@color/palette_ink_900</color>
+    <color name="ds_icon_secondary">@color/palette_gray_500</color>
+    <color name="ds_icon_muted">@color/palette_gray_400</color>
+    <color name="ds_icon_on_accent">@color/palette_white</color>
+
+    <!-- Borders & Dividers -->
+    <color name="ds_border_default">@color/palette_gray_200</color>
+    <color name="ds_border_subtle">@color/palette_gray_250</color>
+    <color name="ds_border_strong">@color/palette_gray_200</color>
+    <color name="ds_border_alpha">@color/palette_gray_200_alpha_20</color>
+    <color name="ds_divider">@color/palette_gray_200</color>
+
+    <!-- Brand Accent & Interactive States -->
+    <color name="ds_accent">@color/palette_purple_500</color>
+    <color name="ds_accent_bright">@color/palette_purple_400</color>
+    <color name="ds_accent_container">@color/palette_purple_50</color>
+    <color name="ds_accent_alpha_10">@color/palette_purple_alpha_10</color>
+    <color name="ds_accent_alpha_12">@color/palette_purple_alpha_12</color>
+    <color name="ds_accent_alpha_20">@color/palette_purple_alpha_20</color>
+    <color name="ds_accent_alpha_25">@color/palette_purple_alpha_25</color>
+    <color name="ds_accent_selection_bg">@color/palette_purple_alpha_16</color>
+    <color name="ds_accent_badge_bg">@color/palette_purple_alpha_85</color>
+    <color name="ds_ripple">@color/palette_black_alpha_10</color>
+    <color name="ds_ripple_on_dark">@color/palette_white_alpha_20</color>
+    <color name="ds_ripple_on_dark_strong">@color/palette_white_alpha_22</color>
+    <color name="ds_ripple_accent">@color/palette_purple_alpha_25</color>
+    <color name="ds_ripple_danger">@color/palette_red_450_alpha_25</color>
+    <color name="ds_switch_track_off">@color/palette_gray_200</color>
+    <color name="ds_switch_thumb_off">@color/palette_gray_400</color>
+    <color name="ds_circle_unselected_stroke">@color/palette_slate_400_alpha_30</color>
+    <color name="ds_shimmer_base">@color/palette_black_alpha_10</color>
+    <color name="ds_shimmer_highlight">@color/palette_black_alpha_24</color>
+
+    <!-- Semantic Statuses (Theme-Adaptive) -->
+    <color name="ds_status_success_bg">@color/palette_green_50</color>
+    <color name="ds_status_success_stroke">@color/palette_green_300</color>
+    <color name="ds_status_success_fg">@color/palette_green_700</color>
+    <color name="ds_status_success_accent">@color/palette_green_600</color>
+    <color name="ds_status_success_bar">@color/palette_green_500</color>
+
+    <color name="ds_status_danger_bg">@color/palette_red_100</color>
+    <color name="ds_status_danger_stroke">@color/palette_red_300</color>
+    <color name="ds_status_danger_fg">@color/palette_red_600</color>
+    <color name="ds_status_danger_accent">@color/palette_red_600</color>
+
+    <color name="ds_status_warning_bg">@color/palette_amber_100</color>
+    <color name="ds_status_warning_stroke">@color/palette_amber_300</color>
+    <color name="ds_status_warning_fg">@color/palette_amber_700</color>
+    <color name="ds_status_warning_accent">@color/palette_amber_500</color>
+
+    <color name="ds_tag_age_bg">@color/palette_red_50</color>
+    <color name="ds_tag_age_stroke">@color/palette_red_350</color>
+    <color name="ds_tag_age_fg">@color/palette_red_650</color>
+
+    <color name="ds_status_info">@color/palette_blue_700</color>
+    <color name="ds_tag_3d_end">@color/palette_blue_600</color>
+    <color name="ds_rating_star">@color/palette_amber_600</color>
+    <color name="ds_bookmark_accent">@color/palette_orange_400</color>
+    <color name="ds_favorite_accent">@color/palette_pink_400</color>
+
+    <!-- Comment Votes (Theme-Adaptive) -->
+    <color name="ds_vote_up">@color/palette_green_600</color>
+    <color name="ds_vote_down">@color/palette_red_450</color>
+
+    <!-- Site Brand Headers (Dark mode overrides all 3 to ds_bg_header) -->
+    <color name="ds_site_header_animelib">@color/palette_header_animelib_light</color>
+    <color name="ds_site_header_mangalib">@color/palette_header_mangalib_light</color>
+    <color name="ds_site_header_ranobelib">@color/palette_header_ranobelib_light</color>
+
+    <!-- Splash Logo Accent & Site Brands -->
+    <color name="ds_splash_logo_accent">@color/palette_ink_900</color>
+    <color name="ds_splash_sheen_peak">@color/palette_white_alpha_46</color>
+    <color name="ds_splash_brand_animelib">@color/palette_purple_500</color>
+    <color name="ds_splash_glow_animelib">@color/palette_splash_animelib_glow</color>
+    <color name="ds_splash_brand_mangalib">@color/palette_splash_mangalib</color>
+    <color name="ds_splash_glow_mangalib">@color/palette_splash_mangalib_glow</color>
+    <color name="ds_splash_brand_ranobelib">@color/palette_blue_550</color>
+    <color name="ds_splash_glow_ranobelib">@color/palette_splash_ranobelib_glow</color>
+    <color name="ds_splash_brand_hentailib">@color/palette_splash_hentailib</color>
+    <color name="ds_splash_glow_hentailib">@color/palette_splash_hentailib_glow</color>
+    <color name="ds_splash_brand_slashlib">@color/palette_splash_slashlib</color>
+    <color name="ds_splash_glow_slashlib">@color/palette_splash_slashlib_glow</color>
+
+    <!-- =================================================================== -->
+    <!-- PLAYER HUD TOKENS (ALWAYS-DARK OVER VIDEO — INVARIANT ACROSS THEMES)-->
+    <!-- =================================================================== -->
+    <color name="ds_player_canvas">@color/palette_black</color>
+    <color name="ds_player_glass_bg">@color/palette_glass_bg</color>
+    <color name="ds_player_glass_pill_bg">@color/palette_glass_pill_bg</color>
+    <color name="ds_player_glass_fallback_normal">@color/palette_glass_fallback_normal</color>
+    <color name="ds_player_glass_fallback_selected">@color/palette_glass_fallback_selected</color>
+    <color name="ds_player_glass_tint_normal">@color/palette_glass_tint_normal</color>
+    <color name="ds_player_glass_tint_selected">@color/palette_glass_tint_selected</color>
+    <color name="ds_player_glass_stroke_top">@color/palette_white_alpha_22</color>
+    <color name="ds_player_glass_stroke_bottom">@color/palette_white_alpha_11</color>
+    <color name="ds_player_glass_stroke_fallback">@color/palette_white_alpha_18</color>
+    <color name="ds_player_glass_stroke_inactive">@color/palette_white_alpha_20</color>
+    <color name="ds_player_glass_stroke_active">@color/palette_purple_500</color>
+    <color name="ds_player_key_bg">@color/palette_glass_key_bg</color>
+    <color name="ds_player_key_stroke">@color/palette_glass_key_stroke</color>
+    <color name="ds_rating_pill_bg">@color/palette_rating_pill_bg</color>
+    <color name="ds_rating_pill_stroke">@color/palette_rating_pill_stroke</color>
+
+    <color name="ds_player_text_primary">@color/palette_white</color>
+    <color name="ds_player_text_secondary">@color/palette_slate_300</color>
+    <color name="ds_player_text_muted">@color/palette_white_alpha_63</color>
+    <color name="ds_player_text_dim">@color/palette_slate_300_alpha_60</color>
+    <color name="ds_player_text_soft">@color/palette_gray_300</color>
+
+    <color name="ds_player_track_played">@color/palette_purple_400</color>
+    <color name="ds_player_track_buffered">@color/palette_white_alpha_50</color>
+    <color name="ds_player_track_unplayed">@color/palette_white_alpha_30</color>
+    <color name="ds_player_spinner_track">@color/palette_white_alpha_20</color>
+    <color name="ds_player_gesture_track_bg">@color/palette_slate_300_alpha_25</color>
+    <color name="ds_player_divider">@color/palette_white_alpha_25</color>
+    <color name="ds_player_dot_inactive">@color/palette_white_alpha_31</color>
+    <color name="ds_player_scrim_top">@color/palette_black_alpha_49</color>
+    <color name="ds_player_scrim_bottom">@color/palette_black_alpha_56</color>
+
+    <!-- =================================================================== -->
+    <!-- DOMAIN PALETTES (FRANCHISE MAP & SUBTITLE USER PRESETS)             -->
+    <!-- =================================================================== -->
+    <color name="ds_graph_sequel">@color/palette_purple_400</color>
+    <color name="ds_graph_main">@color/palette_blue_500</color>
+    <color name="ds_graph_side">@color/palette_cyan_500</color>
+    <color name="ds_graph_alternative">@color/palette_green_550</color>
+    <color name="ds_graph_summary">@color/palette_amber_500</color>
+    <color name="ds_graph_default">@color/palette_graph_gray</color>
+    <color name="ds_graph_dimmed">@color/palette_graph_gray_alpha_20</color>
+
+    <color name="ds_subtitle_text_white">@color/palette_white</color>
+    <color name="ds_subtitle_text_yellow">@color/palette_subtitle_yellow</color>
+    <color name="ds_subtitle_text_cyan">@color/palette_subtitle_cyan</color>
+    <color name="ds_subtitle_text_green">@color/palette_subtitle_green</color>
+    <color name="ds_subtitle_bg_none">@color/palette_transparent</color>
+    <color name="ds_subtitle_bg_translucent">@color/palette_black_alpha_50</color>
+    <color name="ds_subtitle_bg_black">@color/palette_black</color>
+    <color name="ds_subtitle_edge_black">@color/palette_black</color>
+</resources>

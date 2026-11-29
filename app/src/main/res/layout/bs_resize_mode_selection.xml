@@ -36,7 +36,7 @@
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:padding="6dp"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:background="@drawable/button_close_background"
                 android:src="@drawable/ic_arrow_back"
                 android:scaleType="fitCenter"
@@ -48,12 +48,12 @@
                 android:layout_weight="1"
                 android:text="@string/bs_title_resize_mode"
                 android:gravity="center_vertical"
-                android:textColor="@color/primary_text_color"
+                android:textColor="@color/ds_text_primary"
                 android:textStyle="bold"
                 android:fontFamily="@font/open_sans_bold"
                 android:paddingVertical="8dp"
                 android:layout_marginStart="8dp"
-                android:textSize="@dimen/bs_title_text_size"/>
+                android:textSize="@dimen/ds_text_title"/>
         </LinearLayout>
 
         <LinearLayout
@@ -100,20 +100,20 @@
                                 android:layout_width="10dp"
                                 android:layout_height="match_parent"
                                 android:layout_alignParentStart="true"
-                                android:background="#161B22" />
+                                android:background="@color/ds_bg_preview_bar" />
 
                             <View
                                 android:layout_width="10dp"
                                 android:layout_height="match_parent"
                                 android:layout_alignParentEnd="true"
-                                android:background="#161B22" />
+                                android:background="@color/ds_bg_preview_bar" />
 
                             <ImageView
                                 android:layout_width="38dp"
                                 android:layout_height="38dp"
                                 android:layout_centerInParent="true"
                                 android:src="@drawable/ic_resize_mode_fit"
-                                app:tint="#FFFFFF" />
+                                app:tint="@color/ds_player_text_primary" />
                         </RelativeLayout>
                     </FrameLayout>
 
@@ -128,8 +128,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="С полями"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="14sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body"
                             android:fontFamily="@font/open_sans_bold" />
 
                         <ImageView
@@ -138,7 +138,7 @@
                             android:layout_height="16dp"
                             android:layout_marginStart="4dp"
                             android:src="@drawable/ic_check"
-                            app:tint="@color/purple_primary"
+                            app:tint="@color/ds_accent"
                             android:visibility="visible" />
                     </LinearLayout>
 
@@ -175,7 +175,7 @@
                                 android:layout_height="38dp"
                                 android:layout_centerInParent="true"
                                 android:src="@drawable/ic_resize_mode_stretch"
-                                app:tint="#FFFFFF" />
+                                app:tint="@color/ds_player_text_primary" />
                         </RelativeLayout>
                     </FrameLayout>
 
@@ -190,8 +190,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Растянуть"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="14sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body"
                             android:fontFamily="@font/open_sans_bold" />
 
                         <ImageView
@@ -200,7 +200,7 @@
                             android:layout_height="16dp"
                             android:layout_marginStart="4dp"
                             android:src="@drawable/ic_check"
-                            app:tint="@color/purple_primary"
+                            app:tint="@color/ds_accent"
                             android:visibility="gone" />
                     </LinearLayout>
 
@@ -263,7 +263,7 @@
                                 android:layout_height="38dp"
                                 android:layout_centerInParent="true"
                                 android:src="@drawable/ic_resize_mode_crop"
-                                app:tint="#FFFFFF" />
+                                app:tint="@color/ds_player_text_primary" />
                         </RelativeLayout>
                     </FrameLayout>
 
@@ -278,8 +278,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Обрезать"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="14sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body"
                             android:fontFamily="@font/open_sans_bold" />
 
                         <ImageView
@@ -288,7 +288,7 @@
                             android:layout_height="16dp"
                             android:layout_marginStart="4dp"
                             android:src="@drawable/ic_check"
-                            app:tint="@color/purple_primary"
+                            app:tint="@color/ds_accent"
                             android:visibility="gone" />
                     </LinearLayout>
 

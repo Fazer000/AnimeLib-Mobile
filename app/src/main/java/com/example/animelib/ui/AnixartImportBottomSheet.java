@@ -1,7 +1,6 @@
 package com.example.animelib.ui;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -19,6 +18,7 @@ import com.example.animelib.api.ApiService;
 import com.example.animelib.managers.AnixartImportManager;
 import com.example.animelib.util.AnixartParser;
 import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.FlexibleBottomSheetDialog;
 import com.example.animelib.util.FloatingBottomSheetUtils;
 import com.google.android.material.button.MaterialButton;
@@ -282,7 +282,7 @@ public class AnixartImportBottomSheet extends FlexibleBottomSheetDialog {
                         if (tvCurrentStateBadge != null) {
                             tvCurrentStateBadge.setText("ПАУЗА 429");
                             tvCurrentStateBadge.setBackgroundResource(R.drawable.badge_not_found);
-                            tvCurrentStateBadge.setTextColor(Color.parseColor("#FFB74D"));
+                            tvCurrentStateBadge.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_warning_fg));
                         }
                     }
                     tvCurrentStatusDetail.setText(message);
@@ -323,31 +323,31 @@ public class AnixartImportBottomSheet extends FlexibleBottomSheetDialog {
             case PROCESSING:
                 tvCurrentStateBadge.setText("ПОИСК");
                 tvCurrentStateBadge.setBackgroundResource(R.drawable.badge_success);
-                tvCurrentStateBadge.setTextColor(Color.parseColor("#FFFFFF"));
+                tvCurrentStateBadge.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_success_fg));
                 tvCurrentStatusDetail.setText("Поиск аниме в базе AnimeLib...");
                 break;
             case ALREADY_EXISTS:
                 tvCurrentStateBadge.setText("В СПИСКЕ");
                 tvCurrentStateBadge.setBackgroundResource(R.drawable.badge_success);
-                tvCurrentStateBadge.setTextColor(Color.parseColor("#FFFFFF"));
+                tvCurrentStateBadge.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_success_fg));
                 tvCurrentStatusDetail.setText("Уже присутствует в списке «Просмотрено»");
                 break;
             case SUCCESS:
                 tvCurrentStateBadge.setText("ДОБАВЛЕНО");
                 tvCurrentStateBadge.setBackgroundResource(R.drawable.badge_success);
-                tvCurrentStateBadge.setTextColor(Color.parseColor("#FFFFFF"));
+                tvCurrentStateBadge.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_success_fg));
                 tvCurrentStatusDetail.setText("Успешно добавлено в закладки!");
                 break;
             case NOT_FOUND:
                 tvCurrentStateBadge.setText("НЕ НАЙДЕНО");
                 tvCurrentStateBadge.setBackgroundResource(R.drawable.badge_not_found);
-                tvCurrentStateBadge.setTextColor(Color.parseColor("#FFB74D"));
+                tvCurrentStateBadge.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_warning_fg));
                 tvCurrentStatusDetail.setText("Не найдено в базе AnimeLib");
                 break;
             case ERROR:
                 tvCurrentStateBadge.setText("ОШИБКА");
                 tvCurrentStateBadge.setBackgroundResource(R.drawable.badge_error);
-                tvCurrentStateBadge.setTextColor(Color.parseColor("#FCA5A5"));
+                tvCurrentStateBadge.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_danger_fg));
                 tvCurrentStatusDetail.setText(item.errorMessage != null ? item.errorMessage : "Ошибка сохранения");
                 break;
             default:
@@ -402,7 +402,7 @@ public class AnixartImportBottomSheet extends FlexibleBottomSheetDialog {
                         if (tvBadge != null) {
                             tvBadge.setText("НЕ НАЙДЕНО");
                             tvBadge.setBackgroundResource(R.drawable.badge_not_found);
-                            tvBadge.setTextColor(Color.parseColor("#FFB74D"));
+                            tvBadge.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_warning_fg));
                         }
                         if (tvReason != null) {
                             tvReason.setText("Тайтл не найден в каталоге AnimeLib");
@@ -411,7 +411,7 @@ public class AnixartImportBottomSheet extends FlexibleBottomSheetDialog {
                         if (tvBadge != null) {
                             tvBadge.setText("ОШИБКА");
                             tvBadge.setBackgroundResource(R.drawable.badge_error);
-                            tvBadge.setTextColor(Color.parseColor("#FCA5A5"));
+                            tvBadge.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_danger_fg));
                         }
                         if (tvReason != null) {
                             tvReason.setText(pItem.errorMessage != null ? pItem.errorMessage : "Ошибка сохранения статуса");
@@ -442,15 +442,15 @@ public class AnixartImportBottomSheet extends FlexibleBottomSheetDialog {
         if (isRunning) {
             btnActionImport.setText(R.string.anixart_import_stop);
             btnActionImport.setIcon(ContextCompat.getDrawable(getContext(), R.drawable.ic_pause));
-            btnActionImport.setBackgroundTintList(ContextCompat.getColorStateList(getContext(), R.color.dialog_danger_bg));
-            btnActionImport.setTextColor(ContextCompat.getColor(getContext(), R.color.dialog_danger_text));
-            btnActionImport.setIconTint(ContextCompat.getColorStateList(getContext(), R.color.dialog_danger_text));
+            btnActionImport.setBackgroundTintList(DesignTokens.colorStateList(getContext(), R.color.ds_status_danger_bg));
+            btnActionImport.setTextColor(DesignTokens.color(getContext(), R.color.ds_status_danger_fg));
+            btnActionImport.setIconTint(DesignTokens.colorStateList(getContext(), R.color.ds_status_danger_fg));
         } else {
             btnActionImport.setText(R.string.anixart_import_start);
             btnActionImport.setIcon(ContextCompat.getDrawable(getContext(), R.drawable.ic_file_upload));
-            btnActionImport.setBackgroundTintList(ContextCompat.getColorStateList(getContext(), R.color.purple_primary));
-            btnActionImport.setTextColor(ContextCompat.getColor(getContext(), R.color.white_color));
-            btnActionImport.setIconTint(ContextCompat.getColorStateList(getContext(), R.color.white_color));
+            btnActionImport.setBackgroundTintList(DesignTokens.colorStateList(getContext(), R.color.ds_accent));
+            btnActionImport.setTextColor(DesignTokens.color(getContext(), R.color.ds_text_on_accent));
+            btnActionImport.setIconTint(DesignTokens.colorStateList(getContext(), R.color.ds_icon_on_accent));
             if (pendingEntries.isEmpty()) {
                 btnActionImport.setEnabled(false);
             }

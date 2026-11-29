@@ -28,8 +28,8 @@
                 android:id="@+id/serverNameText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="?attr/primaryTextColor"
-                android:textSize="15.5sp"
+                android:textColor="?attr/dsTextPrimary"
+                android:textSize="@dimen/ds_text_body_lg"
                 android:fontFamily="@font/open_sans_bold"
                 android:text="Основной"/>
 
@@ -49,7 +49,7 @@
                 android:layout_height="16dp"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_check"
-                app:tint="#FFFFFF"
+                app:tint="@color/ds_icon_on_accent"
                 android:contentDescription="Selected"/>
         </FrameLayout>
 

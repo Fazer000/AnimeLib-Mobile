@@ -20,8 +20,8 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:text="Нет доступных озвучек"
-        android:textColor="@color/secondary_text_color"
-        android:textSize="14sp"
+        android:textColor="@color/ds_text_secondary"
+        android:textSize="@dimen/ds_text_body"
         android:visibility="gone" />
 
 </FrameLayout>

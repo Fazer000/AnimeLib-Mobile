@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM: SPACING SCALE (4dp / 8dp GRID)                       -->
+    <!-- =================================================================== -->
+
+    <dimen name="ds_space_none">0dp</dimen>
+    <dimen name="ds_space_xxs">2dp</dimen>
+    <dimen name="ds_space_xs">4dp</dimen>
+    <dimen name="ds_space_xs_plus">6dp</dimen>
+    <dimen name="ds_space_sm">8dp</dimen>
+    <dimen name="ds_space_sm_plus">10dp</dimen>
+    <dimen name="ds_space_md">12dp</dimen>
+    <dimen name="ds_space_lg">16dp</dimen>
+    <dimen name="ds_space_xl">20dp</dimen>
+    <dimen name="ds_space_xxl">24dp</dimen>
+    <dimen name="ds_space_xxxl">32dp</dimen>
+
+    <!-- Semantic Layout Padding Tokens -->
+    <dimen name="ds_screen_padding">@dimen/ds_space_lg</dimen>
+    <dimen name="ds_sheet_padding">@dimen/ds_space_xl</dimen>
+    <dimen name="ds_card_padding">@dimen/ds_space_md</dimen>
+    <dimen name="ds_card_padding_lg">@dimen/ds_space_lg</dimen>
+    <dimen name="ds_dialog_margin">@dimen/ds_space_sm_plus</dimen>
+</resources>

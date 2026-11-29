@@ -37,7 +37,7 @@
                 android:padding="8dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_refresh"
-                app:tint="@color/primary_text_color"
+                app:tint="@color/ds_text_primary"
                 android:contentDescription="Refresh"
                 android:clickable="true"
                 android:focusable="true" />
@@ -49,7 +49,7 @@
                 android:padding="8dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_close"
-                app:tint="@color/primary_text_color"
+                app:tint="@color/ds_text_primary"
                 android:contentDescription="Close"
                 android:clickable="true"
                 android:focusable="true" />
@@ -83,7 +83,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:gravity="center"
-            android:background="@color/toolbar_header_bg"
+            android:background="@color/ds_bg_header"
             android:padding="24dp"
             android:visibility="gone">
 
@@ -91,7 +91,7 @@
                 android:layout_width="64dp"
                 android:layout_height="64dp"
                 android:src="@drawable/ic_exclamation_mark"
-                app:tint="@color/gray_color"
+                app:tint="@color/ds_text_secondary"
                 android:contentDescription="Error" />
 
             <TextView
@@ -99,8 +99,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="Ошибка загрузки страницы"
-                android:textColor="@color/primary_text_color"
-                android:textSize="16sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_subtitle"
                 android:fontFamily="@font/open_sans_bold" />
 
             <com.google.android.material.button.MaterialButton
@@ -110,13 +110,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="Повторить"
-                android:textColor="@color/purple_primary"
-                android:textSize="13sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_body_sm"
                 app:icon="@drawable/ic_refresh"
-                app:iconTint="@color/purple_primary"
-                app:strokeColor="@color/purple_primary"
-                app:strokeWidth="1dp"
-                app:cornerRadius="12dp" />
+                app:iconTint="@color/ds_accent"
+                app:strokeColor="@color/ds_accent"
+                app:strokeWidth="@dimen/ds_stroke_thin"
+                app:cornerRadius="@dimen/ds_radius_md" />
         </LinearLayout>
     </FrameLayout>
 

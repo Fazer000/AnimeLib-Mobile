@@ -114,8 +114,7 @@ public class ImageLoader {
 
         // Show animated rounded skeleton shimmer while loading
         try {
-            boolean isDark = CustomToast.isDarkTheme(imageView.getContext());
-            SkeletonHelper.SkeletonShimmerDrawable shimmer = new SkeletonHelper.SkeletonShimmerDrawable(8f, isDark);
+            SkeletonHelper.SkeletonShimmerDrawable shimmer = new SkeletonHelper.SkeletonShimmerDrawable(imageView.getContext());
             imageView.setImageDrawable(shimmer);
         } catch (Exception e) {
             imageView.setImageResource(placeholder);
@@ -130,7 +129,10 @@ public class ImageLoader {
                 if (bitmap != null) {
                     imageView.setAlpha(0f);
                     imageView.setImageBitmap(bitmap);
-                    imageView.animate().alpha(1f).setDuration(200).start();
+                    imageView.animate()
+                            .alpha(1f)
+                            .setDuration(DesignTokens.animDuration(imageView.getContext(), com.example.animelib.R.integer.ds_anim_normal))
+                            .start();
                 } else {
                     imageView.setImageResource(placeholder);
                 }

@@ -46,8 +46,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Интерактивная карта"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="18sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_title"
                     android:fontFamily="@font/open_sans_bold" />
 
                 <TextView
@@ -59,8 +59,8 @@
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="2dp"
                     android:text="0 частей"
-                    android:textColor="@android:color/white"
-                    android:textSize="11sp"
+                    android:textColor="@color/ds_text_on_accent"
+                    android:textSize="@dimen/ds_text_micro"
                     android:fontFamily="@font/open_sans_bold" />
             </LinearLayout>
 
@@ -76,7 +76,7 @@
                 android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_close"
-                app:tint="@color/accent_text_color" />
+                app:tint="@color/ds_text_secondary" />
         </RelativeLayout>
 
         <!-- Legend Bar for Connection Curve Colors -->
@@ -102,8 +102,8 @@
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="● Сиквел / Приквел"
-                    android:textColor="#A855F7"
-                    android:textSize="10.5sp"
+                    android:textColor="@color/ds_graph_sequel"
+                    android:textSize="@dimen/ds_text_nano"
                     android:fontFamily="@font/open_sans_bold" />
 
                 <TextView
@@ -114,8 +114,8 @@
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="● Основной сюжет"
-                    android:textColor="#3B82F6"
-                    android:textSize="10.5sp"
+                    android:textColor="@color/ds_graph_main"
+                    android:textSize="@dimen/ds_text_nano"
                     android:fontFamily="@font/open_sans_bold" />
 
                 <TextView
@@ -126,8 +126,8 @@
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="┈ Сайд-стори"
-                    android:textColor="#06B6D4"
-                    android:textSize="10.5sp"
+                    android:textColor="@color/ds_graph_side"
+                    android:textSize="@dimen/ds_text_nano"
                     android:fontFamily="@font/open_sans_bold" />
 
                 <TextView
@@ -137,16 +137,16 @@
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="3dp"
                     android:text="● Рекап"
-                    android:textColor="#F59E0B"
-                    android:textSize="10.5sp"
+                    android:textColor="@color/ds_graph_summary"
+                    android:textSize="@dimen/ds_text_nano"
                     android:fontFamily="@font/open_sans_bold" />
             </LinearLayout>
         </HorizontalScrollView>
 
         <View
             android:layout_width="match_parent"
-            android:layout_height="0.5dp"
-            android:background="@color/chip_unselected_stroke" />
+            android:layout_height="@dimen/ds_divider_thickness"
+            android:background="@color/ds_border_default" />
 
     </LinearLayout>
 
@@ -156,7 +156,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@color/bs_bg_color">
+        android:background="@color/ds_bg_surface">
 
         <com.example.animelib.views.FranchiseMapGraphView
             android:id="@+id/franchiseGraphView"
@@ -168,7 +168,7 @@
             android:id="@+id/mapLoadingOverlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@color/map_loading_overlay_bg"
+            android:background="@color/ds_bg_overlay_loading"
             android:clickable="true"
             android:focusable="true"
             android:visibility="gone">
@@ -190,9 +190,9 @@
                     android:layout_width="44dp"
                     android:layout_height="44dp"
                     android:indeterminate="true"
-                    app:indicatorColor="@color/purple_primary"
+                    app:indicatorColor="@color/ds_accent"
                     app:indicatorSize="40dp"
-                    app:trackThickness="4dp" />
+                    app:trackThickness="@dimen/ds_progress_thickness" />
 
                 <TextView
                     android:id="@+id/tvMapLoadingText"
@@ -206,8 +206,8 @@
                     android:maxWidth="240dp"
                     android:text="Загрузка тайтла…"
                     android:textAlignment="center"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="13.5sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body_sm"
                     android:visibility="gone" />
             </LinearLayout>
         </FrameLayout>
@@ -227,7 +227,7 @@
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:src="@drawable/ic_exclamation_mark"
-                app:tint="@color/secondary_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:layout_marginBottom="10dp" />
 
             <TextView
@@ -235,8 +235,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Не удалось загрузить карту"
-                android:textColor="@color/primary_text_color"
-                android:textSize="15sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body_lg"
                 android:fontFamily="@font/open_sans_bold"
                 android:gravity="center" />
 
@@ -245,8 +245,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="Проверьте соединение с интернетом"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:gravity="center" />
 
             <com.google.android.material.button.MaterialButton
@@ -256,13 +256,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:text="Повторить"
-                android:textColor="@color/purple_primary"
-                android:textSize="13sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_body_sm"
                 app:icon="@drawable/ic_refresh"
-                app:iconTint="@color/purple_primary"
-                app:strokeColor="@color/purple_primary"
-                app:strokeWidth="1dp"
-                app:cornerRadius="12dp" />
+                app:iconTint="@color/ds_accent"
+                app:strokeColor="@color/ds_accent"
+                app:strokeWidth="@dimen/ds_stroke_thin"
+                app:cornerRadius="@dimen/ds_radius_md" />
         </LinearLayout>
 
         <!-- Pinned Watermark: Shikimori API (Frameless in Bottom-Left Corner) -->
@@ -281,7 +281,7 @@
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:src="@drawable/ic_shikimori"
-                app:tint="@color/purple_primary"
+                app:tint="@color/ds_accent"
                 android:contentDescription="Shikimori Icon" />
 
             <TextView
@@ -289,8 +289,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="5dp"
                 android:text="Shikimori API"
-                android:textColor="@color/accent_text_color"
-                android:textSize="10.5sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_nano"
                 android:fontFamily="@font/open_sans_bold"
                 android:letterSpacing="0.04" />
         </LinearLayout>
@@ -302,11 +302,11 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
             android:layout_margin="14dp"
-            app:cardBackgroundColor="@color/card_bg_color"
-            app:cardCornerRadius="12dp"
+            app:cardBackgroundColor="@color/ds_bg_surface_elevated"
+            app:cardCornerRadius="@dimen/ds_radius_md"
             app:cardElevation="6dp"
-            app:strokeColor="@color/chip_unselected_stroke"
-            app:strokeWidth="0.5dp">
+            app:strokeColor="@color/ds_border_default"
+            app:strokeWidth="@dimen/ds_stroke_hairline">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -323,7 +323,7 @@
                     android:contentDescription="Zoom Out"
                     android:padding="6dp"
                     android:src="@drawable/ic_zoom_out"
-                    app:tint="@color/primary_text_color" />
+                    app:tint="@color/ds_text_primary" />
 
                 <TextView
                     android:id="@+id/tvZoomPercentage"
@@ -331,8 +331,8 @@
                     android:layout_height="wrap_content"
                     android:paddingHorizontal="6dp"
                     android:text="75%"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="12sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
                     android:fontFamily="@font/open_sans_bold" />
 
                 <ImageButton
@@ -343,7 +343,7 @@
                     android:contentDescription="Zoom In"
                     android:padding="6dp"
                     android:src="@drawable/ic_zoom_in"
-                    app:tint="@color/primary_text_color" />
+                    app:tint="@color/ds_text_primary" />
 
             </LinearLayout>
 

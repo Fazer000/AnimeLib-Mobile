@@ -11,6 +11,7 @@ import android.widget.TextView;
 
 import com.example.animelib.R;
 import com.example.animelib.models.AnimeInfoResponse;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.ImageLoader;
 import com.example.animelib.util.SkeletonHelper;
 
@@ -798,7 +799,7 @@ public class PlayerAnimeInfoController {
         icon.setShapeAppearanceModel(
                 icon.getShapeAppearanceModel()
                         .toBuilder()
-                        .setAllCornerSizes(dpToPx(context, 8f))
+                        .setAllCornerSizes(DesignTokens.dimen(context, R.dimen.ds_radius_sm))
                         .build()
         );
 
@@ -815,15 +816,15 @@ public class PlayerAnimeInfoController {
 
         TextView tvName = new TextView(context);
         tvName.setText(name);
-        tvName.setTextSize(12f);
+        tvName.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, DesignTokens.dimen(context, R.dimen.ds_text_caption));
         tvName.setTypeface(null, android.graphics.Typeface.BOLD);
-        tvName.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.primary_text_color));
+        tvName.setTextColor(DesignTokens.color(context, R.color.ds_text_primary));
         textCol.addView(tvName);
 
         TextView tvRole = new TextView(context);
         tvRole.setText(role);
-        tvRole.setTextSize(10.5f);
-        tvRole.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.app_text_accent_blue));
+        tvRole.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, DesignTokens.dimen(context, R.dimen.ds_text_nano));
+        tvRole.setTextColor(DesignTokens.color(context, R.color.ds_status_info));
         textCol.addView(tvRole);
 
         card.addView(textCol);
@@ -833,7 +834,7 @@ public class PlayerAnimeInfoController {
     private TextView createInfoBadgeView(Context context, String text, boolean isAgeRestriction) {
         TextView badge = new TextView(context);
         badge.setText(text);
-        badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, DesignTokens.dimen(context, R.dimen.ds_text_caption));
         android.graphics.Typeface tf = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.open_sans);
         if (tf != null) {
             badge.setTypeface(tf, android.graphics.Typeface.NORMAL);
@@ -843,16 +844,16 @@ public class PlayerAnimeInfoController {
         badge.setSingleLine(true);
         badge.setEllipsize(TextUtils.TruncateAt.END);
 
-        int padH = dpToPx(context, 10);
-        int padV = Math.round(dpToPx(context, 5.5f));
+        int padH = DesignTokens.dimenPx(context, R.dimen.ds_space_sm_plus);
+        int padV = DesignTokens.dimenPx(context, R.dimen.ds_space_xs_plus);
         badge.setPadding(padH, padV, padH, padV);
 
         if (isAgeRestriction) {
             badge.setBackgroundResource(R.drawable.bg_anime_info_age_item);
-            badge.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.anime_info_age_text));
+            badge.setTextColor(DesignTokens.color(context, R.color.ds_tag_age_fg));
         } else {
             badge.setBackgroundResource(R.drawable.bg_anime_info_tag_item);
-            badge.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.anime_info_tag_text));
+            badge.setTextColor(DesignTokens.color(context, R.color.ds_text_primary));
         }
 
         com.google.android.material.chip.ChipGroup.LayoutParams lp =

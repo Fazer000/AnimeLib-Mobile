@@ -1168,6 +1168,11 @@ public class VideoPlayerActivity extends AppCompatActivity {
         backdropBlurManager.applyPillGlass(ctrl.findViewById(R.id.timeCodeContainer));
         backdropBlurManager.applyPillGlass(ctrl.findViewById(R.id.openingAnalysisIndicator));
         backdropBlurManager.applyPillGlass(ctrl.findViewById(R.id.currentSegmentBadge));
+        backdropBlurManager.applyInteractivePillGlass(
+                playerUIBinder != null && playerUIBinder.skipSegmentButton != null
+                        ? playerUIBinder.skipSegmentButton
+                        : ctrl.findViewById(R.id.skipSegmentButton)
+        );
         backdropBlurManager.applyRoundedGlass(
                 playerUIBinder != null ? playerUIBinder.landscapeEpisodeNumpadRoot : ctrl.findViewById(R.id.landscapeEpisodeNumpadRoot),
                 16f

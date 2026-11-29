@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/colorControlHighlight">
+    android:color="@color/ds_ripple">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/dialog_card_bg" />
-            <corners android:radius="6dp" />
+            <solid android:color="@color/ds_bg_surface_tinted" />
+            <corners android:radius="@dimen/ds_radius_xs_plus" />
         </shape>
     </item>
 </ripple>

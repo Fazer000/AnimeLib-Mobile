@@ -1,5 +1,6 @@
 package com.example.animelib.util;
 
+import android.content.Context;
 import android.graphics.Typeface;
 import android.text.Editable;
 import android.text.Spannable;
@@ -11,6 +12,8 @@ import android.text.style.StyleSpan;
 import android.text.style.UnderlineSpan;
 import android.text.style.UpdateAppearance;
 import android.widget.EditText;
+
+import com.example.animelib.R;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,17 +27,33 @@ public class CommentFormattingHelper {
     public static class CustomUnderlineSpan extends UnderlineSpan {}
 
     public static class SpoilerSpan extends CharacterStyle implements UpdateAppearance {
+        private final int fgColor;
+        private final int bgColor;
+
+        public SpoilerSpan(Context context) {
+            int accent = DesignTokens.color(context, R.color.ds_bookmark_accent);
+            this.fgColor = accent;
+            this.bgColor = DesignTokens.withAlpha(accent, 0.25f);
+        }
+
         @Override
         public void updateDrawState(TextPaint tp) {
-            tp.bgColor = 0x40FF9B40;
-            tp.setColor(0xFFFF9B40);
+            tp.bgColor = bgColor;
+            tp.setColor(fgColor);
         }
     }
 
     public static class CustomQuoteSpan extends CharacterStyle implements UpdateAppearance {
+        private final int bgColor;
+
+        public CustomQuoteSpan(Context context) {
+            int muted = DesignTokens.color(context, R.color.ds_text_muted);
+            this.bgColor = DesignTokens.withAlpha(muted, 0.125f);
+        }
+
         @Override
         public void updateDrawState(TextPaint tp) {
-            tp.bgColor = 0x20888888;
+            tp.bgColor = bgColor;
             tp.setTextSkewX(-0.25f);
         }
     }
@@ -83,10 +102,10 @@ public class CommentFormattingHelper {
                 toggleStrikethroughSpan(editable, selMin, selMax);
                 break;
             case SPOILER:
-                toggleSpoilerSpan(editable, selMin, selMax);
+                toggleSpoilerSpan(editText.getContext(), editable, selMin, selMax);
                 break;
             case QUOTE:
-                toggleQuoteSpan(editable, selMin, selMax);
+                toggleQuoteSpan(editText.getContext(), editable, selMin, selMax);
                 break;
         }
 
@@ -136,25 +155,25 @@ public class CommentFormattingHelper {
         }
     }
 
-    private static void toggleSpoilerSpan(Editable editable, int start, int end) {
+    private static void toggleSpoilerSpan(Context context, Editable editable, int start, int end) {
         SpoilerSpan[] spans = editable.getSpans(start, end, SpoilerSpan.class);
         if (spans != null && spans.length > 0) {
             for (SpoilerSpan span : spans) {
                 editable.removeSpan(span);
             }
         } else {
-            editable.setSpan(new SpoilerSpan(), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            editable.setSpan(new SpoilerSpan(context), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
 
-    private static void toggleQuoteSpan(Editable editable, int start, int end) {
+    private static void toggleQuoteSpan(Context context, Editable editable, int start, int end) {
         CustomQuoteSpan[] spans = editable.getSpans(start, end, CustomQuoteSpan.class);
         if (spans != null && spans.length > 0) {
             for (CustomQuoteSpan span : spans) {
                 editable.removeSpan(span);
             }
         } else {
-            editable.setSpan(new CustomQuoteSpan(), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            editable.setSpan(new CustomQuoteSpan(context), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
 

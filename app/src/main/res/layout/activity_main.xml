@@ -7,7 +7,7 @@
 
     <com.example.animelib.ui.WebViewSwipeRefreshLayout
         android:id="@+id/swipeRefreshLayout"
-        android:background="?attr/statusBarColor"
+        android:background="?attr/dsHeader"
         android:fitsSystemWindows="true"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -54,10 +54,10 @@
                 android:indeterminate="false"
                 android:max="100"
                 android:visibility="gone"
-                app:indicatorColor="?attr/secondaryColor"
+                app:indicatorColor="?attr/dsAccent"
                 app:trackColor="@android:color/transparent"
-                app:trackCornerRadius="2dp"
-                app:trackThickness="2.5dp" />
+                app:trackCornerRadius="@dimen/ds_radius_xxs"
+                app:trackThickness="@dimen/ds_progress_thickness_sm" />
 
             <include
                 layout="@layout/view_url_top_banner" />
@@ -67,7 +67,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:fitsSystemWindows="true"
-                android:background="?attr/alphaPrimaryColor"
+                android:background="@color/ds_bg_alpha_primary"
                 android:visibility="gone">
 
                 <com.google.android.material.progressindicator.CircularProgressIndicator
@@ -76,7 +76,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fitsSystemWindows="true"
-                    app:trackCornerRadius="20dp"
+                    app:trackCornerRadius="@dimen/ds_radius_xl"
                     android:layout_gravity="center"
                     android:indeterminate="true"
                     android:visibility="gone" />
@@ -106,7 +106,7 @@
         android:id="@+id/webSplashScreenOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/bs_bg_color"
+        android:background="@color/ds_bg_surface"
         android:clickable="true"
         android:focusable="true"
         android:elevation="64dp"
@@ -142,8 +142,8 @@
                 android:fontFamily="@font/open_sans_semibold"
                 android:letterSpacing="0.02"
                 android:text="@string/web_splash_loading_hint"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="12.5sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:visibility="invisible" />
 
         </FrameLayout>

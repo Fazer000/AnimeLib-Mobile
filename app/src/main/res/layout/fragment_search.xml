@@ -5,7 +5,7 @@
     android:id="@+id/searchRootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#8C000000"
+    android:background="@color/ds_bg_scrim_strong"
     android:clickable="true"
     android:focusable="true">
 
@@ -18,10 +18,10 @@
         android:layout_marginHorizontal="14dp"
         android:layout_marginTop="16dp"
         android:layout_marginBottom="16dp"
-        app:cardCornerRadius="20dp"
+        app:cardCornerRadius="@dimen/ds_radius_xl"
         app:cardElevation="12dp"
         app:cardMaxElevation="12dp"
-        app:cardBackgroundColor="@color/bs_bg_color"
+        app:cardBackgroundColor="@color/ds_bg_surface"
         android:clickable="true"
         android:focusable="true">
 
@@ -62,8 +62,8 @@
                         android:fontFamily="@font/open_sans_bold"
                         android:letterSpacing="0.01"
                         android:text="Быстрый поиск"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="@dimen/bs_title_text_size"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_title"
                         android:textStyle="bold" />
 
                     <TextView
@@ -72,8 +72,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
                         android:text="Каталог аниме • AnimeLib"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="11.5sp" />
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_micro" />
                 </LinearLayout>
 
                 <ImageButton
@@ -85,7 +85,7 @@
                     android:padding="7dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_close"
-                    app:tint="@color/accent_text_color" />
+                    app:tint="@color/ds_text_secondary" />
 
             </LinearLayout>
 
@@ -107,7 +107,7 @@
                     app:tabGravity="fill"
                     app:tabIndicator="@drawable/bg_segmented_tab_indicator"
                     app:tabIndicatorAnimationMode="elastic"
-                    app:tabIndicatorColor="@color/purple_primary"
+                    app:tabIndicatorColor="@color/ds_accent"
                     app:tabIndicatorFullWidth="true"
                     app:tabIndicatorGravity="stretch"
                     app:tabIndicatorHeight="38dp"
@@ -117,8 +117,8 @@
                     app:tabRippleColor="@null"
                     app:tabBackground="@drawable/bg_segmented_tab_ripple"
                     app:tabUnboundedRipple="false"
-                    app:tabSelectedTextColor="@color/white_color"
-                    app:tabTextColor="@color/primary_text_color" />
+                    app:tabSelectedTextColor="@color/ds_text_on_accent"
+                    app:tabTextColor="@color/ds_text_primary" />
             </FrameLayout>
 
             <!-- Search Input Bar (matching bs_voiceovers.xml filter bar) -->
@@ -143,7 +143,7 @@
                         android:layout_height="17dp"
                         android:contentDescription="Поиск"
                         android:src="@drawable/ic_search"
-                        app:tint="@color/accent_text_color" />
+                        app:tint="@color/ds_text_secondary" />
 
                     <EditText
                         android:id="@+id/searchInput"
@@ -158,9 +158,9 @@
                         android:maxLines="1"
                         android:paddingStart="10dp"
                         android:paddingEnd="6dp"
-                        android:textColor="@color/primary_text_color"
-                        android:textColorHint="@color/accent_text_color"
-                        android:textSize="13.5sp" />
+                        android:textColor="@color/ds_text_primary"
+                        android:textColorHint="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body_sm" />
 
                     <ImageButton
                         android:id="@+id/clearButton"
@@ -172,7 +172,7 @@
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_close"
                         android:visibility="gone"
-                        app:tint="@color/accent_text_color" />
+                        app:tint="@color/ds_text_secondary" />
 
                 </LinearLayout>
             </LinearLayout>
@@ -180,8 +180,8 @@
             <!-- Thin divider under search bar -->
             <View
                 android:layout_width="match_parent"
-                android:layout_height="0.5dp"
-                android:background="@color/bs_divider_color" />
+                android:layout_height="@dimen/ds_divider_thickness"
+                android:background="@color/ds_divider" />
 
             <!-- Content Area: Results / Empty / No Results / Loading -->
             <FrameLayout
@@ -222,7 +222,7 @@
                             android:layout_height="26dp"
                             android:layout_gravity="center"
                             android:src="@drawable/ic_search"
-                            app:tint="@color/purple_primary"
+                            app:tint="@color/ds_accent"
                             android:contentDescription="Поиск" />
                     </FrameLayout>
 
@@ -233,8 +233,8 @@
                         android:layout_marginTop="12dp"
                         android:fontFamily="@font/open_sans_bold"
                         android:text="Поиск по каталогу"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="16sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_subtitle"
                         android:textStyle="bold" />
 
                     <TextView
@@ -246,8 +246,8 @@
                         android:fontFamily="@font/open_sans"
                         android:gravity="center"
                         android:text="Введите название аниме на русском или английском языке"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="12.5sp" />
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_caption" />
 
                     <!-- M3 Expressive Grouped Tips (same style as bs_settings / bs_anixart_import) -->
                     <LinearLayout
@@ -278,7 +278,7 @@
                                     android:layout_gravity="center"
                                     android:contentDescription="Клик"
                                     android:src="@drawable/ic_link"
-                                    app:tint="@color/purple_primary" />
+                                    app:tint="@color/ds_accent" />
                             </FrameLayout>
 
                             <LinearLayout
@@ -293,8 +293,8 @@
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/open_sans_bold"
                                     android:text="Открыть страницу тайтла"
-                                    android:textColor="@color/primary_text_color"
-                                    android:textSize="13sp"
+                                    android:textColor="@color/ds_text_primary"
+                                    android:textSize="@dimen/ds_text_body_sm"
                                     android:textStyle="bold" />
 
                                 <TextView
@@ -303,8 +303,8 @@
                                     android:layout_marginTop="1dp"
                                     android:fontFamily="@font/open_sans"
                                     android:text="Обычное нажатие по карточке в списке"
-                                    android:textColor="@color/accent_text_color"
-                                    android:textSize="11.5sp" />
+                                    android:textColor="@color/ds_text_secondary"
+                                    android:textSize="@dimen/ds_text_micro" />
                             </LinearLayout>
                         </LinearLayout>
 
@@ -331,7 +331,7 @@
                                     android:layout_gravity="center"
                                     android:contentDescription="Плеер"
                                     android:src="@drawable/ic_play"
-                                    app:tint="@color/purple_primary" />
+                                    app:tint="@color/ds_accent" />
                             </FrameLayout>
 
                             <LinearLayout
@@ -346,8 +346,8 @@
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/open_sans_bold"
                                     android:text="Мгновенный запуск плеера"
-                                    android:textColor="@color/primary_text_color"
-                                    android:textSize="13sp"
+                                    android:textColor="@color/ds_text_primary"
+                                    android:textSize="@dimen/ds_text_body_sm"
                                     android:textStyle="bold" />
 
                                 <TextView
@@ -356,8 +356,8 @@
                                     android:layout_marginTop="1dp"
                                     android:fontFamily="@font/open_sans"
                                     android:text="Удерживайте карточку аниме для просмотра"
-                                    android:textColor="@color/accent_text_color"
-                                    android:textSize="11.5sp" />
+                                    android:textColor="@color/ds_text_secondary"
+                                    android:textSize="@dimen/ds_text_micro" />
                             </LinearLayout>
                         </LinearLayout>
 
@@ -385,7 +385,7 @@
                             android:layout_height="26dp"
                             android:layout_gravity="center"
                             android:src="@drawable/ic_search"
-                            app:tint="@color/accent_text_color"
+                            app:tint="@color/ds_text_secondary"
                             android:contentDescription="Ничего не найдено" />
                     </FrameLayout>
 
@@ -394,10 +394,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Ничего не найдено"
-                        android:textSize="16sp"
+                        android:textSize="@dimen/ds_text_subtitle"
                         android:fontFamily="@font/open_sans_bold"
                         android:textStyle="bold"
-                        android:textColor="@color/primary_text_color"
+                        android:textColor="@color/ds_text_primary"
                         android:layout_marginTop="12dp" />
 
                     <TextView
@@ -405,9 +405,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Попробуйте изменить запрос или проверить написание"
-                        android:textSize="12.5sp"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans"
-                        android:textColor="@color/accent_text_color"
+                        android:textColor="@color/ds_text_secondary"
                         android:gravity="center"
                         android:layout_marginTop="4dp" />
 
@@ -420,24 +420,24 @@
                     android:layout_height="match_parent"
                     android:orientation="vertical"
                     android:gravity="center"
-                    android:background="@color/bs_bg_color"
+                    android:background="@color/ds_bg_surface"
                     android:visibility="gone">
 
                     <com.google.android.material.progressindicator.CircularProgressIndicator
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
+                        android:layout_width="@dimen/ds_progress_size_lg"
+                        android:layout_height="@dimen/ds_progress_size_lg"
                         android:indeterminate="true"
-                        app:indicatorColor="@color/purple_primary"
-                        app:trackCornerRadius="8dp"
-                        app:trackThickness="4dp" />
+                        app:indicatorColor="@color/ds_accent"
+                        app:trackCornerRadius="@dimen/ds_radius_sm"
+                        app:trackThickness="@dimen/ds_progress_thickness" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Идёт поиск..."
-                        android:textSize="12.5sp"
+                        android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold"
-                        android:textColor="@color/accent_text_color"
+                        android:textColor="@color/ds_text_secondary"
                         android:layout_marginTop="12dp" />
                 </LinearLayout>
 

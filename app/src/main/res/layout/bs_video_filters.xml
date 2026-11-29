@@ -36,7 +36,7 @@
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:padding="6dp"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:background="@drawable/button_close_background"
                 android:src="@drawable/ic_arrow_back"
                 android:scaleType="fitCenter"
@@ -47,11 +47,11 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Фильтры изображения"
-                android:textColor="@color/primary_text_color"
+                android:textColor="@color/ds_text_primary"
                 android:textStyle="bold"
                 android:fontFamily="@font/open_sans_bold"
                 android:paddingVertical="8dp"
-                android:textSize="@dimen/bs_title_text_size"
+                android:textSize="@dimen/ds_text_title"
                 android:layout_marginStart="8dp"/>
 
             <TextView
@@ -59,8 +59,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Сброс"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="12sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption"
                 android:fontFamily="@font/open_sans_bold"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="5dp"
@@ -89,18 +89,18 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Яркость"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:fontFamily="@font/open_sans_semibold"
-                    android:textSize="15sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <TextView
                     android:id="@+id/tvBrightnessValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="0%"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/ds_text_body"/>
             </LinearLayout>
 
             <com.example.animelib.views.ExpressiveSlider
@@ -128,18 +128,18 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Контрастность"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:fontFamily="@font/open_sans_semibold"
-                    android:textSize="15sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <TextView
                     android:id="@+id/tvContrastValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="100%"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/ds_text_body"/>
             </LinearLayout>
 
             <com.example.animelib.views.ExpressiveSlider
@@ -167,18 +167,18 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Насыщенность"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:fontFamily="@font/open_sans_semibold"
-                    android:textSize="15sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <TextView
                     android:id="@+id/tvSaturationValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="100%"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/ds_text_body"/>
             </LinearLayout>
 
             <com.example.animelib.views.ExpressiveSlider
@@ -206,18 +206,18 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Гамма"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:fontFamily="@font/open_sans_semibold"
-                    android:textSize="15sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <TextView
                     android:id="@+id/tvGammaValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="1.00"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/ds_text_body"/>
             </LinearLayout>
 
             <com.example.animelib.views.ExpressiveSlider
@@ -245,18 +245,18 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Оттенок"
-                    android:textColor="@color/primary_text_color"
+                    android:textColor="@color/ds_text_primary"
                     android:fontFamily="@font/open_sans_semibold"
-                    android:textSize="15sp"/>
+                    android:textSize="@dimen/ds_text_body_lg"/>
 
                 <TextView
                     android:id="@+id/tvHueValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="0°"
-                    android:textColor="@color/accent_text_color"
+                    android:textColor="@color/ds_text_secondary"
                     android:fontFamily="@font/open_sans_bold"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/ds_text_body"/>
             </LinearLayout>
 
             <com.example.animelib.views.ExpressiveSlider

@@ -35,8 +35,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Хронология"
-                android:textColor="@color/primary_text_color"
-                android:textSize="18sp"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_title"
                 android:fontFamily="@font/open_sans_bold" />
 
             <TextView
@@ -48,8 +48,8 @@
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="3dp"
                 android:text="0 элементов"
-                android:textColor="@android:color/white"
-                android:textSize="11sp"
+                android:textColor="@color/ds_text_on_accent"
+                android:textSize="@dimen/ds_text_micro"
                 android:fontFamily="@font/open_sans_bold" />
         </LinearLayout>
 
@@ -63,7 +63,7 @@
             android:contentDescription="Close"
             android:padding="4dp"
             android:src="@drawable/ic_close"
-            app:tint="@color/accent_text_color" />
+            app:tint="@color/ds_text_secondary" />
     </RelativeLayout>
 
     <!-- Control bar with sort button styled like comments -->
@@ -91,7 +91,7 @@
                 android:layout_width="15dp"
                 android:layout_height="15dp"
                 android:src="@drawable/ic_sort_arrows"
-                app:tint="@color/accent_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:contentDescription="Sort" />
 
             <TextView
@@ -100,16 +100,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:text="Хронологически"
-                android:textColor="@color/accent_text_color"
-                android:textSize="13sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_body_sm"
                 android:fontFamily="@font/open_sans_bold" />
         </LinearLayout>
     </RelativeLayout>
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="0.5dp"
-        android:background="@color/chip_unselected_stroke" />
+        android:layout_height="@dimen/ds_divider_thickness"
+        android:background="@color/ds_border_default" />
 
     <!-- RecyclerView for list -->
     <FrameLayout
@@ -131,7 +131,7 @@
             android:layout_height="36dp"
             android:layout_gravity="center"
             android:indeterminate="true"
-            app:indicatorColor="@color/purple_primary"
+            app:indicatorColor="@color/ds_accent"
             app:indicatorSize="36dp"
             android:visibility="gone" />
 
@@ -142,8 +142,8 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:text="Не удалось загрузить хронологию"
-            android:textColor="@color/secondary_text_color"
-            android:textSize="14sp"
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_body"
             android:visibility="gone" />
     </FrameLayout>
 

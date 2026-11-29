@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- =================================================================== -->
+    <!-- DESIGN SYSTEM: TEXT APPEARANCE STYLES                               -->
+    <!-- =================================================================== -->
+
+    <style name="TextAppearance.DS" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">@font/open_sans</item>
+        <item name="fontFamily">@font/open_sans</item>
+        <item name="android:textColor">@color/ds_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.DS.Display" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_display</item>
+        <item name="android:fontFamily">@font/open_sans_bold</item>
+        <item name="fontFamily">@font/open_sans_bold</item>
+    </style>
+
+    <style name="TextAppearance.DS.Headline" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_headline</item>
+        <item name="android:fontFamily">@font/open_sans_bold</item>
+        <item name="fontFamily">@font/open_sans_bold</item>
+    </style>
+
+    <style name="TextAppearance.DS.Title" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_title</item>
+        <item name="android:fontFamily">@font/open_sans_bold</item>
+        <item name="fontFamily">@font/open_sans_bold</item>
+        <item name="android:textColor">@color/ds_text_strong</item>
+    </style>
+
+    <style name="TextAppearance.DS.Subtitle" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_subtitle</item>
+        <item name="android:fontFamily">@font/open_sans_semibold</item>
+        <item name="fontFamily">@font/open_sans_semibold</item>
+    </style>
+
+    <style name="TextAppearance.DS.BodyLarge" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_body_lg</item>
+    </style>
+
+    <style name="TextAppearance.DS.Body" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_body</item>
+    </style>
+
+    <style name="TextAppearance.DS.BodyBold" parent="TextAppearance.DS.Body">
+        <item name="android:fontFamily">@font/open_sans_semibold</item>
+        <item name="fontFamily">@font/open_sans_semibold</item>
+    </style>
+
+    <style name="TextAppearance.DS.BodySmall" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_body_sm</item>
+        <item name="android:textColor">@color/ds_text_secondary</item>
+    </style>
+
+    <style name="TextAppearance.DS.Caption" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_caption</item>
+        <item name="android:textColor">@color/ds_text_secondary</item>
+    </style>
+
+    <style name="TextAppearance.DS.CaptionBold" parent="TextAppearance.DS.Caption">
+        <item name="android:fontFamily">@font/open_sans_semibold</item>
+        <item name="fontFamily">@font/open_sans_semibold</item>
+    </style>
+
+    <style name="TextAppearance.DS.Micro" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_micro</item>
+    </style>
+
+    <style name="TextAppearance.DS.Button" parent="TextAppearance.DS">
+        <item name="android:textSize">@dimen/ds_text_body_lg</item>
+        <item name="android:fontFamily">@font/open_sans_semibold</item>
+        <item name="fontFamily">@font/open_sans_semibold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="textAllCaps">false</item>
+    </style>
+
+    <!-- Search Tab Text Appearance -->
+    <style name="SearchTabTextAppearance" parent="TextAppearance.Design.Tab">
+        <item name="android:fontFamily">@font/open_sans_semibold</item>
+        <item name="fontFamily">@font/open_sans_semibold</item>
+        <item name="android:textSize">@dimen/ds_text_body</item>
+        <item name="textAllCaps">false</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+</resources>

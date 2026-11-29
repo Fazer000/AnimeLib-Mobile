@@ -4,8 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="false"
-    app:cardCornerRadius="20dp"
-    app:cardBackgroundColor="@color/bs_bg_color"
+    app:cardCornerRadius="@dimen/ds_radius_xl"
+    app:cardBackgroundColor="@color/ds_bg_surface"
     app:cardElevation="20dp">
 
     <LinearLayout
@@ -15,8 +15,8 @@
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="@color/bs_bg_color"
-            app:cardCornerRadius="20dp"
+            app:cardBackgroundColor="@color/ds_bg_surface"
+            app:cardCornerRadius="@dimen/ds_radius_xl"
             app:cardElevation="0dp">
             <TextView
                 android:layout_width="match_parent"
@@ -24,9 +24,9 @@
                 android:padding="12dp"
                 android:layout_marginStart="24dp"
                 android:text="Информация об аниме"
-                android:textColor="@color/primary_text_color"
+                android:textColor="@color/ds_text_primary"
                 android:fontFamily="@font/open_sans_bold"
-                android:textSize="17sp" />
+                android:textSize="@dimen/ds_text_title" />
         </androidx.cardview.widget.CardView>
         <!-- Контент без скролла -->
         <LinearLayout
@@ -42,9 +42,9 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="220dp"
                 android:layout_height="match_parent"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="@dimen/ds_radius_lg"
                 app:cardElevation="12dp"
-                app:cardBackgroundColor="@color/card_bg_color">
+                app:cardBackgroundColor="@color/ds_bg_surface_elevated">
 
                 <FrameLayout
                     android:layout_width="match_parent"
@@ -75,8 +75,8 @@
                     android:id="@+id/animeInfoTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/primary_text_color"
-                    android:textSize="22sp"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_headline"
                     android:fontFamily="@font/open_sans_bold"
                     android:letterSpacing="0.01"
                     android:maxLines="2"
@@ -88,8 +88,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:textColor="@color/accent_text_color"
-                    android:textSize="14sp"
+                    android:textColor="@color/ds_text_secondary"
+                    android:textSize="@dimen/ds_text_body"
                     android:fontFamily="@font/open_sans"
                     android:maxLines="1"
                     android:ellipsize="end" />
@@ -106,10 +106,10 @@
                     <androidx.cardview.widget.CardView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        app:cardCornerRadius="10dp"
+                        app:cardCornerRadius="@dimen/ds_radius_sm_plus"
                         app:cardElevation="0dp"
                         android:visibility="gone"
-                        app:cardBackgroundColor="@color/card_bg_color"
+                        app:cardBackgroundColor="@color/ds_bg_surface_elevated"
                         android:layout_marginEnd="8dp">
 
                         <TextView
@@ -118,8 +118,8 @@
                             android:layout_height="wrap_content"
                             android:paddingHorizontal="14dp"
                             android:paddingVertical="6dp"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="13sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body_sm"
                             android:fontFamily="@font/open_sans_bold" />
                     </androidx.cardview.widget.CardView>
 
@@ -127,9 +127,9 @@
                     <androidx.cardview.widget.CardView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        app:cardCornerRadius="10dp"
+                        app:cardCornerRadius="@dimen/ds_radius_sm_plus"
                         app:cardElevation="0dp"
-                        app:cardBackgroundColor="@color/card_bg_color"
+                        app:cardBackgroundColor="@color/ds_bg_surface_elevated"
                         android:layout_marginEnd="8dp">
 
                         <TextView
@@ -138,8 +138,8 @@
                             android:layout_height="wrap_content"
                             android:paddingHorizontal="14dp"
                             android:paddingVertical="6dp"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="13sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body_sm"
                             android:fontFamily="@font/open_sans_bold" />
                     </androidx.cardview.widget.CardView>
 
@@ -147,9 +147,9 @@
                     <androidx.cardview.widget.CardView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        app:cardCornerRadius="10dp"
+                        app:cardCornerRadius="@dimen/ds_radius_sm_plus"
                         app:cardElevation="0dp"
-                        app:cardBackgroundColor="@color/card_bg_color"
+                        app:cardBackgroundColor="@color/ds_bg_surface_elevated"
                         android:layout_marginEnd="8dp">
 
                         <TextView
@@ -158,8 +158,8 @@
                             android:layout_height="wrap_content"
                             android:paddingHorizontal="14dp"
                             android:paddingVertical="6dp"
-                            android:textColor="@color/primary_text_color"
-                            android:textSize="13sp"
+                            android:textColor="@color/ds_text_primary"
+                            android:textSize="@dimen/ds_text_body_sm"
                             android:fontFamily="@font/open_sans_bold" />
                     </androidx.cardview.widget.CardView>
 
@@ -167,9 +167,9 @@
                     <androidx.cardview.widget.CardView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        app:cardCornerRadius="10dp"
+                        app:cardCornerRadius="@dimen/ds_radius_sm_plus"
                         app:cardElevation="0dp"
-                        app:cardBackgroundColor="@color/chip_selected_bg">
+                        app:cardBackgroundColor="@color/ds_accent_container">
 
                         <TextView
                             android:id="@+id/animeInfoStatus"
@@ -177,8 +177,8 @@
                             android:layout_height="wrap_content"
                             android:paddingHorizontal="14dp"
                             android:paddingVertical="6dp"
-                            android:textColor="@color/secondary_text_color"
-                            android:textSize="13sp"
+                            android:textColor="@color/ds_text_secondary"
+                            android:textSize="@dimen/ds_text_body_sm"
                             android:fontFamily="@font/open_sans_bold" />
                     </androidx.cardview.widget.CardView>
 
@@ -198,15 +198,15 @@
                         android:layout_marginRight="10dp"
                         android:contentDescription="TODO"
                         android:scaleType="fitCenter"
-                        app:tint="?attr/ratingStarColor"
+                        app:tint="@color/ds_rating_star"
                         android:src="@drawable/ic_star"/>
 
                     <TextView
                         android:id="@+id/animeInfoRating"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="16sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_subtitle"
                         android:fontFamily="@font/open_sans_bold" />
 
                 </LinearLayout>
@@ -226,14 +226,14 @@
                         android:layout_marginEnd="10dp"
                         android:contentDescription="TODO"
                         android:scaleType="fitCenter"
-                        app:tint="@color/secondary_text_color"
+                        app:tint="@color/ds_text_secondary"
                         android:src="@drawable/ic_tv"/>
                     <TextView
                         android:id="@+id/animeInfoEpisodes"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="16sp" />
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_subtitle" />
 
                 </LinearLayout>
                 <!-- Дата выхода -->
@@ -250,15 +250,15 @@
                         android:layout_marginRight="10dp"
                         android:contentDescription="TODO"
                         android:scaleType="fitCenter"
-                        app:tint="@color/accent_text_color"
+                        app:tint="@color/ds_text_secondary"
                         android:src="@drawable/ic_calendar"/>
 
                     <TextView
                         android:id="@+id/animeInfoReleaseDate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp" />
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body" />
 
                 </LinearLayout>
 
@@ -276,22 +276,22 @@
                         android:layout_marginRight="12dp"
                         android:contentDescription="TODO"
                         android:scaleType="fitCenter"
-                        app:tint="#FF69B4"
+                        app:tint="@color/ds_favorite_accent"
                         android:src="@drawable/ic_shikimori"/>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Shikimori: "
-                        android:textColor="@color/accent_text_color"
-                        android:textSize="14sp" />
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_body" />
 
                     <TextView
                         android:id="@+id/animeInfoShikimori"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/primary_text_color"
-                        android:textSize="14sp"
+                        android:textColor="@color/ds_text_primary"
+                        android:textSize="@dimen/ds_text_body"
                         android:fontFamily="@font/open_sans_bold" />
 
                 </LinearLayout>
@@ -313,15 +313,15 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:src="@drawable/ic_exclamation_mark"
-                app:tint="@color/secondary_text_color"
+                app:tint="@color/ds_text_secondary"
                 android:layout_marginBottom="12dp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Не удалось загрузить информацию об аниме"
-                android:textColor="@color/secondary_text_color"
-                android:textSize="15sp"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_body_lg"
                 android:gravity="center" />
 
             <com.google.android.material.button.MaterialButton
@@ -331,13 +331,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="Повторить"
-                android:textColor="@color/purple_primary"
-                android:textSize="13sp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_body_sm"
                 app:icon="@drawable/ic_refresh"
-                app:iconTint="@color/purple_primary"
-                app:strokeColor="@color/purple_primary"
-                app:strokeWidth="1dp"
-                app:cornerRadius="12dp" />
+                app:iconTint="@color/ds_accent"
+                app:strokeColor="@color/ds_accent"
+                app:strokeWidth="@dimen/ds_stroke_thin"
+                app:cornerRadius="@dimen/ds_radius_md" />
         </LinearLayout>
     </LinearLayout>
 </androidx.cardview.widget.CardView>

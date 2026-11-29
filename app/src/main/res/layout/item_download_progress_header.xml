@@ -13,7 +13,7 @@
         android:layout_width="16dp"
         android:layout_height="16dp"
         android:src="@drawable/ic_voice"
-        app:tint="@color/purple_primary"
+        app:tint="@color/ds_accent"
         android:contentDescription="@null"
         android:layout_marginEnd="8dp" />
 
@@ -23,9 +23,9 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:text="Озвучка"
-        android:textSize="14sp"
+        android:textSize="@dimen/ds_text_body"
         android:fontFamily="@font/open_sans_bold"
-        android:textColor="@color/primary_text_color"
+        android:textColor="@color/ds_text_primary"
         android:maxLines="1"
         android:ellipsize="end" />
 
@@ -34,9 +34,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="1080p"
-        android:textSize="11.5sp"
+        android:textSize="@dimen/ds_text_micro"
         android:fontFamily="@font/open_sans_bold"
-        android:textColor="@color/purple_primary"
+        android:textColor="@color/ds_accent"
         android:background="@drawable/bg_m3_tonal_pill_purple"
         android:paddingHorizontal="9dp"
         android:paddingVertical="3dp"

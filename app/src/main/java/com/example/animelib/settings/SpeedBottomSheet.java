@@ -189,9 +189,9 @@ public class SpeedBottomSheet extends FlexibleBottomSheetDialog {
             speedSlider.setValue(clamped);
         }
 
-        int selectedColor = ContextCompat.getColor(getContext(), R.color.purple_primary);
-        int secondaryColor = ContextCompat.getColor(getContext(), R.color.secondary_text_color);
-        int primaryColor = ContextCompat.getColor(getContext(), R.color.primary_text_color);
+        int selectedColor = ContextCompat.getColor(getContext(), R.color.ds_accent);
+        int secondaryColor = ContextCompat.getColor(getContext(), R.color.ds_text_secondary);
+        int primaryColor = ContextCompat.getColor(getContext(), R.color.ds_text_primary);
 
         for (Map.Entry<Float, TextView> entry : presetButtons.entrySet()) {
             float presetSpeed = entry.getKey();

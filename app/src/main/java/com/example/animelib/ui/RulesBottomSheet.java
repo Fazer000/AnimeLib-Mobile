@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.text.Html;
 import android.text.method.LinkMovementMethod;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageButton;
@@ -13,11 +14,11 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 
 import com.example.animelib.R;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.models.ArticleResponse;
+import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.FlexibleBottomSheetDialog;
 import com.example.animelib.util.FloatingBottomSheetUtils;
 import com.google.android.material.button.MaterialButton;
@@ -132,7 +133,7 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
         if (docContent == null || docContent.getContent() == null || docContent.getContent().isEmpty()) {
             TextView tvEmpty = new TextView(getContext());
             tvEmpty.setText("Правила отсутствуют.");
-            tvEmpty.setTextColor(ContextCompat.getColor(getContext(), R.color.secondary_text_color));
+            tvEmpty.setTextColor(DesignTokens.color(getContext(), R.color.ds_text_secondary));
             rulesContentContainer.addView(tvEmpty);
             return;
         }
@@ -172,10 +173,10 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
                                 LinearLayout.LayoutParams.MATCH_PARENT,
                                 LinearLayout.LayoutParams.WRAP_CONTENT
                         );
-                        listLp.topMargin = Math.round(2 * density);
-                        listLp.bottomMargin = Math.round(8 * density);
+                        listLp.topMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_xxs);
+                        listLp.bottomMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_sm);
                         if (depth > 0) {
-                            listLp.leftMargin = Math.round(12 * density);
+                            listLp.leftMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_md);
                         }
                         listContainer.setLayoutParams(listLp);
 
@@ -200,16 +201,16 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT
                     );
-                    quoteLp.topMargin = Math.round(4 * density);
-                    quoteLp.bottomMargin = Math.round(10 * density);
+                    quoteLp.topMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_xs);
+                    quoteLp.bottomMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_sm_plus);
                     quoteLayout.setLayoutParams(quoteLp);
 
                     View bar = new View(ctx);
                     LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
-                            Math.round(3 * density),
+                            DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_heavy),
                             LinearLayout.LayoutParams.MATCH_PARENT
                     );
-                    barLp.rightMargin = Math.round(12 * density);
+                    barLp.rightMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_md);
                     bar.setLayoutParams(barLp);
                     bar.setBackgroundColor(resolveAccentColor(ctx));
 
@@ -234,12 +235,12 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
                     View divider = new View(ctx);
                     LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
-                            Math.max(1, Math.round(0.8f * density))
+                            Math.max(1, DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_thin))
                     );
-                    divLp.topMargin = Math.round(8 * density);
-                    divLp.bottomMargin = Math.round(12 * density);
+                    divLp.topMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_sm);
+                    divLp.bottomMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_md);
                     divider.setLayoutParams(divLp);
-                    divider.setBackgroundColor(ContextCompat.getColor(ctx, R.color.bs_divider_color));
+                    divider.setBackgroundColor(DesignTokens.color(ctx, R.color.ds_divider));
                     container.addView(divider);
                     break;
                 }
@@ -281,13 +282,16 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        lp.topMargin = container.getChildCount() == 0 ? Math.round(2 * density) : Math.round(12 * density);
-        lp.bottomMargin = Math.round(6 * density);
+        lp.topMargin = container.getChildCount() == 0
+                ? DesignTokens.dimenPx(ctx, R.dimen.ds_space_xxs)
+                : DesignTokens.dimenPx(ctx, R.dimen.ds_space_md);
+        lp.bottomMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_xs_plus);
         tvHeading.setLayoutParams(lp);
 
-        float textSizeSp = (level <= 1) ? 16.5f : (level == 2 ? 15.5f : 14.5f);
-        tvHeading.setTextSize(textSizeSp);
-        tvHeading.setTextColor(ContextCompat.getColor(ctx, R.color.primary_text_color));
+        int headingDimenRes = (level <= 1) ? R.dimen.ds_text_subtitle
+                : (level == 2 ? R.dimen.ds_text_body_lg : R.dimen.ds_text_body);
+        tvHeading.setTextSize(TypedValue.COMPLEX_UNIT_PX, DesignTokens.dimen(ctx, headingDimenRes));
+        tvHeading.setTextColor(DesignTokens.color(ctx, R.color.ds_text_primary));
         tvHeading.setLinkTextColor(resolveAccentColor(ctx));
         try {
             android.graphics.Typeface boldTf = androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.open_sans_bold);
@@ -312,7 +316,7 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rowLp.bottomMargin = Math.round(6 * density);
+        rowLp.bottomMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_xs_plus);
         row.setLayoutParams(rowLp);
 
         TextView tvMarker = new TextView(ctx);
@@ -320,11 +324,11 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        markerLp.leftMargin = Math.round(4 * density);
-        markerLp.rightMargin = Math.round(8 * density);
+        markerLp.leftMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_xs);
+        markerLp.rightMargin = DesignTokens.dimenPx(ctx, R.dimen.ds_space_sm);
         tvMarker.setLayoutParams(markerLp);
         tvMarker.setText(marker);
-        tvMarker.setTextSize(14f);
+        tvMarker.setTextSize(TypedValue.COMPLEX_UNIT_PX, DesignTokens.dimen(ctx, R.dimen.ds_text_body));
         tvMarker.setTextColor(resolveAccentColor(ctx));
         tvMarker.setTypeface(null, android.graphics.Typeface.BOLD);
 
@@ -379,10 +383,10 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
         tvItem.setLayoutParams(lp);
-        tvItem.setTextColor(ContextCompat.getColor(ctx, R.color.primary_text_color));
+        tvItem.setTextColor(DesignTokens.color(ctx, R.color.ds_text_primary));
         tvItem.setLinkTextColor(resolveAccentColor(ctx));
-        tvItem.setTextSize(14f);
-        tvItem.setLineSpacing(3 * density, 1f);
+        tvItem.setTextSize(TypedValue.COMPLEX_UNIT_PX, DesignTokens.dimen(ctx, R.dimen.ds_text_body));
+        tvItem.setLineSpacing(DesignTokens.dimen(ctx, R.dimen.ds_stroke_heavy), 1f);
         try {
             android.graphics.Typeface tf = androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.open_sans);
             if (tf != null) tvItem.setTypeface(tf);
@@ -484,11 +488,7 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
     }
 
     private int resolveAccentColor(Context context) {
-        android.util.TypedValue tv = new android.util.TypedValue();
-        if (context.getTheme().resolveAttribute(R.attr.secondaryColor, tv, true)) {
-            return tv.data;
-        }
-        return ContextCompat.getColor(context, R.color.purple_primary);
+        return DesignTokens.attrColor(context, R.attr.dsAccent, R.color.ds_accent);
     }
 
     private String getAccentColorHex(Context context) {
