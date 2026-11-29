@@ -365,4 +365,93 @@ public class CommentsPaginationUnitTest {
         assertTrue(adapter.containsComment(12));
         assertTrue(adapter.containsComment(102));
     }
+
+    @Test
+    public void expandedRepliesInPortrait_areExpandedInLandscapeSidePanel() {
+        Gson gson = new Gson();
+        CommentsResponse page1 = gson.fromJson("{"
+                + "\"data\": {"
+                + "  \"root\": [{\"id\": 10, \"comment\": \"Root with 5 replies\"}],"
+                + "  \"replies\": ["
+                + "    {\"id\": 101, \"parent_comment\": 10, \"root_id\": 10, \"comment\": \"R1\"},"
+                + "    {\"id\": 102, \"parent_comment\": 10, \"root_id\": 10, \"comment\": \"R2\"},"
+                + "    {\"id\": 103, \"parent_comment\": 10, \"root_id\": 10, \"comment\": \"R3\"},"
+                + "    {\"id\": 104, \"parent_comment\": 10, \"root_id\": 10, \"comment\": \"R4\"},"
+                + "    {\"id\": 105, \"parent_comment\": 10, \"root_id\": 10, \"comment\": \"R5\"}"
+                + "  ]"
+                + "},"
+                + "\"meta\": {\"page\": 1, \"has_next_page\": false}"
+                + "}", CommentsResponse.class);
+
+        // Snapshot initially built with empty expandedParentIds (limit = 3 -> 1 root + 3 replies + 1 SHOW_MORE = 5 items)
+        CommentsDataCoordinator.PreparedTreeSnapshot initialSnapshot = CommentsDataCoordinator.compileSnapshot(
+                Collections.emptyList(),
+                Collections.singletonList(page1),
+                null,
+                true,
+                3,
+                Collections.emptySet(),
+                Collections.emptyMap(),
+                System.currentTimeMillis()
+        );
+        assertEquals(5, initialSnapshot.flatItems.size());
+
+        CommentsAdapter portraitAdapter = new CommentsAdapter();
+        portraitAdapter.setPortraitViewportMode(true);
+        portraitAdapter.setRepliesLimit(3);
+
+        CommentsAdapter landscapeAdapter = new CommentsAdapter();
+        landscapeAdapter.setRepliesLimit(3);
+
+        portraitAdapter.setCommentActionListener(new CommentsAdapter.CommentActionListener() {
+            @Override
+            public void onReplyClicked(CommentsResponse.CommentItem comment) {}
+
+            @Override
+            public void onReplyCancelled(CommentsResponse.CommentItem comment) {}
+
+            @Override
+            public void onSendInlineReply(CommentsResponse.CommentItem comment, CharSequence rawText, android.widget.EditText inputField) {}
+
+            @Override
+            public void onVoteClicked(CommentsResponse.CommentItem comment, int targetVote) {}
+
+            @Override
+            public void onMoreActionsClicked(android.view.View anchorView, CommentsResponse.CommentItem comment) {}
+
+            @Override
+            public void onRepliesExpanded(long parentId) {
+                landscapeAdapter.syncExpandedParentIds(portraitAdapter.getExpandedParentIdsSnapshot());
+            }
+        });
+
+        portraitAdapter.applyPreparedSnapshot(initialSnapshot, null);
+        assertEquals(5, portraitAdapter.getCommentDisplayCount());
+        assertEquals(CommentsAdapter.DisplayItem.TYPE_SHOW_MORE, portraitAdapter.getItemViewType(4));
+
+        // Expand replies in portrait mode
+        CommentsAdapter.DisplayItem showMoreItem = portraitAdapter.getCurrentVisibleFlatSnapshot().get(4);
+        portraitAdapter.expandReplies(showMoreItem.getParentId(), 4, Collections.emptyList());
+        assertTrue(portraitAdapter.getExpandedParentIdsSnapshot().contains(10L));
+        assertTrue(landscapeAdapter.getExpandedParentIdsSnapshot().contains(10L));
+
+        // Case 1: Landscape side panel opens and applies the initial snapshot -> must rebuild with parent 10 expanded (6 items, no SHOW_MORE)
+        landscapeAdapter.applyPreparedSnapshot(initialSnapshot, null);
+        assertEquals(6, landscapeAdapter.getTotalTargetCount());
+        for (int i = 0; i < landscapeAdapter.getCommentDisplayCount(); i++) {
+            assertNotEquals(CommentsAdapter.DisplayItem.TYPE_SHOW_MORE, landscapeAdapter.getItemViewType(i));
+        }
+
+        // Case 2: Landscape side panel was already populated before expanding in portrait mode -> syncExpandedParentIds rebuilds immediately
+        CommentsAdapter alreadyLoadedLandscape = new CommentsAdapter();
+        alreadyLoadedLandscape.setRepliesLimit(3);
+        alreadyLoadedLandscape.applyPreparedSnapshot(initialSnapshot, null);
+        assertEquals(5, alreadyLoadedLandscape.getTotalTargetCount());
+
+        alreadyLoadedLandscape.syncExpandedParentIds(portraitAdapter.getExpandedParentIdsSnapshot());
+        assertEquals(6, alreadyLoadedLandscape.getCommentDisplayCount());
+        for (int i = 0; i < alreadyLoadedLandscape.getCommentDisplayCount(); i++) {
+            assertNotEquals(CommentsAdapter.DisplayItem.TYPE_SHOW_MORE, alreadyLoadedLandscape.getItemViewType(i));
+        }
+    }
 }

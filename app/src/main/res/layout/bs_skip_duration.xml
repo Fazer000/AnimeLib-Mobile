@@ -210,11 +210,14 @@
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchOpeningDetection"
+                style="@style/Widget.AnimeLIB.MaterialSwitch"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 app:trackTint="@color/switch_track_tint"
                 app:thumbTint="@color/switch_thumb_tint"
+                app:trackDecoration="@null"
+                app:trackDecorationTint="@android:color/transparent"
                 app:showText="false"
                 android:showText="false"
                 android:textOn=""

@@ -65,6 +65,7 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         void onVoteClicked(CommentsResponse.CommentItem comment, int targetVote);
         void onMoreActionsClicked(View anchorView, CommentsResponse.CommentItem comment);
         default void onInlineReplyInputBound(EditText inputField, View inlineReplyContainer) {}
+        default void onRepliesExpanded(long parentId) {}
     }
 
     public interface AsyncHtmlParseListener {
@@ -530,7 +531,18 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     public void markParentExpanded(long parentId) {
-        expandedParentIds.add(parentId);
+        if (expandedParentIds.add(parentId) && commentActionListener != null) {
+            commentActionListener.onRepliesExpanded(parentId);
+        }
+    }
+
+    public void syncExpandedParentIds(Set<Long> parentIds) {
+        if (parentIds == null || parentIds.isEmpty()) return;
+        boolean changed = expandedParentIds.addAll(parentIds);
+        if (changed && hasAnySourceComments()) {
+            flushPendingQueueImmediate();
+            rebuildFlatImmediate();
+        }
     }
 
     public void setCommentActionListener(CommentActionListener listener) {
@@ -638,11 +650,25 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
         putParsedContentMap(snapshot.parsedContent);
 
-        List<DisplayItem> targetItems = snapshot.flatItems;
+        boolean stateMatchesSnapshot = (snapshot.repliesLimit == this.repliesLimit)
+                && Objects.equals(snapshot.expandedParentIds, this.expandedParentIds);
+        List<DisplayItem> targetItems = stateMatchesSnapshot
+                ? snapshot.flatItems
+                : CommentsDataCoordinator.buildFlatListStatic(
+                        stickyRoots,
+                        roots,
+                        allById,
+                        childrenByParentId,
+                        repliesLimit,
+                        expandedParentIds,
+                        System.currentTimeMillis()
+                );
+        DiffUtil.DiffResult effectiveDiff = stateMatchesSnapshot ? precomputedDiff : null;
+
         if (flat.isEmpty()) {
             enqueueProgressiveInsertion(new ArrayList<>(targetItems), true);
         } else {
-            applyTargetFlatWithDiff(targetItems, Math.max(INITIAL_PORTRAIT_RENDER_COUNT, flat.size()), null, precomputedDiff);
+            applyTargetFlatWithDiff(targetItems, Math.max(INITIAL_PORTRAIT_RENDER_COUNT, flat.size()), null, effectiveDiff);
         }
     }
 
@@ -828,10 +854,10 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (isReply) {
             Long rootId = resolveRootIdForComment(comment);
             if (rootId != null && rootId > 0) {
-                expandedParentIds.add(rootId);
+                markParentExpanded(rootId);
             }
             if (comment.getParent_comment() != null && comment.getParent_comment() > 0) {
-                expandedParentIds.add(comment.getParent_comment());
+                markParentExpanded(comment.getParent_comment());
             }
             CommentsDataCoordinator.attachReplyToParentMapStatic(comment, allById, childrenByParentId);
         } else {
@@ -1023,6 +1049,23 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         pendingPortraitRevealRemaining = 0;
         if (portraitViewportMode) {
             int minRequired = Math.max(INITIAL_PORTRAIT_RENDER_COUNT, previousVisibleCount);
+            if (!flat.isEmpty()) {
+                for (int j = flat.size() - 1; j >= 0; j--) {
+                    DisplayItem lastDi = flat.get(j);
+                    if (lastDi.type == DisplayItem.TYPE_COMMENT && lastDi.item != null) {
+                        long lastVisibleId = lastDi.item.getId();
+                        for (int i = 0; i < allItems.size(); i++) {
+                            DisplayItem candidate = allItems.get(i);
+                            if (candidate.type == DisplayItem.TYPE_COMMENT && candidate.item != null
+                                    && candidate.item.getId() == lastVisibleId) {
+                                minRequired = Math.max(minRequired, i + 1);
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
             if (ensureVisibleCommentId != null) {
                 for (int i = 0; i < allItems.size(); i++) {
                     DisplayItem di = allItems.get(i);
@@ -1104,12 +1147,29 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     public void expandReplies(long parentId, int position, List<CommentsResponse.CommentItem> hiddenReplies) {
-        if (position < 0 || position >= flat.size()) return;
-        expandedParentIds.add(parentId);
+        markParentExpanded(parentId);
 
-        flat.remove(position);
+        int targetPos = -1;
+        if (position >= 0 && position < flat.size()) {
+            DisplayItem candidate = flat.get(position);
+            if (candidate.type == DisplayItem.TYPE_SHOW_MORE && candidate.parentId == parentId) {
+                targetPos = position;
+            }
+        }
+        if (targetPos < 0) {
+            for (int i = 0; i < flat.size(); i++) {
+                DisplayItem candidate = flat.get(i);
+                if (candidate.type == DisplayItem.TYPE_SHOW_MORE && candidate.parentId == parentId) {
+                    targetPos = i;
+                    break;
+                }
+            }
+        }
+        if (targetPos < 0) return;
+
+        flat.remove(targetPos);
         try {
-            notifyItemRemoved(position);
+            notifyItemRemoved(targetPos);
         } catch (Throwable ignored) {}
 
         long nowMs = System.currentTimeMillis();
@@ -1122,13 +1182,13 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         if (!newItems.isEmpty()) {
             if (newItems.size() <= 6) {
-                flat.addAll(position, newItems);
-                safeNotifyItemRangeInserted(position, newItems.size());
+                flat.addAll(targetPos, newItems);
+                safeNotifyItemRangeInserted(targetPos, newItems.size());
             } else {
                 List<DisplayItem> firstBatch = new ArrayList<>(newItems.subList(0, 6));
-                flat.addAll(position, firstBatch);
-                safeNotifyItemRangeInserted(position, firstBatch.size());
-                expandRemainingRepliesChunked(parentId, position + firstBatch.size(), new ArrayList<>(newItems.subList(6, newItems.size())));
+                flat.addAll(targetPos, firstBatch);
+                safeNotifyItemRangeInserted(targetPos, firstBatch.size());
+                expandRemainingRepliesChunked(parentId, targetPos + firstBatch.size(), new ArrayList<>(newItems.subList(6, newItems.size())));
             }
         }
     }
@@ -1839,6 +1899,7 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     if (pos != RecyclerView.NO_POSITION && pos < a.flat.size()) {
                         DisplayItem item = a.flat.get(pos);
                         if (item.type == DisplayItem.TYPE_SHOW_MORE) {
+                            a.markParentExpanded(item.parentId);
                             if (ivShowMoreIcon != null) {
                                 ivShowMoreIcon.animate()
                                         .rotation(180f)

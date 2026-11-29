@@ -103,6 +103,7 @@
         <item name="android:textColor">@color/ds_text_primary</item>
         <item name="colorOnSurface">@color/ds_text_primary</item>
         <item name="colorOnSurfaceVariant">@color/ds_text_secondary</item>
+        <item name="materialSwitchStyle">@style/Widget.AnimeLIB.MaterialSwitch</item>
     </style>
 
     <!-- AlertDialog ThemeOverlay -->
@@ -147,7 +148,8 @@
     <style name="Widget.AnimeLIB.MaterialSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
         <item name="trackTint">@color/switch_track_tint</item>
         <item name="thumbTint">@color/switch_thumb_tint</item>
-        <item name="trackDecorationTint">@null</item>
+        <item name="trackDecoration">@null</item>
+        <item name="trackDecorationTint">@android:color/transparent</item>
         <item name="thumbIconTint">@null</item>
         <item name="showText">false</item>
         <item name="android:showText">false</item>

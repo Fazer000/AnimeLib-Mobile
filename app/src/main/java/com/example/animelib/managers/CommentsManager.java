@@ -156,6 +156,7 @@ public class CommentsManager {
     private final CommentsDataCoordinator dataCoordinator = new CommentsDataCoordinator();
     private final CommentsModerationHelper moderationHelper;
     private final Set<Long> inFlightHtmlParses = ConcurrentHashMap.newKeySet();
+    private final Set<Long> sharedExpandedParentIds = new HashSet<>();
 
     private ApiClientCore.RequestHandle activeStickyHandle;
     private ApiClientCore.RequestHandle activeCommentsHandle;
@@ -579,7 +580,40 @@ public class CommentsManager {
             public void onInlineReplyInputBound(EditText inputField, View inlineReplyContainer) {
                 keyboardScrollHelper.attachInlineReplyInput(inputField, inlineReplyContainer, isPortrait);
             }
+
+            @Override
+            public void onRepliesExpanded(long parentId) {
+                sharedExpandedParentIds.add(parentId);
+                dataCoordinator.setLatestPreparedSnapshot(null);
+                CommentsAdapter peerAdapter = isPortrait ? commentsAdapter : portraitCommentsAdapter;
+                if (peerAdapter != null) {
+                    peerAdapter.syncExpandedParentIds(sharedExpandedParentIds);
+                }
+            }
         };
+    }
+
+    private Set<Long> getCombinedExpandedParentIdsSnapshot() {
+        Set<Long> combined = new HashSet<>(sharedExpandedParentIds);
+        if (portraitCommentsAdapter != null) {
+            combined.addAll(portraitCommentsAdapter.getExpandedParentIdsSnapshot());
+        }
+        if (commentsAdapter != null) {
+            combined.addAll(commentsAdapter.getExpandedParentIdsSnapshot());
+        }
+        sharedExpandedParentIds.addAll(combined);
+        return combined;
+    }
+
+    private void syncExpandedParentIdsAcrossAdapters() {
+        Set<Long> combined = getCombinedExpandedParentIdsSnapshot();
+        if (combined.isEmpty()) return;
+        if (portraitCommentsAdapter != null) {
+            portraitCommentsAdapter.syncExpandedParentIds(combined);
+        }
+        if (commentsAdapter != null) {
+            commentsAdapter.syncExpandedParentIds(combined);
+        }
     }
 
     private void setupCommentsRecyclerView() {
@@ -598,6 +632,7 @@ public class CommentsManager {
         commentsRecyclerView.setItemAnimator(null);
 
         commentsAdapter.setRepliesLimit(loadSavedRepliesLimit());
+        commentsAdapter.syncExpandedParentIds(sharedExpandedParentIds);
         commentsAdapter.setOnBatchCompletedListener(() -> {
             if (isCommentsVisible && !isPortraitOrientation()) {
                 checkLandscapeInfiniteScroll(true);
@@ -773,6 +808,8 @@ public class CommentsManager {
         }
         if (commentsAdapter == null) return;
 
+        syncExpandedParentIdsAcrossAdapters();
+
         if (isLoadingComments && activeInitialLoadCoordinator != null && dataCoordinator.isPagesEmpty()) {
             activeInitialLoadCoordinator.materializeRequested = true;
             if (commentsAdapter.getCommentDisplayCount() == 0) {
@@ -844,6 +881,7 @@ public class CommentsManager {
 
     private void applyCachedSnapshotOrPagesToAdapter(CommentsAdapter targetAdapter) {
         if (targetAdapter == null) return;
+        syncExpandedParentIdsAcrossAdapters();
         targetAdapter.putParsedContentMap(dataCoordinator.getSharedParsedCache());
         CommentsDataCoordinator.PreparedTreeSnapshot snapshot = dataCoordinator.getLatestPreparedSnapshot();
         if (snapshot != null && dataCoordinator.getLoadedPageResponses().size() <= 1) {
@@ -996,7 +1034,7 @@ public class CommentsManager {
                 null,
                 true,
                 coord.repliesLimit,
-                Collections.emptySet(),
+                getCombinedExpandedParentIdsSnapshot(),
                 coord.primaryTextColor,
                 coord.purpleColor
         );
@@ -1073,9 +1111,7 @@ public class CommentsManager {
             List<CommentsAdapter.DisplayItem> oldFlat = activeAdapter != null
                     ? activeAdapter.getCurrentVisibleFlatSnapshot()
                     : Collections.emptyList();
-            Set<Long> expandedSnapshot = activeAdapter != null
-                    ? activeAdapter.getExpandedParentIdsSnapshot()
-                    : Collections.emptySet();
+            Set<Long> expandedSnapshot = getCombinedExpandedParentIdsSnapshot();
             int repliesLimit = activeAdapter != null ? activeAdapter.getRepliesLimit() : loadSavedRepliesLimit();
 
             executeCommentWork(() -> {
@@ -1236,9 +1272,7 @@ public class CommentsManager {
         final Map<Long, CommentsResponse.CommentItem> existingByIdSnapshot = sourceAdapter != null
                 ? sourceAdapter.getAllByIdSnapshot()
                 : Collections.emptyMap();
-        final Set<Long> expandedIdsSnapshot = sourceAdapter != null
-                ? sourceAdapter.getExpandedParentIdsSnapshot()
-                : Collections.emptySet();
+        final Set<Long> expandedIdsSnapshot = getCombinedExpandedParentIdsSnapshot();
 
         activeCommentsHandle = apiService.fetchEpisodeCommentsAsync(episodeId, commentsSortType, targetPage, false,
                 new ApiService.EpisodeCommentsCallback() {
@@ -1490,6 +1524,7 @@ public class CommentsManager {
         }
         landscapeAdapterNeedsSync = false;
         portraitAdapterNeedsSync = false;
+        sharedExpandedParentIds.clear();
         dataCoordinator.clearAll(true);
 
         if (commentsAdapter != null) {
@@ -1548,6 +1583,7 @@ public class CommentsManager {
             lastPaginationErrorTimeMs = 0L;
             landscapeAdapterNeedsSync = false;
             portraitAdapterNeedsSync = false;
+            sharedExpandedParentIds.clear();
             dataCoordinator.clearAll(false);
 
             if (commentsAdapter != null) {
@@ -1658,6 +1694,7 @@ public class CommentsManager {
             this.portraitCommentsAdapter.setCommentActionListener(createCommentActionListener(true));
             this.portraitCommentsAdapter.setAsyncHtmlParseListener(item -> scheduleAsyncHtmlParse(portraitCommentsAdapter, item));
             this.portraitCommentsAdapter.setRepliesLimit(loadSavedRepliesLimit());
+            this.portraitCommentsAdapter.syncExpandedParentIds(sharedExpandedParentIds);
             this.portraitCommentsAdapter.setOnBatchCompletedListener(() -> {
                 if (!isPortraitOrientation() || isOfflineMode || isCommentsDisabledInPlayer()) return;
                 if (portraitCommentsAdapter != null && portraitCommentsAdapter.hasDeferredViewportItems()) return;
@@ -1872,6 +1909,7 @@ public class CommentsManager {
             return;
         }
         isPortraitCommentsRequested = true;
+        syncExpandedParentIdsAcrossAdapters();
 
         if (portraitAdapterNeedsSync && portraitCommentsAdapter != null
                 && (dataCoordinator.hasPreparedSnapshot() || !dataCoordinator.isPagesEmpty())) {
@@ -2231,6 +2269,7 @@ public class CommentsManager {
             if (portraitCommentsAdapter != null && !portraitAdapterNeedsSync) {
                 portraitCommentsAdapter.upsertComment(mutatedComment, prependRoot);
             }
+            syncExpandedParentIdsAcrossAdapters();
 
             if (commentsErrorLayout != null) commentsErrorLayout.setVisibility(View.GONE);
             if (portraitCommentsErrorLayout != null) portraitCommentsErrorLayout.setVisibility(View.GONE);
@@ -2322,9 +2361,7 @@ public class CommentsManager {
                                 List<CommentsAdapter.DisplayItem> oldFlat = activeAdapter != null
                                         ? activeAdapter.getCurrentVisibleFlatSnapshot()
                                         : Collections.emptyList();
-                                Set<Long> expandedIds = activeAdapter != null
-                                        ? activeAdapter.getExpandedParentIdsSnapshot()
-                                        : Collections.emptySet();
+                                Set<Long> expandedIds = getCombinedExpandedParentIdsSnapshot();
                                 if (ensureItem != null && ensureItem.getId() > 0 && CommentsDataCoordinator.isReplyComment(ensureItem)) {
                                     Set<Long> expandedMutable = new HashSet<>(expandedIds);
                                     if (ensureItem.getRoot_id() != null && ensureItem.getRoot_id() > 0) {
@@ -2444,6 +2481,7 @@ public class CommentsManager {
     }
 
     public void updateRepliesLimit(int limit) {
+        dataCoordinator.setLatestPreparedSnapshot(null);
         if (commentsAdapter != null) {
             commentsAdapter.setRepliesLimit(limit);
         }
@@ -2541,6 +2579,7 @@ public class CommentsManager {
             portraitCommentsAdapter.clearAll();
         }
 
+        sharedExpandedParentIds.clear();
         dataCoordinator.clearAll(true);
 
         if (emptyCommentsText != null) {

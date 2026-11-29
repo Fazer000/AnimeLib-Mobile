@@ -48,6 +48,8 @@ public class CommentsDataCoordinator {
         public final Map<Long, List<CommentsResponse.CommentItem>> childrenByParentId;
         public final List<CommentsAdapter.DisplayItem> flatItems;
         public final Map<Long, CommentHtmlProcessor.ParsedCommentContent> parsedContent;
+        public final int repliesLimit;
+        public final Set<Long> expandedParentIds;
 
         public PreparedTreeSnapshot(List<CommentsResponse.CommentItem> stickyRoots,
                                     List<CommentsResponse.CommentItem> roots,
@@ -55,12 +57,27 @@ public class CommentsDataCoordinator {
                                     Map<Long, List<CommentsResponse.CommentItem>> childrenByParentId,
                                     List<CommentsAdapter.DisplayItem> flatItems,
                                     Map<Long, CommentHtmlProcessor.ParsedCommentContent> parsedContent) {
+            this(stickyRoots, roots, allById, childrenByParentId, flatItems, parsedContent, 3, Collections.emptySet());
+        }
+
+        public PreparedTreeSnapshot(List<CommentsResponse.CommentItem> stickyRoots,
+                                    List<CommentsResponse.CommentItem> roots,
+                                    Map<Long, CommentsResponse.CommentItem> allById,
+                                    Map<Long, List<CommentsResponse.CommentItem>> childrenByParentId,
+                                    List<CommentsAdapter.DisplayItem> flatItems,
+                                    Map<Long, CommentHtmlProcessor.ParsedCommentContent> parsedContent,
+                                    int repliesLimit,
+                                    Set<Long> expandedParentIds) {
             this.stickyRoots = stickyRoots != null ? stickyRoots : Collections.emptyList();
             this.roots = roots != null ? roots : Collections.emptyList();
             this.allById = allById != null ? allById : Collections.emptyMap();
             this.childrenByParentId = childrenByParentId != null ? childrenByParentId : Collections.emptyMap();
             this.flatItems = flatItems != null ? flatItems : Collections.emptyList();
             this.parsedContent = parsedContent != null ? parsedContent : Collections.emptyMap();
+            this.repliesLimit = repliesLimit;
+            this.expandedParentIds = expandedParentIds != null
+                    ? Collections.unmodifiableSet(new HashSet<>(expandedParentIds))
+                    : Collections.emptySet();
         }
 
         public boolean isEmpty() {
@@ -511,7 +528,9 @@ public class CommentsDataCoordinator {
                 allById,
                 childrenByParentId,
                 flatItems,
-                parsedMap
+                parsedMap,
+                repliesLimit,
+                expandedParentIds
         );
     }
 

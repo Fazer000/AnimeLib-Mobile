@@ -319,10 +319,13 @@
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/subtitlesSwitch"
+                        style="@style/Widget.AnimeLIB.MaterialSwitch"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         app:trackTint="@color/switch_track_tint"
                         app:thumbTint="@color/switch_thumb_tint"
+                        app:trackDecoration="@null"
+                        app:trackDecorationTint="@android:color/transparent"
                         app:showText="false"
                         android:showText="false"
                         android:textOn=""
@@ -363,10 +366,13 @@
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/ambientLightSwitch"
+                        style="@style/Widget.AnimeLIB.MaterialSwitch"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         app:trackTint="@color/switch_track_tint"
                         app:thumbTint="@color/switch_thumb_tint"
+                        app:trackDecoration="@null"
+                        app:trackDecorationTint="@android:color/transparent"
                         app:showText="false"
                         android:showText="false"
                         android:textOn=""
@@ -407,10 +413,13 @@
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/autoPlaySwitch"
+                        style="@style/Widget.AnimeLIB.MaterialSwitch"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         app:trackTint="@color/switch_track_tint"
                         app:thumbTint="@color/switch_thumb_tint"
+                        app:trackDecoration="@null"
+                        app:trackDecorationTint="@android:color/transparent"
                         app:showText="false"
                         android:showText="false"
                         android:textOn=""
@@ -485,10 +494,13 @@
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/surroundSoundSwitch"
+                        style="@style/Widget.AnimeLIB.MaterialSwitch"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         app:trackTint="@color/switch_track_tint"
                         app:thumbTint="@color/switch_thumb_tint"
+                        app:trackDecoration="@null"
+                        app:trackDecorationTint="@android:color/transparent"
                         app:showText="false"
                         android:showText="false"
                         android:textOn=""
@@ -529,10 +541,13 @@
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/fourKSwitch"
+                        style="@style/Widget.AnimeLIB.MaterialSwitch"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         app:trackTint="@color/switch_track_tint"
                         app:thumbTint="@color/switch_thumb_tint"
+                        app:trackDecoration="@null"
+                        app:trackDecorationTint="@android:color/transparent"
                         app:showText="false"
                         android:showText="false"
                         android:textOn=""
@@ -852,10 +867,13 @@
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/switchBetaUpdates"
+                        style="@style/Widget.AnimeLIB.MaterialSwitch"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
                         app:trackTint="@color/switch_track_tint"
                         app:thumbTint="@color/switch_thumb_tint"
+                        app:trackDecoration="@null"
+                        app:trackDecorationTint="@android:color/transparent"
                         app:showText="false"
                         android:showText="false"
                         android:textOn=""

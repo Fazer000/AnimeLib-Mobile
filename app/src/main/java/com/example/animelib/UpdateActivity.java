@@ -273,7 +273,8 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
                 android.content.res.ColorStateList thumbTint = ContextCompat.getColorStateList(this, R.color.switch_thumb_tint);
                 if (trackTint != null) switchBetaUpdates.setTrackTintList(trackTint);
                 if (thumbTint != null) switchBetaUpdates.setThumbTintList(thumbTint);
-                switchBetaUpdates.setTrackDecorationTintList(null);
+                switchBetaUpdates.setTrackDecorationDrawable(null);
+                switchBetaUpdates.setTrackDecorationTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
                 switchBetaUpdates.setThumbIconTintList(null);
             } catch (Exception ignored) {}
 
