@@ -23,7 +23,7 @@ import com.example.animelib.R;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.DesignTokens;
-import com.example.animelib.views.TimebarSegmentsView;
+import com.example.animelib.ui.views.TimebarSegmentsView;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;

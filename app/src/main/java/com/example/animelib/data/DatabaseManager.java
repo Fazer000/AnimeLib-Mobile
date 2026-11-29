@@ -3,6 +3,8 @@ package com.example.animelib.data;
 import android.content.Context;
 import android.util.Log;
 
+import com.example.animelib.data.dao.AppSettingsDao;
+import com.example.animelib.data.entity.AppSettings;
 import com.example.animelib.data.entity.DownloadedAnimeEntity;
 import com.example.animelib.data.entity.DownloadedEpisodeEntity;
 import com.example.animelib.data.entity.PlayerPreferences;

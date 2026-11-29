@@ -1,6 +1,7 @@
 package com.example.animelib.models;
 
 import java.util.List;
+import java.util.Locale;
 
 public class EpisodesListResponse {
     private List<EpisodeItem> data;
@@ -94,6 +95,25 @@ public class EpisodesListResponse {
 
             public void setLabel(String label) {
                 this.label = label;
+            }
+
+            public static String getFormattedLabel(Status status) {
+                if (status == null) return null;
+
+                String id = status.getId();
+                String label = status.getLabel();
+
+                if ((id == null || id.trim().isEmpty()) && (label == null || label.trim().isEmpty())) {
+                    return null;
+                }
+
+                if ((id != null && id.equalsIgnoreCase("default")) ||
+                        (label != null && (label.equalsIgnoreCase("default") || label.equalsIgnoreCase("обычный")))) {
+                    return null;
+                }
+
+                String text = (label != null && !label.trim().isEmpty()) ? label.trim() : id.trim();
+                return text.toUpperCase(Locale.getDefault());
             }
         }
     }

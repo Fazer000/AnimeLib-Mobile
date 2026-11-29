@@ -10,8 +10,9 @@ import androidx.media3.ui.CaptionStyleCompat;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.managers.AmbientLightManager;
 import com.example.animelib.managers.PlayersManager;
+import com.example.animelib.managers.VideoFiltersManager;
 import com.example.animelib.models.EpisodeResponse;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.AutoQualityHelper;
 import com.example.animelib.util.CustomToast;
 
@@ -35,7 +36,7 @@ public class PlayerSettingsBridge implements PlayerDialogsController.SettingsDat
         @Nullable AmbientLightManager getAmbientLightManager();
         @Nullable PlayerOfflineController getPlayerOfflineController();
         @Nullable PlayerQualityController getPlayerQualityController();
-        @Nullable PlayerFiltersController getPlayerFiltersController();
+        @Nullable VideoFiltersManager getVideoFiltersManager();
         @Nullable PlayerAudioController getPlayerAudioController();
         @Nullable PlayerPlaybackController getPlayerPlaybackController();
         @Nullable PlayerSubtitlesController getPlayerSubtitlesController();
@@ -238,21 +239,21 @@ public class PlayerSettingsBridge implements PlayerDialogsController.SettingsDat
 
     @Override
     public float[] getVideoFilters() {
-        PlayerFiltersController fCtrl = host.getPlayerFiltersController();
+        VideoFiltersManager fMgr = host.getVideoFiltersManager();
         return new float[]{
-                fCtrl != null ? fCtrl.getFilterBrightness() : 0f,
-                fCtrl != null ? fCtrl.getFilterContrast() : 100f,
-                fCtrl != null ? fCtrl.getFilterSaturation() : 100f,
-                fCtrl != null ? fCtrl.getFilterGamma() : 1.0f,
-                fCtrl != null ? fCtrl.getFilterHue() : 0f
+                fMgr != null ? fMgr.getBrightness() : 0f,
+                fMgr != null ? fMgr.getContrast() : 100f,
+                fMgr != null ? fMgr.getSaturation() : 100f,
+                fMgr != null ? fMgr.getGamma() : 1.0f,
+                fMgr != null ? fMgr.getHue() : 0f
         };
     }
 
     @Override
     public void onVideoFiltersChanged(float b, float c, float s, float g, float h) {
-        PlayerFiltersController fCtrl = host.getPlayerFiltersController();
-        if (fCtrl != null) {
-            fCtrl.setFilters(b, c, s, g, h);
+        VideoFiltersManager fMgr = host.getVideoFiltersManager();
+        if (fMgr != null) {
+            fMgr.setFilters(b, c, s, g, h);
         }
         host.getApiService().saveVideoFilters(b, c, s, g, h);
     }

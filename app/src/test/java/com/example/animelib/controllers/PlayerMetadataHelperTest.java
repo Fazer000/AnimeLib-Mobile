@@ -1,7 +1,7 @@
 package com.example.animelib.controllers;
 
 import com.example.animelib.models.EpisodeResponse;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.util.VideoUrlHelper;
 
 import org.junit.Test;
 

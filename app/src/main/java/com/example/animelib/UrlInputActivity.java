@@ -16,14 +16,12 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import androidx.lifecycle.ViewModelProvider;
 
 import com.example.animelib.data.DatabaseManager;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.ItemAnimationUtils;
 import com.example.animelib.util.SiteUtils;
 import com.example.animelib.util.ThemeUtils;
-import com.example.animelib.viewmodel.AppSettingsViewModel;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
@@ -48,7 +46,6 @@ public class UrlInputActivity extends AppCompatActivity {
     private MaterialButton saveButton;
 
     private DatabaseManager databaseManager;
-    private AppSettingsViewModel viewModel;
 
     private String urlCis = URL_CIS;
     private String urlOther = URL_OTHER;
@@ -72,7 +69,6 @@ public class UrlInputActivity extends AppCompatActivity {
         setContentView(R.layout.activity_url_input);
 
         databaseManager = DatabaseManager.getInstance(this);
-        viewModel = new ViewModelProvider(this).get(AppSettingsViewModel.class);
 
         loadAndApplyTheme();
         applyEdgeToEdgeInsets();

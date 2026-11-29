@@ -11,6 +11,13 @@ public class CommentsResponse {
     public Meta getMeta() { return meta; }
     public void setMeta(Meta meta) { this.meta = meta; }
 
+    public static class StickyResponse {
+        private List<CommentItem> data;
+
+        public List<CommentItem> getData() { return data; }
+        public void setData(List<CommentItem> data) { this.data = data; }
+    }
+
     public static class Data {
         private List<CommentItem> replies;
         private List<CommentItem> root;

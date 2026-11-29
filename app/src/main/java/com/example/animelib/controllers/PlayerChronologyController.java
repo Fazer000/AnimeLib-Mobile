@@ -10,7 +10,7 @@ import com.example.animelib.R;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.models.AnimeInfoResponse;
 import com.example.animelib.models.FranchiseResponse;
-import com.example.animelib.ui.FranchiseMapBottomSheet;
+import com.example.animelib.ui.sheets.FranchiseMapBottomSheet;
 
 /**
  * Контроллер для управления кнопкой интерактивной карты франшизы и фоновой предзагрузкой

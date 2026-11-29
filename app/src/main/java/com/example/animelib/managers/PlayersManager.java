@@ -49,7 +49,7 @@ public class PlayersManager {
     private View menuOverlay;
     private View menuLoadingOverlay;
     private View menuLoadingIndicator;
-    private com.example.animelib.ui.VoiceoverBottomSheet voiceoverBottomSheet;
+    private com.example.animelib.ui.sheets.VoiceoverBottomSheet voiceoverBottomSheet;
     private boolean isLoading = false;
     private boolean isBackgroundLoading = false;
     private int lastRequestedEpisodeId = -1;
@@ -361,7 +361,7 @@ public class PlayersManager {
             voiceoverBottomSheet.dismiss();
         }
 
-        voiceoverBottomSheet = new com.example.animelib.ui.VoiceoverBottomSheet(
+        voiceoverBottomSheet = new com.example.animelib.ui.sheets.VoiceoverBottomSheet(
                 context,
                 animelibPlayers,
                 kodikPlayers,

@@ -36,8 +36,8 @@ import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.subtitles.AssParser;
 import com.example.animelib.subtitles.AssScript;
-import com.example.animelib.ui.AssSubtitleOverlayView;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.ui.views.AssSubtitleOverlayView;
+import com.example.animelib.util.VideoUrlHelper;
 
 import java.io.BufferedReader;
 import java.io.File;

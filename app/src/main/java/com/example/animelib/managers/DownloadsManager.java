@@ -17,7 +17,7 @@ import com.example.animelib.models.DownloadTask;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.KodikResponse;
 import com.example.animelib.models.OfflineEpisodeMetadata;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.AutoQualityHelper;
 import com.example.animelib.util.FileUtils;
 import com.example.animelib.util.HlsPlaylistParser;

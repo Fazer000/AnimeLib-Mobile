@@ -1,7 +1,7 @@
 package com.example.animelib.subtitles;
 
 import com.example.animelib.models.EpisodeResponse;
-import com.example.animelib.settings.SubtitlesBottomSheet;
+import com.example.animelib.ui.sheets.settings.SubtitlesBottomSheet;
 
 import org.junit.Test;
 

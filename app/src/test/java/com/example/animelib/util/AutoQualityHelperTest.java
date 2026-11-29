@@ -49,24 +49,21 @@ public class AutoQualityHelperTest {
 
     @Test
     public void testStrictResolutionBadgeNeverReturnsAutoOrDownloadedText() {
-        assertEquals("", FlexibleBottomSheetUtils.getStrictResolutionBadge(null));
-        assertEquals("", FlexibleBottomSheetUtils.getStrictResolutionBadge(""));
-        assertEquals("", FlexibleBottomSheetUtils.getStrictResolutionBadge("Авто"));
-        assertEquals("", FlexibleBottomSheetUtils.getStrictResolutionBadge("auto"));
-        assertEquals("", FlexibleBottomSheetUtils.getStrictResolutionBadge("Скачанный файл"));
+        assertEquals("", AutoQualityHelper.getStrictResolutionBadge(null));
+        assertEquals("", AutoQualityHelper.getStrictResolutionBadge(""));
+        assertEquals("", AutoQualityHelper.getStrictResolutionBadge("Авто"));
+        assertEquals("", AutoQualityHelper.getStrictResolutionBadge("auto"));
+        assertEquals("", AutoQualityHelper.getStrictResolutionBadge("Скачанный файл"));
 
-        assertEquals("4K", FlexibleBottomSheetUtils.getStrictResolutionBadge("2160p"));
-        assertEquals("4K", FlexibleBottomSheetUtils.getStrictResolutionBadge("4K"));
-        assertEquals("2K", FlexibleBottomSheetUtils.getStrictResolutionBadge("1440p"));
-        assertEquals("FHD", FlexibleBottomSheetUtils.getStrictResolutionBadge("1080p"));
-        assertEquals("FHD", FlexibleBottomSheetUtils.getStrictResolutionBadge("Скачанный файл (1080p)"));
-        assertEquals("HD", FlexibleBottomSheetUtils.getStrictResolutionBadge("720p"));
-        assertEquals("HD", FlexibleBottomSheetUtils.getStrictResolutionBadge("Скачанный файл (720p)"));
-        assertEquals("SD", FlexibleBottomSheetUtils.getStrictResolutionBadge("480p"));
-        assertEquals("SD", FlexibleBottomSheetUtils.getStrictResolutionBadge("360p"));
-
-        assertEquals("FHD", FloatingBottomSheetUtils.getStrictResolutionBadge("1080p"));
-        assertEquals("", FloatingBottomSheetUtils.getStrictResolutionBadge("Авто"));
+        assertEquals("4K", AutoQualityHelper.getStrictResolutionBadge("2160p"));
+        assertEquals("4K", AutoQualityHelper.getStrictResolutionBadge("4K"));
+        assertEquals("2K", AutoQualityHelper.getStrictResolutionBadge("1440p"));
+        assertEquals("FHD", AutoQualityHelper.getStrictResolutionBadge("1080p"));
+        assertEquals("FHD", AutoQualityHelper.getStrictResolutionBadge("Скачанный файл (1080p)"));
+        assertEquals("HD", AutoQualityHelper.getStrictResolutionBadge("720p"));
+        assertEquals("HD", AutoQualityHelper.getStrictResolutionBadge("Скачанный файл (720p)"));
+        assertEquals("SD", AutoQualityHelper.getStrictResolutionBadge("480p"));
+        assertEquals("SD", AutoQualityHelper.getStrictResolutionBadge("360p"));
     }
 
     @Test

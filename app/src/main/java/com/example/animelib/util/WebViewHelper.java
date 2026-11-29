@@ -11,7 +11,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
-import com.example.animelib.ui.JSInjectionsHandler;
+import com.example.animelib.controllers.JSInjectionsHandler;
 
 /**
  * Общие настройки и вспомогательные методы для WebView (MainWebViewController и TitleWebViewBottomSheet),

@@ -24,6 +24,7 @@ import com.example.animelib.models.AnimeBookmarkResponse;
 import com.example.animelib.models.AnimeInfoResponse;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
+import com.example.animelib.services.OfflineSyncWorker;
 import com.example.animelib.util.LatestViewsManager;
 
 import java.util.ArrayList;

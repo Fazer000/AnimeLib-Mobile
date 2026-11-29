@@ -34,9 +34,9 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.animelib.MainActivity;
 import com.example.animelib.R;
-import com.example.animelib.ui.DownloadsActivity;
-import com.example.animelib.ui.JSInjectionsHandler;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.DownloadsActivity;
+import com.example.animelib.controllers.JSInjectionsHandler;
+import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.CookieSyncManager;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.LatestViewsManager;

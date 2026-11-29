@@ -28,7 +28,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.animelib.R;
 import com.example.animelib.managers.CommentsDataCoordinator;
 import com.example.animelib.models.CommentsResponse;
-import com.example.animelib.settings.CommentSettingsBottomSheet;
+import com.example.animelib.ui.sheets.settings.CommentSettingsBottomSheet;
 import com.example.animelib.util.CommentFormattingHelper;
 import com.example.animelib.util.CommentHtmlProcessor;
 import com.example.animelib.util.ImageLoader;

@@ -49,7 +49,7 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     private TextView tvReleaseDate;
     private TextView tvChangelog;
 
-    private com.example.animelib.ui.M3LinearProgressIndicator progressDownload;
+    private com.example.animelib.ui.views.M3LinearProgressIndicator progressDownload;
     private TextView tvDownloadStatus;
     private MaterialButton btnDownload;
     private MaterialButton btnCancelDownload;

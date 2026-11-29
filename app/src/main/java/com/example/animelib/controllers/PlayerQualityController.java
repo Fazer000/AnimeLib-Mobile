@@ -25,10 +25,9 @@ import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.AutoQualityHelper;
 import com.example.animelib.util.CustomToast;
-import com.example.animelib.util.FloatingBottomSheetUtils;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -554,7 +553,7 @@ public class PlayerQualityController {
                 return;
             }
             String activeQuality = getEffectiveActiveQuality();
-            String tag = FloatingBottomSheetUtils.getStrictResolutionBadge(activeQuality);
+            String tag = AutoQualityHelper.getStrictResolutionBadge(activeQuality);
             if (tag != null && !tag.isEmpty()) {
                 settingsQualityTag.setText(tag);
                 settingsQualityTag.setVisibility(View.VISIBLE);

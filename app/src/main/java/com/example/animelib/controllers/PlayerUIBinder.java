@@ -12,8 +12,8 @@ import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.animelib.R;
-import com.example.animelib.ui.AmbientVignetteOverlayView;
-import com.example.animelib.ui.DraggableSidePanel;
+import com.example.animelib.ui.views.AmbientVignetteOverlayView;
+import com.example.animelib.ui.views.DraggableSidePanel;
 import com.google.android.material.button.MaterialButton;
 
 /**

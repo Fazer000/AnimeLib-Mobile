@@ -6,7 +6,6 @@ import androidx.annotation.NonNull;
 
 import com.example.animelib.data.entity.TokenEntity;
 import com.example.animelib.models.CommentsResponse;
-import com.example.animelib.models.StickyCommentsResponse;
 import com.example.animelib.util.CommentDocBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
@@ -202,7 +201,7 @@ public class CommentsApi {
                 "HTTP ",
                 "Ошибка парсинга",
                 body -> {
-                    StickyCommentsResponse stickyResp = core.getGson().fromJson(body, StickyCommentsResponse.class);
+                    CommentsResponse.StickyResponse stickyResp = core.getGson().fromJson(body, CommentsResponse.StickyResponse.class);
                     List<CommentsResponse.CommentItem> list = (stickyResp != null && stickyResp.getData() != null)
                             ? stickyResp.getData() : new ArrayList<>();
                     for (CommentsResponse.CommentItem item : list) {

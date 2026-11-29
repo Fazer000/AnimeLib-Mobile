@@ -12,12 +12,15 @@ import android.graphics.Typeface;
 import android.text.Layout;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
+import android.text.TextPaint;
 import android.text.style.AbsoluteSizeSpan;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.MetricAffectingSpan;
 import android.text.style.StrikethroughSpan;
 import android.text.style.StyleSpan;
 import android.text.style.UnderlineSpan;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.Cue;
@@ -26,7 +29,6 @@ import com.example.animelib.subtitles.AssParser;
 import com.example.animelib.subtitles.AssScript;
 import com.example.animelib.subtitles.AssVectorGeometry;
 import com.example.animelib.subtitles.AssVectorPathParser;
-import com.example.animelib.util.CustomTypefaceSpan;
 import com.example.animelib.util.FontResolver;
 
 import java.util.ArrayList;
@@ -856,5 +858,38 @@ public final class AssSubtitlesProcessor {
             if (text.charAt(i) == '\n') count++;
         }
         return count;
+    }
+
+    private static final class CustomTypefaceSpan extends MetricAffectingSpan {
+        private final Typeface typeface;
+
+        CustomTypefaceSpan(@NonNull Typeface typeface) {
+            this.typeface = typeface;
+        }
+
+        @Override
+        public void updateDrawState(@NonNull TextPaint ds) {
+            apply(ds, typeface);
+        }
+
+        @Override
+        public void updateMeasureState(@NonNull TextPaint paint) {
+            apply(paint, typeface);
+        }
+
+        private static void apply(Paint paint, Typeface tf) {
+            if (tf == null) return;
+            Typeface old = paint.getTypeface();
+            int oldStyle = (old == null) ? 0 : old.getStyle();
+            int want = oldStyle | tf.getStyle();
+            Typeface fake = Typeface.create(tf, want);
+            if ((fake.getStyle() & ~tf.getStyle()) != 0) {
+                paint.setFakeBoldText(true);
+            }
+            if ((fake.getStyle() & Typeface.ITALIC) != 0) {
+                paint.setTextSkewX(-0.25f);
+            }
+            paint.setTypeface(fake);
+        }
     }
 }

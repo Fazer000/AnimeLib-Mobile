@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.example.animelib.ui.WebViewSwipeRefreshLayout
+    <com.example.animelib.ui.views.WebViewSwipeRefreshLayout
         android:id="@+id/swipeRefreshLayout"
         android:background="?attr/dsHeader"
         android:fitsSystemWindows="true"
@@ -99,7 +99,7 @@
 
         </FrameLayout>
 
-    </com.example.animelib.ui.WebViewSwipeRefreshLayout>
+    </com.example.animelib.ui.views.WebViewSwipeRefreshLayout>
 
     <!-- Initial App Launch WebView Splash Screen Overlay -->
     <FrameLayout
@@ -117,7 +117,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <com.example.animelib.ui.PlayerSplashLogoView
+            <com.example.animelib.ui.views.SplashLogoView
                 android:id="@+id/webSplashLogoView"
                 android:layout_width="98dp"
                 android:layout_height="98dp"

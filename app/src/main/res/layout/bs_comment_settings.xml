@@ -211,7 +211,7 @@
                 android:fontFamily="@font/open_sans"/>
 
             <!-- Material 3 Expressive Slider (Stepped, last division unlimited) -->
-            <com.example.animelib.views.ExpressiveSlider
+            <com.example.animelib.ui.views.ExpressiveSlider
                 android:id="@+id/sliderRepliesLimit"
                 style="@style/Widget.AnimeLIB.Slider"
                 android:layout_width="match_parent"
@@ -223,7 +223,7 @@
                 app:labelBehavior="gone" />
 
             <!-- Division Labels below slider (mathematically aligned with slider dots) -->
-            <com.example.animelib.views.SliderLabelsView
+            <com.example.animelib.ui.views.SliderLabelsView
                 android:id="@+id/sliderLabelsView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -17,13 +17,13 @@ public class ExampleUnitTest {
 
     @Test
     public void testIsIgnoredColorDomain() {
-        assertTrue(com.example.animelib.ui.JSInjectionsHandler.isIgnoredColorDomain("https://auth.hentaicdn.org/auth/login"));
-        assertTrue(com.example.animelib.ui.JSInjectionsHandler.isIgnoredColorDomain("https://auth.hentaicdn.org/"));
-        assertTrue(com.example.animelib.ui.JSInjectionsHandler.isIgnoredColorDomain("https://hentaicdn.org/auth/login"));
-        assertFalse(com.example.animelib.ui.JSInjectionsHandler.isIgnoredColorDomain("https://animelib.me/ru/anime/1"));
-        assertFalse(com.example.animelib.ui.JSInjectionsHandler.isIgnoredColorDomain("https://mangalib.me"));
-        assertFalse(com.example.animelib.ui.JSInjectionsHandler.isIgnoredColorDomain(null));
-        assertFalse(com.example.animelib.ui.JSInjectionsHandler.isIgnoredColorDomain("about:blank"));
+        assertTrue(com.example.animelib.controllers.JSInjectionsHandler.isIgnoredColorDomain("https://auth.hentaicdn.org/auth/login"));
+        assertTrue(com.example.animelib.controllers.JSInjectionsHandler.isIgnoredColorDomain("https://auth.hentaicdn.org/"));
+        assertTrue(com.example.animelib.controllers.JSInjectionsHandler.isIgnoredColorDomain("https://hentaicdn.org/auth/login"));
+        assertFalse(com.example.animelib.controllers.JSInjectionsHandler.isIgnoredColorDomain("https://animelib.me/ru/anime/1"));
+        assertFalse(com.example.animelib.controllers.JSInjectionsHandler.isIgnoredColorDomain("https://mangalib.me"));
+        assertFalse(com.example.animelib.controllers.JSInjectionsHandler.isIgnoredColorDomain(null));
+        assertFalse(com.example.animelib.controllers.JSInjectionsHandler.isIgnoredColorDomain("about:blank"));
     }
 
     @Test
@@ -64,8 +64,8 @@ public class ExampleUnitTest {
 
     @Test
     public void testMapLinkCreation() {
-        com.example.animelib.views.FranchiseMapGraphView.MapLink link =
-                new com.example.animelib.views.FranchiseMapGraphView.MapLink(101L, 1L, 2L, "sequel");
+        com.example.animelib.ui.views.FranchiseMapGraphView.MapLink link =
+                new com.example.animelib.ui.views.FranchiseMapGraphView.MapLink(101L, 1L, 2L, "sequel");
         assertEquals(101L, link.getId());
         assertEquals(1L, link.getSourceId());
         assertEquals(2L, link.getTargetId());
@@ -76,13 +76,13 @@ public class ExampleUnitTest {
     public void testFastBlurUtilsProcessing() {
         int width = 36;
         int height = 20;
-        com.example.animelib.util.FastBlurUtils blurUtils =
-                new com.example.animelib.util.FastBlurUtils(width, height, 4);
+        com.example.animelib.managers.AmbilightGlowGenerator blurUtils =
+                new com.example.animelib.managers.AmbilightGlowGenerator(width, height);
 
         int total = width * height;
         int[] pixels = new int[total];
-        int[] glow = new int[com.example.animelib.util.FastBlurUtils.GLOW_WIDTH
-                * com.example.animelib.util.FastBlurUtils.GLOW_HEIGHT];
+        int[] glow = new int[com.example.animelib.managers.AmbilightGlowGenerator.GLOW_WIDTH
+                * com.example.animelib.managers.AmbilightGlowGenerator.GLOW_HEIGHT];
 
         // Fill with a vibrant blue color (0xFF0055FF)
         for (int i = 0; i < total; i++) {
@@ -92,9 +92,9 @@ public class ExampleUnitTest {
         blurUtils.buildEdgeGlowField(pixels, glow);
 
         // Verify center pixel has high alpha and vibrant blue-ish color
-        int centerPixel = glow[(com.example.animelib.util.FastBlurUtils.GLOW_HEIGHT / 2)
-                * com.example.animelib.util.FastBlurUtils.GLOW_WIDTH
-                + (com.example.animelib.util.FastBlurUtils.GLOW_WIDTH / 2)];
+        int centerPixel = glow[(com.example.animelib.managers.AmbilightGlowGenerator.GLOW_HEIGHT / 2)
+                * com.example.animelib.managers.AmbilightGlowGenerator.GLOW_WIDTH
+                + (com.example.animelib.managers.AmbilightGlowGenerator.GLOW_WIDTH / 2)];
         int a = (centerPixel >>> 24) & 0xff;
         int r = (centerPixel >>> 16) & 0xff;
         int g = (centerPixel >>> 8) & 0xff;
@@ -108,9 +108,9 @@ public class ExampleUnitTest {
             pixels[i] = 0xFFFF1111;
         }
         blurUtils.buildEdgeGlowField(pixels, glow);
-        int changedCenterPixel = glow[(com.example.animelib.util.FastBlurUtils.GLOW_HEIGHT / 2)
-                * com.example.animelib.util.FastBlurUtils.GLOW_WIDTH
-                + (com.example.animelib.util.FastBlurUtils.GLOW_WIDTH / 2)];
+        int changedCenterPixel = glow[(com.example.animelib.managers.AmbilightGlowGenerator.GLOW_HEIGHT / 2)
+                * com.example.animelib.managers.AmbilightGlowGenerator.GLOW_WIDTH
+                + (com.example.animelib.managers.AmbilightGlowGenerator.GLOW_WIDTH / 2)];
         int changedR = (changedCenterPixel >>> 16) & 0xff;
         int changedB = changedCenterPixel & 0xff;
         assertTrue("Red channel should dominate after scene change", changedR > changedB);
@@ -121,9 +121,9 @@ public class ExampleUnitTest {
             pixels[i] = 0xFF000000;
         }
         blurUtils.buildEdgeGlowField(pixels, glow);
-        int blackPixel = glow[(com.example.animelib.util.FastBlurUtils.GLOW_HEIGHT / 2)
-                * com.example.animelib.util.FastBlurUtils.GLOW_WIDTH
-                + (com.example.animelib.util.FastBlurUtils.GLOW_WIDTH / 2)];
+        int blackPixel = glow[(com.example.animelib.managers.AmbilightGlowGenerator.GLOW_HEIGHT / 2)
+                * com.example.animelib.managers.AmbilightGlowGenerator.GLOW_WIDTH
+                + (com.example.animelib.managers.AmbilightGlowGenerator.GLOW_WIDTH / 2)];
         int blackR = (blackPixel >>> 16) & 0xff;
         int blackG = (blackPixel >>> 8) & 0xff;
         int blackB = blackPixel & 0xff;

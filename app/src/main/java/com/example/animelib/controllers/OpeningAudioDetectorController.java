@@ -22,7 +22,7 @@ import com.example.animelib.data.entity.OpeningFingerprintEntity;
 import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.KodikResponse;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.CustomToast;
 
 import java.io.File;

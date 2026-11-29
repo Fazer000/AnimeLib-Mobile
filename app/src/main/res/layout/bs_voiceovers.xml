@@ -197,7 +197,7 @@
         android:background="@color/ds_divider" />
 
     <!-- Players List Container with loading overlay -->
-    <com.example.animelib.ui.MaxHeightFrameLayout
+    <com.example.animelib.ui.views.MaxHeightFrameLayout
         android:id="@+id/playersContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -234,5 +234,5 @@
                 app:trackCornerRadius="@dimen/ds_radius_sm"
                 app:trackThickness="@dimen/ds_progress_thickness" />
         </FrameLayout>
-    </com.example.animelib.ui.MaxHeightFrameLayout>
+    </com.example.animelib.ui.views.MaxHeightFrameLayout>
 </LinearLayout>

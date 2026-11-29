@@ -12,7 +12,7 @@ import com.example.animelib.api.ApiService;
 import com.example.animelib.data.DatabaseManager;
 import com.example.animelib.data.entity.TokenEntity;
 import com.example.animelib.models.TokenResponse;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.CookieSyncManager;
 import com.google.gson.JsonObject;
 

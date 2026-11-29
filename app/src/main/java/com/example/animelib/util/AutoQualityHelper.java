@@ -314,4 +314,39 @@ public class AutoQualityHelper {
             return 0;
         }
     }
+
+    /**
+     * Возвращает строгий короткий бейдж разрешения ("4K", "2K", "FHD", "HD", "SD") или "",
+     * никогда не возвращая "AUTO" или "СКАЧАНО".
+     */
+    public static String getStrictResolutionBadge(String quality) {
+        if (quality == null || quality.trim().isEmpty() || isAutoQuality(quality)) {
+            return "";
+        }
+        int res = extractResolution(quality);
+        if (res >= 2160) return "4K";
+        if (res >= 1440) return "2K";
+        if (res >= 1080) return "FHD";
+        if (res >= 720) return "HD";
+        if (res > 0) return "SD";
+        return "";
+    }
+
+    /**
+     * Возвращает тег качества ("4K", "2K", "FHD", "HD", "SD") по строковому значению ("2160p", "1080p", "720p", "480p", etc.)
+     */
+    public static String getQualityTag(String quality) {
+        if (quality == null || quality.trim().isEmpty()) return "";
+        String strict = getStrictResolutionBadge(quality);
+        if (!strict.isEmpty()) {
+            return strict;
+        }
+        String q = quality.toLowerCase().trim();
+        if (q.contains("auto") || q.contains("авто")) {
+            return "AUTO";
+        } else if (q.contains("загруженное") || q.contains("скачанное") || q.contains("скачанный") || q.contains("локальное") || q.contains("офлайн")) {
+            return "СКАЧАНО";
+        }
+        return q.replace("p", "").toUpperCase();
+    }
 }

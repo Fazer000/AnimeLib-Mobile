@@ -36,7 +36,7 @@ import com.example.animelib.managers.RelatedTitlesManager;
 import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.managers.VerticalGesturesManager;
 import com.example.animelib.services.DownloadService;
-import com.example.animelib.ui.RoundedCornerFrameLayout;
+import com.example.animelib.ui.views.RoundedCornerFrameLayout;
 
 import java.lang.reflect.Field;
 

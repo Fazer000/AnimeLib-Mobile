@@ -14,6 +14,7 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
+import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
@@ -23,6 +24,8 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
@@ -43,7 +46,6 @@ import com.example.animelib.managers.GesturesManager;
 import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.util.AutoQualityHelper;
 import com.example.animelib.util.MediaCacheManager;
-import com.example.animelib.util.SurroundRenderersFactory;
 import com.example.animelib.util.VpnNetworkHelper;
 import com.google.android.material.button.MaterialButton;
 
@@ -922,6 +924,32 @@ public class PlayerPlaybackController {
         if (player != null) {
             player.release();
             player = null;
+        }
+    }
+
+    private static final class SurroundRenderersFactory extends DefaultRenderersFactory {
+
+        private final AudioProcessor surroundAudioProcessor;
+
+        SurroundRenderersFactory(Context context, AudioProcessor surroundAudioProcessor) {
+            super(context);
+            this.surroundAudioProcessor = surroundAudioProcessor;
+        }
+
+        @Override
+        protected AudioSink buildAudioSink(
+                Context context,
+                boolean enableFloatOutput,
+                boolean enableAudioTrackPlaybackParams
+        ) {
+            if (surroundAudioProcessor != null) {
+                return new DefaultAudioSink.Builder(context)
+                        .setAudioProcessors(new AudioProcessor[]{ surroundAudioProcessor })
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .build();
+            }
+            return super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams);
         }
     }
 }

@@ -18,8 +18,8 @@ import com.example.animelib.managers.GesturesManager;
 import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.managers.RelatedTitlesManager;
 import com.example.animelib.managers.VerticalGesturesManager;
-import com.example.animelib.ui.DraggableSidePanel;
-import com.example.animelib.ui.M3LinearProgressIndicator;
+import com.example.animelib.ui.views.DraggableSidePanel;
+import com.example.animelib.ui.views.M3LinearProgressIndicator;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.GesturePlaqueAnimationHelper;
 

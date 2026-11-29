@@ -158,7 +158,7 @@
         android:layout_weight="1"
         android:background="@color/ds_bg_surface">
 
-        <com.example.animelib.views.FranchiseMapGraphView
+        <com.example.animelib.ui.views.FranchiseMapGraphView
             android:id="@+id/franchiseGraphView"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />

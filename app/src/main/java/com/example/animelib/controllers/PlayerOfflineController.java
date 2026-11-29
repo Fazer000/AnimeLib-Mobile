@@ -59,7 +59,7 @@ public class PlayerOfflineController {
         PlayerProgressController getProgressController();
         PlayerCommentsController getCommentsController();
         PlayerAnimeInfoController getAnimeInfoController();
-        PlayerSplashScreenController getSplashScreenController();
+        AppSplashController getSplashScreenController();
         PlayerPanelsController getPanelsController();
         PlayerDownloadController getDownloadController();
         PlayerSubtitlesController getSubtitlesController();
@@ -539,7 +539,7 @@ public class PlayerOfflineController {
     public void playOfflineFile(String localPath, String animeTitle, String episodeTitle) {
         host.markAnimeInfoLoaded();
         host.markEpisodeAndVoiceoversLoaded();
-        PlayerSplashScreenController splashCtrl = host.getSplashScreenController();
+        AppSplashController splashCtrl = host.getSplashScreenController();
         if (splashCtrl != null) {
             splashCtrl.dismissImmediately();
         }

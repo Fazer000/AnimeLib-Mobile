@@ -20,7 +20,7 @@ import androidx.media3.ui.PlayerView;
 
 import com.example.animelib.managers.CommentsManager;
 import com.example.animelib.managers.PlayersManager;
-import com.example.animelib.ui.DraggableSidePanel;
+import com.example.animelib.ui.views.DraggableSidePanel;
 
 @OptIn(markerClass = UnstableApi.class)
 public class PlayerPanelsController {

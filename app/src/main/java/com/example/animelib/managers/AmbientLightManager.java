@@ -32,11 +32,11 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
 import com.example.animelib.R;
-import com.example.animelib.ui.AmbientLightView;
-import com.example.animelib.ui.AmbientVignetteOverlayView;
-import com.example.animelib.ui.PlayerBackdropBlurManager;
-import com.example.animelib.ui.RoundedCornerFrameLayout;
-import com.example.animelib.util.FastBlurUtils;
+import com.example.animelib.ui.views.AmbientLightView;
+import com.example.animelib.ui.views.AmbientVignetteOverlayView;
+import com.example.animelib.managers.PlayerBackdropBlurManager;
+import com.example.animelib.ui.views.RoundedCornerFrameLayout;
+import com.example.animelib.managers.AmbilightGlowGenerator;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -67,7 +67,7 @@ public class AmbientLightManager {
     private static final int SAMPLE_WIDTH = 48;
     private static final int SAMPLE_HEIGHT = 27;
     private static final int TOTAL_PIXELS = SAMPLE_WIDTH * SAMPLE_HEIGHT;
-    private static final int GLOW_TOTAL_PIXELS = FastBlurUtils.GLOW_WIDTH * FastBlurUtils.GLOW_HEIGHT;
+    private static final int GLOW_TOTAL_PIXELS = AmbilightGlowGenerator.GLOW_WIDTH * AmbilightGlowGenerator.GLOW_HEIGHT;
     private static final long TRANSITION_SAFETY_TIMEOUT_MS = 450L;
     private static final long SEEK_WATCH_WINDOW_MS = 1000L;
 
@@ -79,7 +79,7 @@ public class AmbientLightManager {
     private final PlayerView ambientPlayerViewStub; // Сохранен для совместимости сигнатур
     private final Handler mainHandler;
 
-    private final FastBlurUtils fastBlurUtils;
+    private final AmbilightGlowGenerator fastBlurUtils;
 
     private Bitmap sampleBitmap;
     private final int[] rawPixels;
@@ -187,7 +187,7 @@ public class AmbientLightManager {
             this.ambientVignetteOverlay = ambientVignetteOverlay;
         }
 
-        this.fastBlurUtils = new FastBlurUtils(SAMPLE_WIDTH, SAMPLE_HEIGHT, 4);
+        this.fastBlurUtils = new AmbilightGlowGenerator(SAMPLE_WIDTH, SAMPLE_HEIGHT);
         this.rawPixels = new int[TOTAL_PIXELS];
         this.uiGlowPixels = new int[GLOW_TOTAL_PIXELS];
         this.sampleBitmap = Bitmap.createBitmap(SAMPLE_WIDTH, SAMPLE_HEIGHT, Bitmap.Config.ARGB_8888);
@@ -450,8 +450,8 @@ public class AmbientLightManager {
             fastBlurUtils.buildEdgeGlowField(rawPixels, uiGlowPixels, deltaMs);
             ambientLightView.updateSamplePixels(
                     uiGlowPixels,
-                    FastBlurUtils.GLOW_WIDTH,
-                    FastBlurUtils.GLOW_HEIGHT
+                    AmbilightGlowGenerator.GLOW_WIDTH,
+                    AmbilightGlowGenerator.GLOW_HEIGHT
             );
         } catch (Exception e) {
             Log.e(TAG, "Error sampling frame from TextureView", e);

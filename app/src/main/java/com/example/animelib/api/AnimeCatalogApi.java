@@ -12,7 +12,7 @@ import com.example.animelib.models.KodikResponse;
 import com.example.animelib.models.RelatedTitlesResponse;
 import com.example.animelib.models.SearchResponse;
 import com.example.animelib.models.ToastData;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.util.VideoUrlHelper;
 
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -674,7 +674,7 @@ public class AnimeCatalogApi {
                             if (callback != null) callback.onError("Неверный формат ответа API");
                             return;
                         }
-                        ApiResponse apiResponse = core.getGson().fromJson(responseBody, ApiResponse.class);
+                        ToastData.ApiResponse apiResponse = core.getGson().fromJson(responseBody, ToastData.ApiResponse.class);
                         if (apiResponse != null && apiResponse.getData() != null
                                 && apiResponse.getData().getToast() != null
                                 && apiResponse.getData().getToast().getButtons() != null

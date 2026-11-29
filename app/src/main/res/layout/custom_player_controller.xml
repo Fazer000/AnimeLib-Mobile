@@ -43,7 +43,7 @@
             android:clipToPadding="false">
 
             <!-- Settings Button Container with Quality Badge overlay and precision cutout -->
-            <com.example.animelib.ui.SettingsBadgeContainer
+            <com.example.animelib.ui.views.SettingsBadgeContainer
                 android:id="@+id/settingsButtonContainer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -82,7 +82,7 @@
                     android:includeFontPadding="false"
                     android:elevation="0dp"
                     android:visibility="gone" />
-            </com.example.animelib.ui.SettingsBadgeContainer>
+            </com.example.animelib.ui.views.SettingsBadgeContainer>
 
             <!-- Picture-in-Picture Button -->
             <ImageButton
@@ -509,7 +509,7 @@
             android:layout_marginRight="11dp"
             android:layout_marginBottom="16dp">
 
-            <com.example.animelib.views.TimebarSegmentsView
+            <com.example.animelib.ui.views.TimebarSegmentsView
                 android:id="@+id/timebarSegmentsView"
                 android:layout_width="match_parent"
                 android:layout_height="20dp"
@@ -547,7 +547,7 @@
             android:clipToPadding="true"
             android:visibility="gone">
 
-            <com.example.animelib.views.RightFadingRecyclerView
+            <com.example.animelib.ui.views.RightFadingRecyclerView
                 android:id="@+id/episodesHorizontalRecyclerView"
                 android:layout_width="0dp"
                 android:layout_height="38dp"

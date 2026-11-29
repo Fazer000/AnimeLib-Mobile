@@ -36,12 +36,10 @@ import com.example.animelib.controllers.PlayerAudioController;
 import com.example.animelib.controllers.OpeningAudioDetectorController;
 import com.example.animelib.controllers.PlayerChronologyController;
 import com.example.animelib.controllers.PlayerCommentsController;
-import com.example.animelib.controllers.PlayerContextHelper;
 import com.example.animelib.controllers.PlayerControlsOverlayManager;
 import com.example.animelib.controllers.PlayerDialogsController;
 import com.example.animelib.controllers.PlayerDownloadController;
 import com.example.animelib.controllers.PlayerEpisodesController;
-import com.example.animelib.controllers.PlayerFiltersController;
 import com.example.animelib.controllers.PlayerGesturesCoordinator;
 import com.example.animelib.controllers.PlayerLockController;
 import com.example.animelib.controllers.PlayerMetadataHelper;
@@ -55,7 +53,7 @@ import com.example.animelib.controllers.PlayerPortraitController;
 import com.example.animelib.controllers.PlayerProgressController;
 import com.example.animelib.controllers.PlayerQualityController;
 import com.example.animelib.controllers.PlayerRelatedTitlesController;
-import com.example.animelib.controllers.PlayerSplashScreenController;
+import com.example.animelib.controllers.AppSplashController;
 import com.example.animelib.controllers.PlayerSubtitlesController;
 import com.example.animelib.controllers.PlayerUIBinder;
 import com.example.animelib.controllers.PlayerVideoResolverController;
@@ -71,12 +69,13 @@ import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.managers.RelatedTitlesManager;
 import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.managers.VerticalGesturesManager;
+import com.example.animelib.managers.VideoFiltersManager;
 import com.example.animelib.models.AnimeInfoResponse;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
-import com.example.animelib.settings.SettingsBottomSheet;
-import com.example.animelib.ui.RoundedCornerFrameLayout;
+import com.example.animelib.ui.sheets.settings.SettingsBottomSheet;
+import com.example.animelib.ui.views.RoundedCornerFrameLayout;
 import com.example.animelib.util.AutoQualityHelper;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.MediaCacheManager;
@@ -113,7 +112,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private VerticalGesturesManager verticalGesturesManager;
     private TimecodeManager timecodeManager;
     private AmbientLightManager ambientLightManager;
-    private com.example.animelib.ui.PlayerBackdropBlurManager backdropBlurManager;
+    private com.example.animelib.managers.PlayerBackdropBlurManager backdropBlurManager;
 
     // Controllers
     private PlayerUIBinder playerUIBinder;
@@ -124,7 +123,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private PlayerPanelsController playerPanelsController;
     private PlayerControlsOverlayManager playerControlsOverlayManager;
     private PlayerSubtitlesController playerSubtitlesController;
-    private PlayerFiltersController playerFiltersController;
+    private VideoFiltersManager videoFiltersManager;
     private PlayerNextEpisodeController playerNextEpisodeController;
     private PlayerOrientationController playerOrientationController;
     private PlayerAnimeInfoController playerAnimeInfoController;
@@ -138,7 +137,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private PlayerVideoResolverController playerVideoResolverController;
     private PlayerLockController playerLockController;
     private PlayerChronologyController playerChronologyController;
-    private PlayerSplashScreenController playerSplashScreenController;
+    private AppSplashController playerSplashScreenController;
     private PlayerOfflineController playerOfflineController;
     private PlayerPortraitController playerPortraitController;
     private PlayerGesturesCoordinator playerGesturesCoordinator;
@@ -321,7 +320,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             rootView.setFitsSystemWindows(false);
         }
 
-        playerSplashScreenController = new PlayerSplashScreenController();
+        playerSplashScreenController = new AppSplashController();
         playerSplashScreenController.initViews(rootView);
         if (getIntent() != null && getIntent().getStringExtra("EXTRA_LOCAL_FILE_PATH") == null) {
             playerSplashScreenController.showOnEntry();
@@ -437,7 +436,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
         playerAudioController = new PlayerAudioController();
         playerAudioController.init(this, apiService);
 
-        playerFiltersController = new PlayerFiltersController();
+        videoFiltersManager = new VideoFiltersManager();
         playerOrientationController = new PlayerOrientationController(this);
         playerOrientationController.init();
         playerLockController = new PlayerLockController(this);
@@ -597,7 +596,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             @Override
             public String getCurrentVideoDomain() {
                 return playerQualityController != null
-                        ? playerQualityController.getCurrentVideoDomain() : com.example.animelib.ui.VideoUrlHelper.DOMAIN_MAIN;
+                        ? playerQualityController.getCurrentVideoDomain() : com.example.animelib.util.VideoUrlHelper.DOMAIN_MAIN;
             }
 
             @Override
@@ -721,7 +720,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             public String getAnimeTitle() {
                 String titleText = (playerUIBinder != null && playerUIBinder.animeTitleView != null)
                         ? playerUIBinder.animeTitleView.getText().toString() : null;
-                return PlayerContextHelper.getAnimeTitle(titleText, currentAnimeInfo, getIntent());
+                return PlayerMetadataHelper.getAnimeTitle(titleText, currentAnimeInfo, getIntent());
             }
 
             @Override
@@ -919,8 +918,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
             if (playerSubtitlesController != null) {
                 playerSubtitlesController.loadSettingsFromApi(apiService);
             }
-            if (playerFiltersController != null) {
-                playerFiltersController.loadSettingsFromApi(apiService);
+            if (videoFiltersManager != null) {
+                videoFiltersManager.loadSettingsFromApi(apiService);
             }
 
             enableAmbientLight = loadedAmbientLight;
@@ -957,8 +956,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
                 if (ambientLightManager != null) {
                     ambientLightManager.setEnabled(enableAmbientLight);
                 }
-                if (playerFiltersController != null) {
-                    playerFiltersController.applyFilters();
+                if (videoFiltersManager != null) {
+                    videoFiltersManager.applyFilters();
                 }
                 if (playerAudioController != null) {
                     playerAudioController.applyToManager();
@@ -1075,7 +1074,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
         }
 
         if (playerUIBinder.playerView != null) {
-            backdropBlurManager = new com.example.animelib.ui.PlayerBackdropBlurManager(this, playerUIBinder.playerView);
+            backdropBlurManager = new com.example.animelib.managers.PlayerBackdropBlurManager(this, playerUIBinder.playerView);
             if (playerUIBinder.ambientContainer != null) {
                 backdropBlurManager.setAmbientLightView(playerUIBinder.ambientContainer.findViewById(R.id.ambientLightView));
             }
@@ -1098,8 +1097,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
         }
         ambientLightManager.setEnabled(enableAmbientLight);
 
-        if (playerFiltersController != null && playerUIBinder.playerView != null) {
-            playerFiltersController.init(this, playerUIBinder.playerView);
+        if (videoFiltersManager != null && playerUIBinder.playerView != null) {
+            videoFiltersManager.attachTargetView(this, playerUIBinder.playerView);
         }
 
         if (playerPortraitController != null) {
@@ -1833,7 +1832,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
                     @Override public AmbientLightManager getAmbientLightManager() { return ambientLightManager; }
                     @Override public PlayerOfflineController getPlayerOfflineController() { return playerOfflineController; }
                     @Override public PlayerQualityController getPlayerQualityController() { return playerQualityController; }
-                    @Override public PlayerFiltersController getPlayerFiltersController() { return playerFiltersController; }
+                    @Override public VideoFiltersManager getVideoFiltersManager() { return videoFiltersManager; }
                     @Override public PlayerAudioController getPlayerAudioController() { return playerAudioController; }
                     @Override public PlayerPlaybackController getPlayerPlaybackController() { return playerPlaybackController; }
                     @Override public PlayerSubtitlesController getPlayerSubtitlesController() { return playerSubtitlesController; }
@@ -2586,7 +2585,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
 
             @Override
-            public PlayerSplashScreenController getSplashScreenController() {
+            public AppSplashController getSplashScreenController() {
                 return playerSplashScreenController;
             }
 
@@ -2735,7 +2734,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
 
             @Override
-            public PlayerSplashScreenController getSplashScreenController() {
+            public AppSplashController getSplashScreenController() {
                 return playerSplashScreenController;
             }
 
@@ -3557,7 +3556,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             @Override
             public String getCurrentVideoDomain() {
                 return playerQualityController != null
-                        ? playerQualityController.getCurrentVideoDomain() : com.example.animelib.ui.VideoUrlHelper.DOMAIN_MAIN;
+                        ? playerQualityController.getCurrentVideoDomain() : com.example.animelib.util.VideoUrlHelper.DOMAIN_MAIN;
             }
 
             @Override

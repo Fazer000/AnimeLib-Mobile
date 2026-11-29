@@ -104,7 +104,7 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.QualityV
         if (holder.qualityTagText != null) {
             if (com.example.animelib.util.AutoQualityHelper.isAutoQuality(quality)) {
                 String badge = isCurrent
-                        ? com.example.animelib.util.FloatingBottomSheetUtils.getStrictResolutionBadge(activePlayingQuality)
+                        ? com.example.animelib.util.AutoQualityHelper.getStrictResolutionBadge(activePlayingQuality)
                         : "";
                 if (!badge.isEmpty()) {
                     holder.qualityTagText.setText(badge);
@@ -113,9 +113,9 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.QualityV
                     holder.qualityTagText.setVisibility(View.GONE);
                 }
             } else {
-                String badge = com.example.animelib.util.FloatingBottomSheetUtils.getStrictResolutionBadge(quality);
+                String badge = com.example.animelib.util.AutoQualityHelper.getStrictResolutionBadge(quality);
                 if (badge.isEmpty() && com.example.animelib.util.AutoQualityHelper.isDownloadedQuality(quality)) {
-                    badge = com.example.animelib.util.FloatingBottomSheetUtils.getStrictResolutionBadge(activePlayingQuality);
+                    badge = com.example.animelib.util.AutoQualityHelper.getStrictResolutionBadge(activePlayingQuality);
                 }
                 if (!badge.isEmpty()) {
                     holder.qualityTagText.setText(badge);

@@ -72,7 +72,7 @@
             android:theme="@style/Theme.AnimeLIB" />
 
         <activity
-            android:name="com.example.animelib.ui.DownloadsActivity"
+            android:name="com.example.animelib.DownloadsActivity"
             android:exported="false"
             android:label="Скачанные аниме"
             android:theme="@style/Theme.AnimeLIB.HeaderBar" />

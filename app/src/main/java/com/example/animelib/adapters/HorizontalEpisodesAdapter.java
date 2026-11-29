@@ -25,9 +25,9 @@ public class HorizontalEpisodesAdapter extends RecyclerView.Adapter<HorizontalEp
     private final OnEpisodeSelectedListener listener;
     private final boolean isHorizontalInPlayer;
     private com.example.animelib.models.AnimeBookmarkResponse.BookmarkData animeBookmark;
-    private com.example.animelib.ui.PlayerBackdropBlurManager backdropBlurManager;
+    private com.example.animelib.managers.PlayerBackdropBlurManager backdropBlurManager;
 
-    public void setBackdropBlurManager(com.example.animelib.ui.PlayerBackdropBlurManager backdropBlurManager) {
+    public void setBackdropBlurManager(com.example.animelib.managers.PlayerBackdropBlurManager backdropBlurManager) {
         this.backdropBlurManager = backdropBlurManager;
     }
 
@@ -171,7 +171,7 @@ public class HorizontalEpisodesAdapter extends RecyclerView.Adapter<HorizontalEp
         holder.episodeText.setText(episodeText);
 
         // Status tag (e.g. RECAP, SPECIAL)
-        String statusTag = com.example.animelib.util.EpisodeUtils.getTransliteratedStatusLabel(episode.getStatus());
+        String statusTag = EpisodesListResponse.EpisodeItem.Status.getFormattedLabel(episode.getStatus());
         if (holder.statusTagText != null) {
             if (statusTag != null && !statusTag.isEmpty()) {
                 holder.statusTagText.setText(statusTag);

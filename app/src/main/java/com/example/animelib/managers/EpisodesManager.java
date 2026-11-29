@@ -29,7 +29,6 @@ import com.example.animelib.adapters.HorizontalEpisodesAdapter;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.util.CustomToast;
-import com.example.animelib.util.DensityUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +44,6 @@ public class EpisodesManager {
     private final Context context;
     private final ApiService apiService;
     private final BookmarkManager bookmarkManager;
-    private DensityUtils densityUtils;
 
     // UI компоненты
     private View episodesMenuPanel;
@@ -70,8 +68,8 @@ public class EpisodesManager {
     private View landscapeSearchContainer;
     private View landscapeSearchButton;
     private TextView landscapeSearchInput;
-    private com.example.animelib.ui.LandscapeEpisodeNumpadView landscapeEpisodeNumpad;
-    private com.example.animelib.ui.PlayerBackdropBlurManager backdropBlurManager;
+    private com.example.animelib.ui.views.LandscapeEpisodeNumpadView landscapeEpisodeNumpad;
+    private com.example.animelib.managers.PlayerBackdropBlurManager backdropBlurManager;
     private boolean hasInitialScrolledLandscape = false;
     private boolean hasInitialScrolledPortrait = false;
     private boolean isVerticalDragging = false;
@@ -137,8 +135,8 @@ public class EpisodesManager {
         // Преобразуем dp в px один раз при инициализации
         totalOffsetPx = dpToPx(totalOffsetDp);
 
-        com.example.animelib.ui.PlayerBackdropBlurManager.applyVrrNoPreference(playersControlBar);
-        com.example.animelib.ui.PlayerBackdropBlurManager.applyVrrNoPreference(episodesRecyclerView);
+        com.example.animelib.managers.PlayerBackdropBlurManager.applyVrrNoPreference(playersControlBar);
+        com.example.animelib.managers.PlayerBackdropBlurManager.applyVrrNoPreference(episodesRecyclerView);
 
         setupEpisodesViews();
         initializeControlBarPosition();
@@ -160,10 +158,10 @@ public class EpisodesManager {
 
     public void setLandscapeEpisodesContainer(View container) {
         this.landscapeEpisodesContainer = container;
-        com.example.animelib.ui.PlayerBackdropBlurManager.applyVrrNoPreference(container);
+        com.example.animelib.managers.PlayerBackdropBlurManager.applyVrrNoPreference(container);
     }
 
-    public void setBackdropBlurManager(@androidx.annotation.Nullable com.example.animelib.ui.PlayerBackdropBlurManager blurManager) {
+    public void setBackdropBlurManager(@androidx.annotation.Nullable com.example.animelib.managers.PlayerBackdropBlurManager blurManager) {
         this.backdropBlurManager = blurManager;
         if (episodesAdapter != null) {
             episodesAdapter.setBackdropBlurManager(blurManager);
@@ -374,8 +372,8 @@ public class EpisodesManager {
             inputEt.setKeyListener(null);
         }
 
-        landscapeEpisodeNumpad = new com.example.animelib.ui.LandscapeEpisodeNumpadView(numpadRoot);
-        landscapeEpisodeNumpad.setListener(new com.example.animelib.ui.LandscapeEpisodeNumpadView.Listener() {
+        landscapeEpisodeNumpad = new com.example.animelib.ui.views.LandscapeEpisodeNumpadView(numpadRoot);
+        landscapeEpisodeNumpad.setListener(new com.example.animelib.ui.views.LandscapeEpisodeNumpadView.Listener() {
             @Override
             public void onDigitPressed(char digit) {
                 String current = inputEt.getText() != null ? inputEt.getText().toString() : "";
@@ -1492,8 +1490,8 @@ public class EpisodesManager {
         if (!isEpisodesTransitionActive) {
             isEpisodesTransitionActive = true;
             View targetView = getLandscapeEpisodesView();
-            com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(playersControlBar, true);
-            com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(targetView, true);
+            com.example.animelib.managers.PlayerBackdropBlurManager.setPreferredHighFrameRate(playersControlBar, true);
+            com.example.animelib.managers.PlayerBackdropBlurManager.setPreferredHighFrameRate(targetView, true);
         }
         return myGen;
     }
@@ -1511,8 +1509,8 @@ public class EpisodesManager {
         }
         isEpisodesTransitionActive = false;
         View targetView = getLandscapeEpisodesView();
-        com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(playersControlBar, false);
-        com.example.animelib.ui.PlayerBackdropBlurManager.setPreferredHighFrameRate(targetView, false);
+        com.example.animelib.managers.PlayerBackdropBlurManager.setPreferredHighFrameRate(playersControlBar, false);
+        com.example.animelib.managers.PlayerBackdropBlurManager.setPreferredHighFrameRate(targetView, false);
     }
 
     /**

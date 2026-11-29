@@ -692,7 +692,7 @@ public class GesturesManager {
                     } else if (isEdgeSwipe && currentEdgeSwipeType != EdgeSwipeType.NONE) {
                         float draggedLeftPx = Math.max(0f, edgeDragStartRawX - event.getRawX());
                         float finalProgress = calculateEdgeDragProgress(currentEdgeSwipeType, draggedLeftPx);
-                        boolean shouldOpen = com.example.animelib.ui.DraggableSidePanel.shouldOpenPanelOnRelease(finalProgress, xVel);
+                        boolean shouldOpen = com.example.animelib.ui.views.DraggableSidePanel.shouldOpenPanelOnRelease(finalProgress, xVel);
 
                         Log.d(TAG, "Edge drag completed: " + currentEdgeSwipeType +
                               ", leftPx=" + draggedLeftPx + ", xVel=" + xVel + ", shouldOpen=" + shouldOpen);

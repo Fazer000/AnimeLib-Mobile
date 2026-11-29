@@ -8,12 +8,14 @@ import androidx.room.RoomDatabase;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
+import com.example.animelib.data.dao.AppSettingsDao;
 import com.example.animelib.data.dao.TokenDao;
 import com.example.animelib.data.dao.PlayerPreferencesDao;
 import com.example.animelib.data.dao.DownloadedAnimeDao;
 import com.example.animelib.data.dao.OfflineBookmarkDao;
 import com.example.animelib.data.dao.PendingSyncTaskDao;
 import com.example.animelib.data.dao.OpeningFingerprintDao;
+import com.example.animelib.data.entity.AppSettings;
 import com.example.animelib.data.entity.TokenEntity;
 import com.example.animelib.data.entity.PlayerPreferences;
 import com.example.animelib.data.entity.DownloadedAnimeEntity;

@@ -3,6 +3,8 @@ package com.example.animelib.util;
 import com.example.animelib.R;
 import com.example.animelib.AnimeLibApplication;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -16,7 +18,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.util.LruCache;
+import android.view.View;
 import android.widget.ImageView;
+
+import com.example.animelib.api.ApiClientCore;
+import com.example.animelib.data.DatabaseManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -25,13 +31,30 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
 public class ImageLoader {
     private static final String NO_AVATAR_TAG = "__no_avatar__";
+    private static final String NO_IMAGE_TAG = "__no_image__";
+    private static final String DEFAULT_COVER_ORIGIN = "https://cover.imglib.info";
+    private static final String DEFAULT_REFERER_CIS = "https://v5.animelib.org/";
+    private static final String DEFAULT_REFERER_OTHER = "https://animelib.org/";
+    public static final String IMAGE_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    public static final String IMAGE_ACCEPT_HEADER =
+            "image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8";
+    private static final int DEFAULT_MAX_IMAGE_PX = 1280;
+
     private static volatile ImageLoader instance;
     private final LruCache<String, Bitmap> memoryCache;
     private final ExecutorService executor;
@@ -42,20 +65,43 @@ public class ImageLoader {
     private Context appContext;
     private volatile File cachedDiskCacheDir;
 
+    private static final View.OnAttachStateChangeListener IMAGE_SHIMMER_ATTACH_LISTENER =
+            new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                    if (v instanceof ImageView) {
+                        ImageView iv = (ImageView) v;
+                        if (iv.getDrawable() instanceof SkeletonHelper.SkeletonShimmerDrawable) {
+                            ((SkeletonHelper.SkeletonShimmerDrawable) iv.getDrawable()).ensureStarted();
+                        }
+                    }
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    if (v instanceof ImageView) {
+                        ImageView iv = (ImageView) v;
+                        if (iv.getDrawable() instanceof SkeletonHelper.SkeletonShimmerDrawable) {
+                            ((SkeletonHelper.SkeletonShimmerDrawable) iv.getDrawable()).stopAnimation();
+                        }
+                    }
+                }
+            };
+
     private interface AvatarCallback {
         void onComplete(Bitmap bitmap);
     }
 
     private ImageLoader() {
         final int maxMemory = (int) (Runtime.getRuntime().maxMemory() / 1024);
-        final int cacheSize = maxMemory / 8; // 1/8 памяти под кэш
+        final int cacheSize = Math.max(4096, maxMemory / 8); // 1/8 памяти под кэш
         memoryCache = new LruCache<String, Bitmap>(cacheSize) {
             @Override
             protected int sizeOf(String key, Bitmap bitmap) {
                 return bitmap.getByteCount() / 1024;
             }
         };
-        executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+        executor = Executors.newFixedThreadPool(Math.max(2, Runtime.getRuntime().availableProcessors()));
         avatarExecutor = Executors.newFixedThreadPool(2, r -> {
             Thread t = new Thread(() -> {
                 try {
@@ -92,81 +138,145 @@ public class ImageLoader {
         return appContext;
     }
 
+    private static void resetAlphaAndCancelAnimation(ImageView imageView) {
+        imageView.animate().setListener(null).cancel();
+        if (imageView.getAlpha() != 1f) {
+            imageView.setAlpha(1f);
+        }
+    }
+
     public void loadInto(ImageView imageView, String url, int placeholderResId) {
         if (imageView == null) return;
         int placeholder = placeholderResId != 0 ? placeholderResId : R.drawable.skeleton_placeholder;
+        String cleanUrl = url != null ? url.trim() : null;
 
-        // Check memory cache first
-        if (url != null && !url.isEmpty()) {
-            Bitmap cached = memoryCache.get(url);
-            if (cached != null) {
-                stopShimmerIfPresent(imageView);
-                imageView.setImageBitmap(cached);
-                return;
-            }
-        }
+        resetAlphaAndCancelAnimation(imageView);
 
-        if (url == null || url.isEmpty()) {
+        if (cleanUrl == null || cleanUrl.isEmpty()) {
             stopShimmerIfPresent(imageView);
+            imageView.removeOnAttachStateChangeListener(IMAGE_SHIMMER_ATTACH_LISTENER);
+            imageView.setTag(NO_IMAGE_TAG);
             imageView.setImageResource(placeholder);
             return;
         }
 
+        // Check memory cache first
+        Bitmap cached = memoryCache.get(cleanUrl);
+        if (cached != null && !cached.isRecycled()) {
+            stopShimmerIfPresent(imageView);
+            imageView.removeOnAttachStateChangeListener(IMAGE_SHIMMER_ATTACH_LISTENER);
+            imageView.setTag(cleanUrl);
+            imageView.setImageBitmap(cached);
+            return;
+        }
+
         // Show animated rounded skeleton shimmer while loading
+        stopShimmerIfPresent(imageView);
         try {
             SkeletonHelper.SkeletonShimmerDrawable shimmer = new SkeletonHelper.SkeletonShimmerDrawable(imageView.getContext());
+            if (!imageView.isAttachedToWindow()) {
+                shimmer.stopAnimation();
+            }
+            imageView.removeOnAttachStateChangeListener(IMAGE_SHIMMER_ATTACH_LISTENER);
+            imageView.addOnAttachStateChangeListener(IMAGE_SHIMMER_ATTACH_LISTENER);
             imageView.setImageDrawable(shimmer);
         } catch (Exception e) {
             imageView.setImageResource(placeholder);
         }
 
-        imageView.setTag(url);
+        imageView.setTag(cleanUrl);
+
+        final int maxTargetPx = resolveTargetMaxPx(imageView);
 
         AvatarCallback uiCallback = bitmap -> {
             Object tag = imageView.getTag();
-            if (url.equals(tag)) {
+            if (cleanUrl.equals(tag)) {
                 stopShimmerIfPresent(imageView);
-                if (bitmap != null) {
-                    imageView.setAlpha(0f);
+                imageView.removeOnAttachStateChangeListener(IMAGE_SHIMMER_ATTACH_LISTENER);
+                imageView.animate().setListener(null).cancel();
+                if (bitmap != null && !bitmap.isRecycled()) {
                     imageView.setImageBitmap(bitmap);
-                    imageView.animate()
-                            .alpha(1f)
-                            .setDuration(DesignTokens.animDuration(imageView.getContext(), com.example.animelib.R.integer.ds_anim_normal))
-                            .start();
+                    long animDuration = 0L;
+                    try {
+                        animDuration = DesignTokens.animDuration(imageView.getContext(), R.integer.ds_anim_normal);
+                    } catch (Exception ignored) {}
+                    if (imageView.isAttachedToWindow() && imageView.isShown() && animDuration > 0L) {
+                        imageView.setAlpha(0f);
+                        imageView.animate()
+                                .alpha(1f)
+                                .setDuration(animDuration)
+                                .setListener(new AnimatorListenerAdapter() {
+                                    @Override
+                                    public void onAnimationEnd(Animator animation) {
+                                        imageView.animate().setListener(null);
+                                        imageView.setAlpha(1f);
+                                    }
+
+                                    @Override
+                                    public void onAnimationCancel(Animator animation) {
+                                        imageView.animate().setListener(null);
+                                        imageView.setAlpha(1f);
+                                    }
+                                })
+                                .start();
+                    } else {
+                        imageView.setAlpha(1f);
+                    }
                 } else {
+                    imageView.setAlpha(1f);
                     imageView.setImageResource(placeholder);
                 }
             }
         };
 
         synchronized (inFlightImages) {
-            List<AvatarCallback> listeners = inFlightImages.get(url);
+            List<AvatarCallback> listeners = inFlightImages.get(cleanUrl);
             if (listeners != null) {
                 listeners.add(uiCallback);
                 return;
             }
             listeners = new ArrayList<>(2);
             listeners.add(uiCallback);
-            inFlightImages.put(url, listeners);
+            inFlightImages.put(cleanUrl, listeners);
         }
 
         executor.submit(() -> {
-            Bitmap bitmap = downloadBitmap(url, 0, false);
-            if (bitmap != null) {
-                memoryCache.put(url, bitmap);
-            }
-            final List<AvatarCallback> callbacks;
-            synchronized (inFlightImages) {
-                callbacks = inFlightImages.remove(url);
-            }
-            if (callbacks != null && !callbacks.isEmpty()) {
-                mainHandler.post(() -> {
-                    for (int i = 0, size = callbacks.size(); i < size; i++) {
-                        callbacks.get(i).onComplete(bitmap);
-                    }
-                });
+            Bitmap bitmap = null;
+            try {
+                bitmap = downloadBitmap(cleanUrl, maxTargetPx, false);
+                if (bitmap != null && !bitmap.isRecycled()) {
+                    memoryCache.put(cleanUrl, bitmap);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                final Bitmap resultBitmap = bitmap;
+                final List<AvatarCallback> callbacks;
+                synchronized (inFlightImages) {
+                    callbacks = inFlightImages.remove(cleanUrl);
+                }
+                if (callbacks != null && !callbacks.isEmpty()) {
+                    mainHandler.post(() -> {
+                        for (int i = 0, size = callbacks.size(); i < size; i++) {
+                            callbacks.get(i).onComplete(resultBitmap);
+                        }
+                    });
+                }
             }
         });
+    }
+
+    private static int resolveTargetMaxPx(ImageView imageView) {
+        if (imageView == null) return DEFAULT_MAX_IMAGE_PX;
+        int w = imageView.getWidth();
+        int h = imageView.getHeight();
+        int max = Math.max(w, h);
+        if (max <= 0 && imageView.getLayoutParams() != null) {
+            max = Math.max(imageView.getLayoutParams().width, imageView.getLayoutParams().height);
+        }
+        if (max > 0) {
+            return Math.max(256, Math.min(max * 2, DEFAULT_MAX_IMAGE_PX));
+        }
+        return DEFAULT_MAX_IMAGE_PX;
     }
 
     /**
@@ -184,12 +294,10 @@ public class ImageLoader {
     public void loadAvatarInto(ImageView imageView, String url, int placeholderResId, int targetSizePx, float cornerRadiusPx) {
         if (imageView == null) return;
         int placeholder = placeholderResId != 0 ? placeholderResId : R.drawable.ic_avatar_placeholder;
-        if (imageView.getAlpha() != 1f) {
-            imageView.animate().cancel();
-            imageView.setAlpha(1f);
-        }
+        resetAlphaAndCancelAnimation(imageView);
 
-        if (url == null || url.isEmpty()) {
+        String cleanUrl = url != null ? url.trim() : null;
+        if (cleanUrl == null || cleanUrl.isEmpty()) {
             if (!NO_AVATAR_TAG.equals(imageView.getTag()) || imageView.getDrawable() == null) {
                 imageView.setTag(NO_AVATAR_TAG);
                 imageView.setImageResource(placeholder);
@@ -200,11 +308,11 @@ public class ImageLoader {
         final int reqSize = targetSizePx > 0 ? targetSizePx : 96;
         final int roundedKey = cornerRadiusPx > 0f ? Math.round(cornerRadiusPx) : 0;
         final String cacheKey = roundedKey > 0
-                ? (url + "#av" + reqSize + "r" + roundedKey)
-                : (url + "#av" + reqSize);
+                ? (cleanUrl + "#av" + reqSize + "r" + roundedKey)
+                : (cleanUrl + "#av" + reqSize);
 
         Bitmap cached = memoryCache.get(cacheKey);
-        if (cached != null) {
+        if (cached != null && !cached.isRecycled()) {
             imageView.setTag(cacheKey);
             imageView.setImageBitmap(cached);
             return;
@@ -218,7 +326,7 @@ public class ImageLoader {
         AvatarCallback uiCallback = bitmap -> {
             Object tag = imageView.getTag();
             if (cacheKey.equals(tag)) {
-                if (bitmap != null) {
+                if (bitmap != null && !bitmap.isRecycled()) {
                     imageView.setImageBitmap(bitmap);
                 } else {
                     imageView.setImageResource(placeholder);
@@ -238,26 +346,32 @@ public class ImageLoader {
         }
 
         avatarExecutor.submit(() -> {
-            Bitmap raw = downloadBitmap(url, reqSize, true);
-            Bitmap result = (raw != null && cornerRadiusPx > 0f)
-                    ? createRoundedSquareBitmap(raw, reqSize, cornerRadiusPx)
-                    : raw;
-            if (result != raw && raw != null && !raw.isRecycled()) {
-                raw.recycle();
-            }
-            if (result != null) {
-                memoryCache.put(cacheKey, result);
-            }
-            final List<AvatarCallback> callbacks;
-            synchronized (inFlightAvatars) {
-                callbacks = inFlightAvatars.remove(cacheKey);
-            }
-            if (callbacks != null && !callbacks.isEmpty()) {
-                mainHandler.post(() -> {
-                    for (int i = 0, size = callbacks.size(); i < size; i++) {
-                        callbacks.get(i).onComplete(result);
-                    }
-                });
+            Bitmap result = null;
+            try {
+                Bitmap raw = downloadBitmap(cleanUrl, reqSize, true);
+                result = (raw != null && cornerRadiusPx > 0f)
+                        ? createRoundedSquareBitmap(raw, reqSize, cornerRadiusPx)
+                        : raw;
+                if (result != raw && raw != null && !raw.isRecycled()) {
+                    raw.recycle();
+                }
+                if (result != null && !result.isRecycled()) {
+                    memoryCache.put(cacheKey, result);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                final Bitmap finalResult = result;
+                final List<AvatarCallback> callbacks;
+                synchronized (inFlightAvatars) {
+                    callbacks = inFlightAvatars.remove(cacheKey);
+                }
+                if (callbacks != null && !callbacks.isEmpty()) {
+                    mainHandler.post(() -> {
+                        for (int i = 0, size = callbacks.size(); i < size; i++) {
+                            callbacks.get(i).onComplete(finalResult);
+                        }
+                    });
+                }
             }
         });
     }
@@ -301,30 +415,40 @@ public class ImageLoader {
     }
 
     private static Bitmap decodeSampledFile(String filePath, int reqSizePx) {
-        if (reqSizePx <= 0) {
-            return BitmapFactory.decodeFile(filePath);
-        }
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(filePath, bounds);
-        int width = bounds.outWidth;
-        int height = bounds.outHeight;
+        if (filePath == null || filePath.isEmpty()) return null;
         int inSampleSize = 1;
-        if (height > reqSizePx || width > reqSizePx) {
-            int halfH = height / 2;
-            int halfW = width / 2;
-            while ((halfH / inSampleSize) >= reqSizePx && (halfW / inSampleSize) >= reqSizePx) {
+        if (reqSizePx > 0) {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(filePath, bounds);
+            int width = bounds.outWidth;
+            int height = bounds.outHeight;
+            if (height > reqSizePx || width > reqSizePx) {
+                int halfH = height / 2;
+                int halfW = width / 2;
+                while ((halfH / inSampleSize) >= reqSizePx && (halfW / inSampleSize) >= reqSizePx) {
+                    inSampleSize *= 2;
+                }
+            }
+        }
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+                decodeOpts.inSampleSize = inSampleSize;
+                decodeOpts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                Bitmap decoded = BitmapFactory.decodeFile(filePath, decodeOpts);
+                if (decoded != null) {
+                    return decoded;
+                }
+                if (inSampleSize > 1) {
+                    return BitmapFactory.decodeFile(filePath);
+                }
+                return null;
+            } catch (OutOfMemoryError oom) {
                 inSampleSize *= 2;
             }
         }
-        BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
-        decodeOpts.inSampleSize = inSampleSize;
-        decodeOpts.inPreferredConfig = Bitmap.Config.ARGB_8888;
-        Bitmap decoded = BitmapFactory.decodeFile(filePath, decodeOpts);
-        if (decoded == null) {
-            return BitmapFactory.decodeFile(filePath);
-        }
-        return decoded;
+        return null;
     }
 
     private File getOrInitDiskCacheDir(Context context) {
@@ -342,40 +466,133 @@ public class ImageLoader {
         return created;
     }
 
+    public static String normalizeImageUrl(String src) {
+        if (src == null) return null;
+        String trimmed = src.trim();
+        if (trimmed.isEmpty()) return null;
+        if (trimmed.startsWith("//")) {
+            return "https:" + trimmed;
+        }
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            return trimmed;
+        }
+        return DEFAULT_COVER_ORIGIN + (trimmed.startsWith("/") ? "" : "/") + trimmed;
+    }
+
+    private static String extractOriginReferer(String rawUrl) {
+        if (rawUrl == null) return null;
+        String trimmed = rawUrl.trim();
+        if (trimmed.isEmpty()) return null;
+        int schemeIdx = trimmed.indexOf("://");
+        if (schemeIdx <= 0) return null;
+        int slashIdx = trimmed.indexOf('/', schemeIdx + 3);
+        String origin = slashIdx > 0 ? trimmed.substring(0, slashIdx) : trimmed;
+        if (origin.length() <= schemeIdx + 3) return null;
+        return origin + "/";
+    }
+
+    private static boolean isLibImageHost(String lowerUrl) {
+        return lowerUrl.contains("imglib.info")
+                || lowerUrl.contains("cdnlibs.org")
+                || lowerUrl.contains("lib.social")
+                || lowerUrl.contains("animelib.")
+                || lowerUrl.contains("anilib.")
+                || lowerUrl.contains("mangalib.")
+                || lowerUrl.contains("ranobelib.")
+                || lowerUrl.contains("hentailib.")
+                || lowerUrl.contains("slashlib.");
+    }
+
+    public static List<String> buildCandidateReferers(String urlStr, String rawSiteUrl, boolean isOtherRegion) {
+        Set<String> candidates = new LinkedHashSet<>();
+        String lower = urlStr != null ? urlStr.toLowerCase(Locale.ROOT) : "";
+
+        if (lower.contains("shikimori.one")) {
+            candidates.add("https://shikimori.one/");
+            candidates.add("https://shikimori.io/");
+        } else if (lower.contains("shikimori.io")) {
+            candidates.add("https://shikimori.io/");
+            candidates.add("https://shikimori.one/");
+        } else {
+            String primary = isOtherRegion ? DEFAULT_REFERER_OTHER : DEFAULT_REFERER_CIS;
+            String alternate = isOtherRegion ? DEFAULT_REFERER_CIS : DEFAULT_REFERER_OTHER;
+            candidates.add(primary);
+            String siteOriginReferer = extractOriginReferer(rawSiteUrl);
+            if (siteOriginReferer != null) {
+                candidates.add(siteOriginReferer);
+            }
+            candidates.add(alternate);
+            if (!isLibImageHost(lower)) {
+                candidates.add("");
+            }
+        }
+        return new ArrayList<>(candidates);
+    }
+
+    private static List<String> resolveCandidateReferers(Context context, String urlStr) {
+        String rawSiteUrl = null;
+        boolean isOtherRegion = false;
+        if (context != null) {
+            try {
+                DatabaseManager db = DatabaseManager.getInstance(context);
+                rawSiteUrl = db.getCachedSiteUrlOrNull();
+                if (rawSiteUrl == null || rawSiteUrl.trim().isEmpty()) {
+                    rawSiteUrl = db.getSiteUrl();
+                }
+            } catch (Throwable ignored) {}
+            try {
+                isOtherRegion = SiteUtils.isOtherRegion(rawSiteUrl, context);
+            } catch (Throwable ignored) {}
+        }
+        return buildCandidateReferers(urlStr, rawSiteUrl, isOtherRegion);
+    }
+
+    public static String resolveDefaultReferer(Context context, String urlStr) {
+        List<String> candidates = resolveCandidateReferers(context, urlStr);
+        for (int i = 0; i < candidates.size(); i++) {
+            String candidate = candidates.get(i);
+            if (candidate != null && !candidate.isEmpty()) {
+                return candidate;
+            }
+        }
+        return DEFAULT_REFERER_CIS;
+    }
+
     private Bitmap downloadBitmap(String src, int reqSizePx, boolean skipPosterLookup) {
         if (src == null || src.trim().isEmpty()) return null;
+        String cleanSrc = src.trim();
 
         // 1. Direct local file check
-        if (src.startsWith("/")) {
+        if (cleanSrc.startsWith("/")) {
             try {
-                File f = new File(src);
+                File f = new File(cleanSrc);
                 if (f.exists() && f.length() > 0) {
-                    Bitmap bm = decodeSampledFile(src, reqSizePx);
+                    Bitmap bm = decodeSampledFile(cleanSrc, reqSizePx);
                     if (bm != null) return bm;
                 }
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
         }
-        if (src.startsWith("file://")) {
+        if (cleanSrc.startsWith("file://")) {
             try {
-                String path = src.substring(7);
+                String path = cleanSrc.substring(7);
                 File f = new File(path);
                 if (f.exists() && f.length() > 0) {
                     Bitmap bm = decodeSampledFile(path, reqSizePx);
                     if (bm != null) return bm;
                 }
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
         }
 
         Context context = getAppContext();
 
         // 2. Poster directory check (skip for comment avatars to avoid unnecessary external storage IPC)
         if (!skipPosterLookup && context != null) {
-            File posterFile = findPosterFileInDirs(context, src);
+            File posterFile = findPosterFileInDirs(context, cleanSrc);
             if (posterFile != null) {
                 try {
                     Bitmap bm = decodeSampledFile(posterFile.getAbsolutePath(), reqSizePx);
                     if (bm != null) return bm;
-                } catch (Exception ignored) {}
+                } catch (Throwable ignored) {}
             }
         }
 
@@ -385,77 +602,153 @@ public class ImageLoader {
             try {
                 File diskCacheDir = getOrInitDiskCacheDir(context);
                 if (diskCacheDir != null) {
-                    diskCacheFile = new File(diskCacheDir, hashKeyForDisk(src));
+                    diskCacheFile = new File(diskCacheDir, hashKeyForDisk(cleanSrc));
                     if (diskCacheFile.exists() && diskCacheFile.length() > 0) {
                         Bitmap bm = decodeSampledFile(diskCacheFile.getAbsolutePath(), reqSizePx);
-                        if (bm != null) return bm;
+                        if (bm != null) {
+                            return bm;
+                        }
+                        //noinspection ResultOfMethodCallIgnored
+                        diskCacheFile.delete();
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
         }
 
-        // 4. HTTP Download (if online)
+        // 4. HTTP Download via shared OkHttpClient (FastDns DoH + IPv4-first + SSL redirects + Referer)
+        String primaryUrl = normalizeImageUrl(cleanSrc);
+        if (primaryUrl == null) return null;
+
+        List<String> targetUrls = new ArrayList<>(2);
+        targetUrls.add(primaryUrl);
+        if (primaryUrl.contains("://shikimori.io/")) {
+            targetUrls.add(primaryUrl.replace("://shikimori.io/", "://shikimori.one/"));
+        }
+
+        for (int u = 0; u < targetUrls.size(); u++) {
+            String targetUrl = targetUrls.get(u);
+            List<String> referers = resolveCandidateReferers(context, targetUrl);
+            for (int r = 0; r < referers.size(); r++) {
+                Bitmap downloaded = fetchViaOkHttp(targetUrl, referers.get(r), diskCacheFile, reqSizePx);
+                if (downloaded != null) return downloaded;
+            }
+        }
+
+        // Final fallback via HttpURLConnection if OkHttp fails unexpectedly
+        String fallbackReferer = resolveDefaultReferer(context, primaryUrl);
+        return fetchViaHttpUrlConnection(primaryUrl, fallbackReferer, diskCacheFile, reqSizePx);
+    }
+
+    private Bitmap fetchViaOkHttp(String urlStr, String referer, File diskCacheFile, int reqSizePx) {
+        try {
+            OkHttpClient client = ApiClientCore.getSharedHttpClient();
+            Request.Builder reqBuilder = new Request.Builder()
+                    .url(urlStr)
+                    .header("User-Agent", IMAGE_USER_AGENT)
+                    .header("Accept", IMAGE_ACCEPT_HEADER)
+                    .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
+                    .header("Sec-Fetch-Dest", "image")
+                    .header("Sec-Fetch-Mode", "no-cors")
+                    .header("Sec-Fetch-Site", "cross-site");
+
+            if (referer != null && !referer.isEmpty()) {
+                reqBuilder.header("Referer", referer);
+            }
+
+            try (Response response = client.newCall(reqBuilder.build()).execute()) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    return null;
+                }
+                try (InputStream input = response.body().byteStream()) {
+                    return decodeFromStreamWithDiskCache(input, diskCacheFile, reqSizePx);
+                }
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Bitmap fetchViaHttpUrlConnection(String urlStr, String referer, File diskCacheFile, int reqSizePx) {
         HttpURLConnection connection = null;
         InputStream input = null;
-        FileOutputStream fos = null;
         try {
-            String urlStr = src;
-            if (urlStr.startsWith("//")) {
-                urlStr = "https:" + urlStr;
-            } else if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
-                urlStr = "https://animelib.me" + (urlStr.startsWith("/") ? "" : "/") + urlStr;
-            }
             URL url = new URL(urlStr);
             connection = (HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(7000);
             connection.setReadTimeout(10000);
             connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", IMAGE_USER_AGENT);
+            connection.setRequestProperty("Accept", IMAGE_ACCEPT_HEADER);
+            connection.setRequestProperty("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
+            if (referer != null && !referer.isEmpty()) {
+                connection.setRequestProperty("Referer", referer);
+            }
             connection.connect();
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
 
             input = connection.getInputStream();
+            return decodeFromStreamWithDiskCache(input, diskCacheFile, reqSizePx);
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            try { if (input != null) input.close(); } catch (Exception ignored) {}
+            if (connection != null) connection.disconnect();
+        }
+    }
 
-            if (diskCacheFile != null) {
-                File tempFile = new File(
-                        diskCacheFile.getParentFile(),
-                        diskCacheFile.getName() + "." + Thread.currentThread().getId() + ".tmp"
-                );
+    private Bitmap decodeFromStreamWithDiskCache(InputStream input, File diskCacheFile, int reqSizePx) {
+        if (input == null) return null;
+        if (diskCacheFile != null) {
+            File tempFile = new File(
+                    diskCacheFile.getParentFile(),
+                    diskCacheFile.getName() + "." + Thread.currentThread().getId() + ".tmp"
+            );
+            FileOutputStream fos = null;
+            long totalBytes = 0L;
+            try {
                 fos = new FileOutputStream(tempFile);
                 byte[] buffer = new byte[8192];
                 int read;
                 while ((read = input.read(buffer)) != -1) {
                     fos.write(buffer, 0, read);
+                    totalBytes += read;
                 }
                 fos.flush();
                 fos.close();
                 fos = null;
 
-                File decodeTarget = diskCacheFile;
-                if (!tempFile.renameTo(diskCacheFile)) {
-                    if (diskCacheFile.exists() && diskCacheFile.length() > 0) {
-                        // Another thread already wrote the cache file; remove our temp file
-                        //noinspection ResultOfMethodCallIgnored
-                        tempFile.delete();
-                        decodeTarget = diskCacheFile;
-                    } else {
-                        decodeTarget = tempFile;
-                    }
+                if (totalBytes <= 0L) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tempFile.delete();
+                    return null;
                 }
-                Bitmap decoded = decodeSampledFile(decodeTarget.getAbsolutePath(), reqSizePx);
-                if (decodeTarget == tempFile) {
+
+                Bitmap decoded = decodeSampledFile(tempFile.getAbsolutePath(), reqSizePx);
+                if (decoded == null) {
+                    // Do not persist corrupt or HTML error responses to disk cache
+                    //noinspection ResultOfMethodCallIgnored
+                    tempFile.delete();
+                    return null;
+                }
+
+                if (!tempFile.renameTo(diskCacheFile)) {
                     //noinspection ResultOfMethodCallIgnored
                     tempFile.delete();
                 }
                 return decoded;
-            } else {
-                return BitmapFactory.decodeStream(input);
+            } catch (Throwable ignored) {
+                //noinspection ResultOfMethodCallIgnored
+                tempFile.delete();
+                return null;
+            } finally {
+                try { if (fos != null) fos.close(); } catch (Exception ignored) {}
             }
-        } catch (Exception ignored) {
-            return null;
-        } finally {
-            try { if (fos != null) fos.close(); } catch (Exception ignored) {}
-            try { if (input != null) input.close(); } catch (Exception ignored) {}
-            if (connection != null) connection.disconnect();
+        } else {
+            try {
+                return BitmapFactory.decodeStream(input);
+            } catch (Throwable ignored) {
+                return null;
+            }
         }
     }
 

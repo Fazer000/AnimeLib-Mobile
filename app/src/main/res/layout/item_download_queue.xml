@@ -84,7 +84,7 @@
                         android:textColor="@color/ds_text_secondary"
                         android:layout_marginTop="6dp" />
 
-                    <com.example.animelib.ui.M3LinearProgressIndicator
+                    <com.example.animelib.ui.views.M3LinearProgressIndicator
                         android:id="@+id/pbQueueProgress"
                         android:layout_width="match_parent"
                         android:layout_height="14dp"

@@ -322,7 +322,7 @@
                 </LinearLayout>
 
                 <!-- M3 Linear Progress Indicator -->
-                <com.example.animelib.ui.M3LinearProgressIndicator
+                <com.example.animelib.ui.views.M3LinearProgressIndicator
                     android:id="@+id/m3ProgressIndicator"
                     android:layout_width="match_parent"
                     android:layout_height="14dp"

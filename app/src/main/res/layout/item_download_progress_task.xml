@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.example.animelib.ui.BorderProgressCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<com.example.animelib.ui.views.BorderProgressCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/itemCard"
     android:layout_width="match_parent"
@@ -59,4 +59,4 @@
 
     </LinearLayout>
 
-</com.example.animelib.ui.BorderProgressCardView>
+</com.example.animelib.ui.views.BorderProgressCardView>

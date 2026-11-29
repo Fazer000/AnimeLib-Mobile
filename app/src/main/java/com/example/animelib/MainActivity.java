@@ -17,7 +17,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.splashscreen.SplashScreenViewProvider;
-import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.util.UnstableApi;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -26,16 +25,15 @@ import com.example.animelib.api.ApiService;
 import com.example.animelib.controllers.MainAuthController;
 import com.example.animelib.controllers.MainBannerController;
 import com.example.animelib.controllers.MainWebViewController;
-import com.example.animelib.controllers.PlayerSplashScreenController;
+import com.example.animelib.controllers.AppSplashController;
 import com.example.animelib.data.DatabaseManager;
-import com.example.animelib.dialogs.ThemeSelectionDialog;
 import com.example.animelib.models.UpdateInfo;
-import com.example.animelib.ui.JSInjectionsHandler;
+import com.example.animelib.ui.sheets.settings.ThemeSelectionBottomSheet;
+import com.example.animelib.controllers.JSInjectionsHandler;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.ThemeUtils;
 import com.example.animelib.util.UpdateManager;
-import com.example.animelib.viewmodel.AppSettingsViewModel;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.gson.Gson;
 
@@ -62,10 +60,9 @@ public class MainActivity extends AppCompatActivity {
     private ExecutorService executor;
     private Gson gson;
 
-    private AppSettingsViewModel viewModel;
     private ApiService apiService;
     private JSInjectionsHandler jsInjectionsHandler;
-    private ThemeSelectionDialog themeDialog;
+    private ThemeSelectionBottomSheet themeBottomSheet;
     private DatabaseManager databaseManager;
 
     private boolean isUrlInputShowing = false;
@@ -79,10 +76,10 @@ public class MainActivity extends AppCompatActivity {
     private MainBannerController bannerController;
     private MainAuthController authController;
     private MainWebViewController webViewController;
-    private PlayerSplashScreenController webSplashController;
-    private com.example.animelib.ui.AnixartImportBottomSheet anixartImportBottomSheet;
-    private com.example.animelib.ui.CustomSelectBottomSheet customSelectBottomSheet;
-    private com.example.animelib.ui.SiteSelectionBottomSheet siteSelectionBottomSheet;
+    private AppSplashController webSplashController;
+    private com.example.animelib.ui.sheets.AnixartImportBottomSheet anixartImportBottomSheet;
+    private com.example.animelib.ui.sheets.CustomSelectBottomSheet customSelectBottomSheet;
+    private com.example.animelib.ui.sheets.SiteSelectionBottomSheet siteSelectionBottomSheet;
 
     private final androidx.activity.result.ActivityResultLauncher<String> filePickerLauncher =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
@@ -113,7 +110,7 @@ public class MainActivity extends AppCompatActivity {
     public void showAnixartImportBottomSheet() {
         if (isFinishing() || isDestroyed()) return;
         if (anixartImportBottomSheet == null || !anixartImportBottomSheet.isShowing()) {
-            anixartImportBottomSheet = new com.example.animelib.ui.AnixartImportBottomSheet(this);
+            anixartImportBottomSheet = new com.example.animelib.ui.sheets.AnixartImportBottomSheet(this);
             anixartImportBottomSheet.setFilePickerRequester(() -> {
                 try {
                     filePickerLauncher.launch("text/*");
@@ -159,7 +156,7 @@ public class MainActivity extends AppCompatActivity {
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout);
         fullscreenContainer = findViewById(R.id.fullscreenContainer);
 
-        webSplashController = new PlayerSplashScreenController(INITIAL_WEB_SPLASH_TIMEOUT_MS);
+        webSplashController = new AppSplashController(INITIAL_WEB_SPLASH_TIMEOUT_MS);
         webSplashController.initViews(
                 findViewById(R.id.mainRootContainer),
                 R.id.webSplashScreenOverlay,
@@ -191,13 +188,11 @@ public class MainActivity extends AppCompatActivity {
         executor = Executors.newSingleThreadExecutor();
         gson = ApiClientCore.getSharedGson();
 
-        viewModel = new ViewModelProvider(this).get(AppSettingsViewModel.class);
         apiService = new ApiService(this);
         databaseManager = DatabaseManager.getInstance(this);
 
         authController = new MainAuthController(this, databaseManager);
         jsInjectionsHandler = new JSInjectionsHandler(this);
-        themeDialog = new ThemeSelectionDialog(this, apiService);
 
         bannerController = new MainBannerController(this, new MainBannerController.BannerCallback() {
             @Override
@@ -209,7 +204,6 @@ public class MainActivity extends AppCompatActivity {
             public void onDomainSelected(String targetUrl) {
                 hasInitialUrlLoaded = true;
                 try {
-                    if (viewModel != null) viewModel.saveSettings(targetUrl);
                     if (databaseManager != null) databaseManager.saveSiteUrl(targetUrl);
                 } catch (Exception e) {
                     Log.e("MainActivity", "Failed to save domain from banner", e);
@@ -340,12 +334,6 @@ public class MainActivity extends AppCompatActivity {
             String cached = databaseManager.getCachedSiteUrlOrNull();
             if (cached != null && !cached.isEmpty()) {
                 return cached;
-            }
-        }
-        if (viewModel != null && viewModel.getSettings().getValue() != null) {
-            String vmUrl = viewModel.getSettings().getValue().getSiteUrl();
-            if (vmUrl != null && !vmUrl.trim().isEmpty()) {
-                return vmUrl.trim();
             }
         }
         return null;
@@ -488,7 +476,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void checkAndLoadUrl(Bundle savedInstanceState) {
-        if (viewModel == null) return;
+        if (databaseManager == null) return;
 
         if (getIntent() != null && getIntent().hasExtra("EXTRA_OPEN_URL")) {
             String openUrl = getIntent().getStringExtra("EXTRA_OPEN_URL");
@@ -526,32 +514,21 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        viewModel.getSettings().observe(this, appSettings -> {
-            if (hasInitialUrlLoaded) {
-                return;
-            }
-
-            String siteUrl = null;
-            if (appSettings != null && appSettings.getSiteUrl() != null && !appSettings.getSiteUrl().trim().isEmpty()) {
-                siteUrl = appSettings.getSiteUrl().trim();
-                Log.d("MainActivity", "URL loaded from AppSettings: " + siteUrl);
-            }
-
-            if (siteUrl != null && !siteUrl.isEmpty()) {
-                hasInitialUrlLoaded = true;
-                loadUrl(siteUrl, !hasShownInitialBanner);
-                hasShownInitialBanner = true;
-            } else {
-                String fallbackCached = databaseManager != null ? databaseManager.getCachedSiteUrlOrNull() : null;
-                if (fallbackCached != null && !fallbackCached.isEmpty()) {
+        executor.execute(() -> {
+            String siteUrl = databaseManager.getSiteUrl();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || hasInitialUrlLoaded) {
+                    return;
+                }
+                if (siteUrl != null && !siteUrl.isEmpty()) {
                     hasInitialUrlLoaded = true;
-                    loadUrl(fallbackCached, !hasShownInitialBanner);
+                    loadUrl(siteUrl, !hasShownInitialBanner);
                     hasShownInitialBanner = true;
                 } else {
                     Log.d("MainActivity", "No site URL found, opening UrlInputActivity");
                     showUrlInputActivity();
                 }
-            }
+            });
         });
 
         checkApiForToast();
@@ -621,8 +598,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void disallowInterceptTouch() {
-        if (swipeRefreshLayout instanceof com.example.animelib.ui.WebViewSwipeRefreshLayout) {
-            ((com.example.animelib.ui.WebViewSwipeRefreshLayout) swipeRefreshLayout)
+        if (swipeRefreshLayout instanceof com.example.animelib.ui.views.WebViewSwipeRefreshLayout) {
+            ((com.example.animelib.ui.views.WebViewSwipeRefreshLayout) swipeRefreshLayout)
                     .disallowInterceptForCurrentGesture();
         } else if (swipeRefreshLayout != null) {
             swipeRefreshLayout.requestDisallowInterceptTouchEvent(true);
@@ -662,9 +639,24 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void showThemeDialog() {
-        if (themeDialog != null && !isFinishing() && !isDestroyed()) {
-            themeDialog.show();
+        if (isFinishing() || isDestroyed()) return;
+        if (themeBottomSheet != null) {
+            try {
+                if (themeBottomSheet.isShowing()) {
+                    themeBottomSheet.dismiss();
+                }
+            } catch (Exception ignored) {}
+            themeBottomSheet = null;
         }
+        int currentTheme = ThemeUtils.getSavedThemePreference(this);
+        themeBottomSheet = new ThemeSelectionBottomSheet(this, currentTheme, themeMode -> {
+            if (apiService != null) {
+                apiService.saveThemeSetting(themeMode);
+            }
+            ThemeUtils.saveThemePreference(this, themeMode);
+            onAppThemeSelected(themeMode);
+        });
+        themeBottomSheet.show();
     }
 
     public void showSearchFragment() {
@@ -774,7 +766,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             customSelectBottomSheet =
-                new com.example.animelib.ui.CustomSelectBottomSheet(
+                new com.example.animelib.ui.sheets.CustomSelectBottomSheet(
                     this,
                     dialogData.options,
                     dialogData.values,
@@ -870,7 +862,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             siteSelectionBottomSheet =
-                new com.example.animelib.ui.SiteSelectionBottomSheet(
+                new com.example.animelib.ui.sheets.SiteSelectionBottomSheet(
                     this,
                     filteredSites,
                     isOtherRegion,
@@ -878,7 +870,6 @@ public class MainActivity extends AppCompatActivity {
                         hasInitialUrlLoaded = true;
                         boolean isSelectedOther = com.example.animelib.util.SiteUtils.isOtherRegion(site.getUrl(), this);
                         com.example.animelib.util.SiteUtils.setSavedRegionOther(this, isSelectedOther);
-                        viewModel.saveSettings(site.getUrl());
                         databaseManager.saveSiteUrl(site.getUrl());
                         showSiteSplashOverlay(site.getUrl());
                         loadUrl(site.getUrl(), true);
@@ -886,7 +877,6 @@ public class MainActivity extends AppCompatActivity {
                     (selectedIsOther, targetUrl) -> {
                         hasInitialUrlLoaded = true;
                         com.example.animelib.util.SiteUtils.setSavedRegionOther(this, selectedIsOther);
-                        viewModel.saveSettings(targetUrl);
                         databaseManager.saveSiteUrl(targetUrl);
                         String currentHost = com.example.animelib.util.SiteUtils.getDomainHost(getFastKnownSiteUrl());
                         String targetHost = com.example.animelib.util.SiteUtils.getDomainHost(targetUrl);
@@ -937,7 +927,6 @@ public class MainActivity extends AppCompatActivity {
                 String siteUrl = data.getStringExtra("site_url");
                 if (siteUrl != null && !siteUrl.isEmpty()) {
                     hasInitialUrlLoaded = true;
-                    viewModel.saveSettings(siteUrl);
                     databaseManager.saveSiteUrl(siteUrl);
                     loadUrl(siteUrl, true);
                     Log.d("MainActivity", "URL received from UrlInputActivity: " + siteUrl);
@@ -953,9 +942,13 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (themeDialog != null) {
-            themeDialog.dismiss();
-            themeDialog = null;
+        if (themeBottomSheet != null) {
+            try {
+                if (themeBottomSheet.isShowing()) {
+                    themeBottomSheet.dismiss();
+                }
+            } catch (Exception ignored) {}
+            themeBottomSheet = null;
         }
         if (customSelectBottomSheet != null) {
             try {

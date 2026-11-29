@@ -55,7 +55,7 @@ public class PlayerPortraitController {
         PlayerAnimeInfoController getAnimeInfoController();
         PlayerChronologyController getChronologyController();
         PlayerRelatedTitlesController getRelatedTitlesController();
-        PlayerSplashScreenController getSplashScreenController();
+        AppSplashController getSplashScreenController();
         PlayerProgressController getProgressController();
         boolean isOfflineMode();
         void markAnimeInfoLoaded();
@@ -829,7 +829,7 @@ public class PlayerPortraitController {
                 Log.e(TAG, "Failed to load anime info: " + errorMessage);
                 host.safeRunOnUiThread(() -> {
                     host.markAnimeInfoLoaded();
-                    PlayerSplashScreenController splashCtrl = host.getSplashScreenController();
+                    AppSplashController splashCtrl = host.getSplashScreenController();
                     if (splashCtrl != null && splashCtrl.isShowing()) {
                         splashCtrl.dismissWithAnimation(null);
                     }

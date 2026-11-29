@@ -7,11 +7,13 @@ import android.graphics.Paint;
 import android.view.TextureView;
 import android.view.View;
 
+import com.example.animelib.api.ApiService;
+
 public class VideoFiltersManager {
     private static final String TAG = "VideoFiltersManager";
 
-    private final Context context;
-    private final View targetView;
+    private Context context;
+    private View targetView;
 
     // Filter properties
     private float brightness = 0f;    // -100 to +100 (default 0)
@@ -20,9 +22,33 @@ public class VideoFiltersManager {
     private float gamma = 1.0f;       // 0.5 to 2.0 (default 1.0)
     private float hue = 0f;           // -180 to +180 (default 0)
 
+    public VideoFiltersManager() {
+    }
+
     public VideoFiltersManager(Context context, View targetView) {
         this.context = context;
         this.targetView = targetView;
+    }
+
+    public void attachTargetView(Context context, View targetView) {
+        if (context != null && targetView != null) {
+            this.context = context;
+            this.targetView = targetView;
+            applyFilters();
+        }
+    }
+
+    public void loadSettingsFromApi(ApiService apiService) {
+        if (apiService == null) return;
+        float[] filters = apiService.loadVideoFilters();
+        if (filters != null && filters.length >= 5) {
+            this.brightness = filters[0];
+            this.contrast = filters[1];
+            this.saturation = filters[2];
+            this.gamma = filters[3];
+            this.hue = filters[4];
+            applyFilters();
+        }
     }
 
     public void setFilters(float brightness, float contrast, float saturation, float gamma, float hue) {

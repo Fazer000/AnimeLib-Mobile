@@ -25,8 +25,8 @@ import com.example.animelib.api.ApiService;
 import com.example.animelib.data.DatabaseManager;
 import com.example.animelib.data.entity.TokenEntity;
 import com.example.animelib.models.CommentsResponse;
-import com.example.animelib.settings.CommentSettingsBottomSheet;
-import com.example.animelib.ui.RulesBottomSheet;
+import com.example.animelib.ui.sheets.settings.CommentSettingsBottomSheet;
+import com.example.animelib.ui.sheets.RulesBottomSheet;
 import com.example.animelib.util.CustomToast;
 
 /**

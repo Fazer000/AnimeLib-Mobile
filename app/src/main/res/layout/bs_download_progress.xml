@@ -159,7 +159,7 @@
 
             </LinearLayout>
 
-            <com.example.animelib.ui.M3LinearProgressIndicator
+            <com.example.animelib.ui.views.M3LinearProgressIndicator
                 android:id="@+id/pbOverall"
                 android:layout_width="match_parent"
                 android:layout_height="14dp"

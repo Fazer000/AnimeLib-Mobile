@@ -44,7 +44,7 @@
         android:visibility="gone">
 
         <!-- Live Real-Time Texture View Sampler (Zero-lag Ambilight View) -->
-        <com.example.animelib.ui.AmbientLightView
+        <com.example.animelib.ui.views.AmbientLightView
             android:id="@+id/ambientLightView"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
@@ -68,7 +68,7 @@
             app:show_buffering="never"
             app:shutter_background_color="@android:color/transparent" />
 
-        <com.example.animelib.ui.AmbientVignetteOverlayView
+        <com.example.animelib.ui.views.AmbientVignetteOverlayView
             android:id="@+id/ambientVignetteOverlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -86,7 +86,7 @@
         android:orientation="vertical">
 
         <!-- Video Player Container -->
-        <com.example.animelib.ui.RoundedCornerFrameLayout
+        <com.example.animelib.ui.views.RoundedCornerFrameLayout
             android:id="@+id/playerContainer"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -309,7 +309,7 @@
                     app:tint="@color/ds_player_text_primary"
                     android:contentDescription="@null" />
 
-                <com.example.animelib.ui.M3LinearProgressIndicator
+                <com.example.animelib.ui.views.M3LinearProgressIndicator
                     android:id="@+id/gestureIndicatorProgress"
                     android:layout_width="0dp"
                     android:layout_height="12dp"
@@ -421,7 +421,7 @@
                 </LinearLayout>
             </FrameLayout>
 
-        </com.example.animelib.ui.RoundedCornerFrameLayout>
+        </com.example.animelib.ui.views.RoundedCornerFrameLayout>
 
         <!-- Container for Portrait Mode (below player) -->
         <FrameLayout
@@ -478,7 +478,7 @@
         android:visibility="gone" />
 
     <!-- Sliding Menu Panel -->
-    <com.example.animelib.ui.DraggableSidePanel
+    <com.example.animelib.ui.views.DraggableSidePanel
         android:id="@+id/menuPanelContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -486,10 +486,10 @@
         
         <include layout="@layout/panel_voiceover_menu" />
         
-    </com.example.animelib.ui.DraggableSidePanel>
+    </com.example.animelib.ui.views.DraggableSidePanel>
 
     <!-- Comments Side Panel -->
-    <com.example.animelib.ui.DraggableSidePanel
+    <com.example.animelib.ui.views.DraggableSidePanel
         android:id="@+id/commentsPanelContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -497,7 +497,7 @@
         
         <include layout="@layout/panel_comments" />
         
-    </com.example.animelib.ui.DraggableSidePanel>
+    </com.example.animelib.ui.views.DraggableSidePanel>
 
     <!-- Затемняющий overlay для связанных тайтлов -->
     <View
@@ -744,7 +744,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <com.example.animelib.ui.PlayerSplashLogoView
+            <com.example.animelib.ui.views.SplashLogoView
                 android:id="@+id/playerSplashLogoView"
                 android:layout_width="98dp"
                 android:layout_height="98dp"

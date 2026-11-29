@@ -17,8 +17,8 @@ import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.services.DownloadService;
-import com.example.animelib.ui.DownloadBottomSheet;
-import com.example.animelib.ui.DownloadProgressBottomSheet;
+import com.example.animelib.ui.sheets.DownloadBottomSheet;
+import com.example.animelib.ui.sheets.DownloadProgressBottomSheet;
 import com.example.animelib.util.DownloadAnimationUtils;
 
 import java.util.ArrayList;

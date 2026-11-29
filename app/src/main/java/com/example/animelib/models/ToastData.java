@@ -81,4 +81,28 @@ public class ToastData {
             this.href = href;
         }
     }
+
+    public static class ApiResponse {
+        private ApiData data;
+
+        public ApiData getData() {
+            return data;
+        }
+
+        public void setData(ApiData data) {
+            this.data = data;
+        }
+    }
+
+    public static class ApiData {
+        private ToastData toast;
+
+        public ToastData getToast() {
+            return toast;
+        }
+
+        public void setToast(ToastData toast) {
+            this.toast = toast;
+        }
+    }
 }

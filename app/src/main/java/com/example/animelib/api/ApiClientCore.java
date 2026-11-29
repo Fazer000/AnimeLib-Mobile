@@ -11,7 +11,7 @@ import androidx.annotation.NonNull;
 
 import com.example.animelib.data.DatabaseManager;
 import com.example.animelib.data.entity.TokenEntity;
-import com.example.animelib.ui.VideoUrlHelper;
+import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.SiteUtils;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;

@@ -300,7 +300,7 @@
                 android:minHeight="16dp" />
 
             <!-- Progress & Status -->
-            <com.example.animelib.ui.M3LinearProgressIndicator
+            <com.example.animelib.ui.views.M3LinearProgressIndicator
                 android:id="@+id/progressDownload"
                 android:layout_width="match_parent"
                 android:layout_height="14dp"

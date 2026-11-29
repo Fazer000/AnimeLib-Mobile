@@ -1259,7 +1259,7 @@ public class DownloadService extends Service {
         PendingIntent cancelPending = PendingIntent.getService(this, 0, cancelIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        Intent contentIntent = new Intent(this, com.example.animelib.ui.DownloadsActivity.class);
+        Intent contentIntent = new Intent(this, com.example.animelib.DownloadsActivity.class);
         contentIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent contentPending = PendingIntent.getActivity(this, 0, contentIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -1285,7 +1285,7 @@ public class DownloadService extends Service {
     }
 
     private void showResultNotification(String title, String text) {
-        Intent contentIntent = new Intent(this, com.example.animelib.ui.DownloadsActivity.class);
+        Intent contentIntent = new Intent(this, com.example.animelib.DownloadsActivity.class);
         contentIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent contentPending = PendingIntent.getActivity(this, 0, contentIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

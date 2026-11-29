@@ -20,7 +20,7 @@ import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 
 import com.example.animelib.R;
-import com.example.animelib.ui.SpoilerView;
+import com.example.animelib.ui.views.SpoilerView;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
