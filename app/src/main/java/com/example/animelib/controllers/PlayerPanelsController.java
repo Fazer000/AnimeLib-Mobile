@@ -366,7 +366,13 @@ public class PlayerPanelsController {
 
         int screenWidth = 0;
         int screenHeight = 0;
-        if (decorView != null && decorView.getWidth() > 0 && decorView.getHeight() > 0) {
+        View containerParent = (playerContainer.getParent() instanceof View)
+                ? (View) playerContainer.getParent()
+                : null;
+        if (containerParent != null && containerParent.getWidth() > 0 && containerParent.getHeight() > 0) {
+            screenWidth = containerParent.getWidth();
+            screenHeight = containerParent.getHeight();
+        } else if (decorView != null && decorView.getWidth() > 0 && decorView.getHeight() > 0) {
             screenWidth = decorView.getWidth();
             screenHeight = decorView.getHeight();
         } else {
@@ -416,6 +422,7 @@ public class PlayerPanelsController {
 
         float density = activity.getResources().getDisplayMetrics().density;
         float panelWidthPx = 360f * density;
+        float dragZoneWidthPx = 20f * density;
 
         DraggableSidePanel activePanel = null;
         if (commentsPanelContainer != null && commentsPanelContainer.getVisibility() == View.VISIBLE) {
@@ -429,43 +436,68 @@ public class PlayerPanelsController {
             if (measuredPanelW > 0f) {
                 panelWidthPx = measuredPanelW;
             }
+            float measuredDragW = activePanel.getDragZoneWidth();
+            if (measuredDragW > 0f) {
+                dragZoneWidthPx = measuredDragW;
+            }
         }
 
-        float marginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, activity.getResources().getDisplayMetrics());
+        // Видимая карточка боковой панели начинается правее прозрачной dragZone (20dp: 8dp + 4dp pill + 8dp).
+        // Чтобы отступы слева (от края экрана) и справа (до карточки панели) были строго равны,
+        // центрируем видео в видимой области [0 .. screenWidth - visiblePanelWidthPx] с одинаковым
+        // боковым отступом sideMarginPx = max(12dp, dragZoneWidthPx) (тогда и ползунок dragZone ровно по центру правого зазора).
+        float visiblePanelWidthPx = Math.max(0f, panelWidthPx - dragZoneWidthPx);
+        float vertMarginPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12f, activity.getResources().getDisplayMetrics());
+        float sideMarginPx = Math.max(vertMarginPx, dragZoneWidthPx);
 
-        float availW = Math.max(0f, screenWidth - panelWidthPx - (2f * marginPx));
-        float availH = Math.max(0f, screenHeight - (2f * marginPx));
+        float availW = Math.max(0f, screenWidth - visiblePanelWidthPx - (2f * sideMarginPx));
+        float availH = Math.max(0f, screenHeight - (2f * vertMarginPx));
 
-        // Реальный видимый прямоугольник видео внутри playerContainer с учётом текущего режима отображения:
-        // в FILL ("Растянуть") и ZOOM ("Обрезать") видео занимает всю ширину/высоту контейнера (screenWidth x screenHeight),
-        // а не вписанный 16:9-прямоугольник, поэтому масштабировать нужно от фактической видимой области.
+        // Реальный видимый прямоугольник видео внутри playerContainer с учётом текущего режима отображения
+        // и порога деформации 1% (как в Media3 AspectRatioFrameLayout):
+        float viewAspect = (float) screenWidth / (float) screenHeight;
+        float aspectDeformation = (videoAspect / viewAspect) - 1f;
         float rawVideoW;
         float rawVideoH;
         switch (resizeMode) {
             case AspectRatioFrameLayout.RESIZE_MODE_FILL:
+            case AspectRatioFrameLayout.RESIZE_MODE_ZOOM:
                 rawVideoW = (float) screenWidth;
                 rawVideoH = (float) screenHeight;
                 break;
             case AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH:
                 rawVideoW = (float) screenWidth;
-                rawVideoH = (float) screenWidth / videoAspect;
+                rawVideoH = (Math.abs(aspectDeformation) <= 0.01f)
+                        ? (float) screenHeight
+                        : (float) screenWidth / videoAspect;
                 break;
             case AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT:
-                rawVideoW = (float) screenHeight * videoAspect;
+                rawVideoW = (Math.abs(aspectDeformation) <= 0.01f)
+                        ? (float) screenWidth
+                        : (float) screenHeight * videoAspect;
                 rawVideoH = (float) screenHeight;
-                break;
-            case AspectRatioFrameLayout.RESIZE_MODE_ZOOM:
-                rawVideoW = Math.max((float) screenWidth, (float) screenHeight * videoAspect);
-                rawVideoH = Math.max((float) screenHeight, (float) screenWidth / videoAspect);
                 break;
             case AspectRatioFrameLayout.RESIZE_MODE_FIT:
             default:
-                rawVideoW = Math.min((float) screenWidth, (float) screenHeight * videoAspect);
-                rawVideoH = Math.min((float) screenHeight, (float) screenWidth / videoAspect);
+                if (Math.abs(aspectDeformation) <= 0.01f) {
+                    rawVideoW = (float) screenWidth;
+                    rawVideoH = (float) screenHeight;
+                } else if (aspectDeformation > 0f) {
+                    rawVideoW = (float) screenWidth;
+                    rawVideoH = (float) screenWidth / videoAspect;
+                } else {
+                    rawVideoW = (float) screenHeight * videoAspect;
+                    rawVideoH = (float) screenHeight;
+                }
                 break;
         }
         float fullVideoW = Math.min((float) screenWidth, rawVideoW);
         float fullVideoH = Math.min((float) screenHeight, rawVideoH);
+
+        float videoLeft = (screenWidth - fullVideoW) * 0.5f;
+        float videoTop = (screenHeight - fullVideoH) * 0.5f;
+        float videoRight = videoLeft + fullVideoW;
+        float videoBottom = videoTop + fullVideoH;
 
         float scaleByW = (fullVideoW > 0f) ? (availW / fullVideoW) : (availW / (float) screenWidth);
         float scaleByH = (fullVideoH > 0f) ? (availH / fullVideoH) : (availH / (float) screenHeight);
@@ -474,13 +506,12 @@ public class PlayerPanelsController {
 
         float currentScale = 1f + (targetScale - 1f) * openProgress;
 
-        float currentPanelWidthShown = panelWidthPx * openProgress;
-        float currentAvailW = screenWidth - currentPanelWidthShown;
+        float currentVisibleAvailW = screenWidth - (visiblePanelWidthPx * openProgress);
         float scaledW = screenWidth * currentScale;
         float scaledH = screenHeight * currentScale;
 
-        float translationX = (currentAvailW - scaledW) / 2f;
-        float translationY = (screenHeight - scaledH) / 2f;
+        float translationX = (currentVisibleAvailW - scaledW) * 0.5f;
+        float translationY = (screenHeight - scaledH) * 0.5f;
 
         playerContainer.setPivotX(0f);
         playerContainer.setPivotY(0f);
@@ -491,8 +522,8 @@ public class PlayerPanelsController {
 
         float maxRadiusPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20f, activity.getResources().getDisplayMetrics());
         float cornerRadiusPx = (currentScale > 0) ? (maxRadiusPx * openProgress / currentScale) : 0f;
-        callback.onOutlineValuesChanged(0f, 0f, 0f, 0f, cornerRadiusPx);
+        callback.onOutlineValuesChanged(videoLeft, videoTop, videoRight, videoBottom, cornerRadiusPx);
 
-        callback.updateAmbientPlayerTransform(currentScale, translationX, translationY, false, currentAvailW);
+        callback.updateAmbientPlayerTransform(currentScale, translationX, translationY, false, currentVisibleAvailW);
     }
 }

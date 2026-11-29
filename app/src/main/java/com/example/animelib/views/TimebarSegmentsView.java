@@ -24,6 +24,7 @@ import java.util.List;
 public class TimebarSegmentsView extends View {
 
     private final List<EpisodeResponse.TimecodeData> timecodes = new ArrayList<>();
+    private final List<Interval> cachedIntervals = new ArrayList<>();
     private long durationMs = 0;
     private long playedMs = 0;
     private long bufferedMs = 0;
@@ -32,6 +33,15 @@ public class TimebarSegmentsView extends View {
     private Paint bufferedPaint;
     private Paint unplayedPaint;
     private RectF rectF;
+
+    private float defaultPaddingPx;
+    private float barHeightPx;
+    private float cornerRadiusPx;
+    private float gapWidthPx;
+
+    private float lastDrawnPlayX = -1f;
+    private float lastDrawnBufX = -1f;
+    private int lastDrawnWidth = -1;
 
     public TimebarSegmentsView(Context context) {
         super(context);
@@ -59,14 +69,59 @@ public class TimebarSegmentsView extends View {
         unplayedPaint.setColor(Color.parseColor("#4DFFFFFF")); // Темно-серый трек
 
         rectF = new RectF();
+
+        float density = getResources().getDisplayMetrics().density;
+        defaultPaddingPx = 8f * density;
+        barHeightPx = 4f * density; // Высота полоски таймбара 4dp
+        cornerRadiusPx = barHeightPx / 2f; // Скругление концов сегмента (полный pill)
+        gapWidthPx = 3f * density; // Прозрачный разделитель между сегментами
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w != oldw) {
+            lastDrawnPlayX = -1f;
+            lastDrawnBufX = -1f;
+            lastDrawnWidth = -1;
+        }
     }
 
     public void setProgress(long playedMs, long bufferedMs, long durationMs) {
-        this.playedMs = Math.max(0, playedMs);
-        this.bufferedMs = Math.max(0, bufferedMs);
-        if (durationMs > 0) {
+        long clampedPlayed = Math.max(0L, playedMs);
+        long clampedBuffered = Math.max(0L, bufferedMs);
+        boolean durationChanged = durationMs > 0 && this.durationMs != durationMs;
+        if (durationChanged) {
             this.durationMs = durationMs;
+            rebuildIntervals();
+            lastDrawnPlayX = -1f;
+            lastDrawnBufX = -1f;
         }
+
+        boolean valuesChanged = (this.playedMs != clampedPlayed) || (this.bufferedMs != clampedBuffered);
+        this.playedMs = clampedPlayed;
+        this.bufferedMs = clampedBuffered;
+
+        if (!durationChanged && !valuesChanged) {
+            return;
+        }
+        if (getVisibility() != VISIBLE || !isShown()) {
+            return;
+        }
+
+        if (!durationChanged && this.durationMs > 0 && lastDrawnWidth == getWidth() && lastDrawnPlayX >= 0f) {
+            float paddingLeft = getPaddingLeft() > 0 ? getPaddingLeft() : defaultPaddingPx;
+            float paddingRight = getPaddingRight() > 0 ? getPaddingRight() : defaultPaddingPx;
+            float width = getWidth() - paddingLeft - paddingRight;
+            if (width > 0f) {
+                float newPlayX = paddingLeft + ((float) Math.min(clampedPlayed, this.durationMs) / this.durationMs) * width;
+                float newBufX = paddingLeft + ((float) Math.min(clampedBuffered, this.durationMs) / this.durationMs) * width;
+                if (Math.abs(newPlayX - lastDrawnPlayX) < 0.5f && Math.abs(newBufX - lastDrawnBufX) < 0.5f) {
+                    return;
+                }
+            }
+        }
+
         invalidate();
     }
 
@@ -79,19 +134,29 @@ public class TimebarSegmentsView extends View {
         if (durationMs > 0) {
             this.durationMs = durationMs;
         }
-        invalidate();
+        rebuildIntervals();
+        lastDrawnPlayX = -1f;
+        lastDrawnBufX = -1f;
+        if (getVisibility() == VISIBLE && isShown()) {
+            invalidate();
+        }
     }
 
     public void setDuration(long durationMs) {
         if (this.durationMs != durationMs) {
             this.durationMs = durationMs;
-            invalidate();
+            rebuildIntervals();
+            lastDrawnPlayX = -1f;
+            lastDrawnBufX = -1f;
+            if (getVisibility() == VISIBLE && isShown()) {
+                invalidate();
+            }
         }
     }
 
     private static class Interval {
-        long fromMs;
-        long toMs;
+        final long fromMs;
+        final long toMs;
 
         Interval(long fromMs, long toMs) {
             this.fromMs = fromMs;
@@ -99,13 +164,14 @@ public class TimebarSegmentsView extends View {
         }
     }
 
-    private List<Interval> buildIntervals() {
-        List<Interval> intervals = new ArrayList<>();
-        if (durationMs <= 0) return intervals;
+    private void rebuildIntervals() {
+        cachedIntervals.clear();
+        if (durationMs <= 0) return;
 
         long currentPointer = 0;
 
-        for (EpisodeResponse.TimecodeData tc : timecodes) {
+        for (int i = 0, size = timecodes.size(); i < size; i++) {
+            EpisodeResponse.TimecodeData tc = timecodes.get(i);
             if (tc == null) continue;
             long from = Math.max(0, tc.getFromMs());
             long to = Math.min(durationMs, tc.getToMs());
@@ -113,84 +179,83 @@ public class TimebarSegmentsView extends View {
             if (to <= from || from >= durationMs) continue;
 
             if (from > currentPointer) {
-                intervals.add(new Interval(currentPointer, from));
+                cachedIntervals.add(new Interval(currentPointer, from));
             }
-            intervals.add(new Interval(from, to));
+            cachedIntervals.add(new Interval(from, to));
             currentPointer = Math.max(currentPointer, to);
         }
 
         if (currentPointer < durationMs) {
-            intervals.add(new Interval(currentPointer, durationMs));
+            cachedIntervals.add(new Interval(currentPointer, durationMs));
         }
-
-        return intervals;
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
 
-        if (durationMs <= 0) {
+        if (durationMs <= 0 || cachedIntervals.isEmpty()) {
             return;
         }
 
-        float density = getResources().getDisplayMetrics().density;
-        float defaultPadding = 8f * density;
-        float paddingLeft = getPaddingLeft() > 0 ? getPaddingLeft() : defaultPadding;
-        float paddingRight = getPaddingRight() > 0 ? getPaddingRight() : defaultPadding;
-        float width = getWidth() - paddingLeft - paddingRight;
+        float paddingLeft = getPaddingLeft() > 0 ? getPaddingLeft() : defaultPaddingPx;
+        float paddingRight = getPaddingRight() > 0 ? getPaddingRight() : defaultPaddingPx;
+        int viewWidth = getWidth();
+        float width = viewWidth - paddingLeft - paddingRight;
         float height = getHeight();
 
         if (width <= 0 || height <= 0) return;
 
-        float barHeight = 4f * density; // Высота полоски таймбара 4dp
         float centerY = height / 2f;
-        float top = centerY - barHeight / 2f;
-        float bottom = centerY + barHeight / 2f;
-        float cornerRadius = barHeight / 2f; // Скругление концов сегмента (полный pill)
-        float gapWidth = 3f * density; // Прозрачный разделитель между сегментами
+        float top = centerY - barHeightPx / 2f;
+        float bottom = centerY + barHeightPx / 2f;
+        float invDuration = 1f / (float) durationMs;
 
-        List<Interval> intervals = buildIntervals();
-        int count = intervals.size();
+        float bufX = paddingLeft + (Math.min(bufferedMs, durationMs) * invDuration) * width;
+        float playX = paddingLeft + (Math.min(playedMs, durationMs) * invDuration) * width;
+        lastDrawnWidth = viewWidth;
+        lastDrawnBufX = bufX;
+        lastDrawnPlayX = playX;
+
+        int count = cachedIntervals.size();
+        float halfGap = gapWidthPx / 2f;
 
         for (int i = 0; i < count; i++) {
-            Interval interval = intervals.get(i);
+            Interval interval = cachedIntervals.get(i);
             if (interval.toMs <= interval.fromMs) continue;
 
-            float rawStartX = paddingLeft + ((float) interval.fromMs / durationMs) * width;
-            float rawEndX = paddingLeft + ((float) interval.toMs / durationMs) * width;
+            float rawStartX = paddingLeft + (interval.fromMs * invDuration) * width;
+            float rawEndX = paddingLeft + (interval.toMs * invDuration) * width;
 
             // Накладываем отступы разделителей (гапов) между соседними сегментами
-            float left = (i == 0) ? rawStartX : (rawStartX + gapWidth / 2f);
-            float right = (i == count - 1) ? rawEndX : (rawEndX - gapWidth / 2f);
+            float left = (i == 0) ? rawStartX : (rawStartX + halfGap);
+            float right = (i == count - 1) ? rawEndX : (rawEndX - halfGap);
 
             if (right <= left) continue;
 
             rectF.set(left, top, right, bottom);
 
             // 1. Отрисовка не сыгранного фона сегмента со скруглениями
-            canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, unplayedPaint);
+            canvas.drawRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, unplayedPaint);
 
             // 2. Отрисовка забуферизованной части
             if (bufferedMs > interval.fromMs) {
-                float bufX = paddingLeft + ((float) Math.min(bufferedMs, durationMs) / durationMs) * width;
                 float clipRight = Math.min(right, bufX);
                 if (clipRight > left) {
                     canvas.save();
                     canvas.clipRect(left, top, clipRight, bottom);
-                    canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, bufferedPaint);
+                    canvas.drawRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, bufferedPaint);
                     canvas.restore();
                 }
             }
 
             // 3. Отрисовка сыгранной части
             if (playedMs > interval.fromMs) {
-                float playX = paddingLeft + ((float) Math.min(playedMs, durationMs) / durationMs) * width;
                 float clipRight = Math.min(right, playX);
                 if (clipRight > left) {
                     canvas.save();
                     canvas.clipRect(left, top, clipRight, bottom);
-                    canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, playedPaint);
+                    canvas.drawRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, playedPaint);
                     canvas.restore();
                 }
             }

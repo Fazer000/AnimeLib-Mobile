@@ -44,12 +44,15 @@ public class Surround51AudioProcessor implements AudioProcessor {
     private ByteBuffer outputBuffer = EMPTY_BUFFER;
     private boolean inputEnded;
 
+    private static final float INV_32768 = 1.0f / 32768.0f;
+
     // Multi-tap ring buffer for 3D spatial surround delays, diffusion, and HRTF crossfeed
     private float[] midRingBuffer = new float[0];
     private float[] surroundRingBuffer = new float[0];
     private float[] leftRingBuffer = new float[0];
     private float[] rightRingBuffer = new float[0];
     private int ringBufferSize = 0;
+    private int ringMask = 0;
     private int ringIndex = 0;
 
     // Delay tap sample offsets
@@ -168,16 +171,18 @@ public class Surround51AudioProcessor implements AudioProcessor {
         );
 
         int sampleRate = inputAudioFormat.sampleRate;
-        // Allocate 70ms ring buffer history in sample frames for deep 3D room reflection
-        this.ringBufferSize = Math.max(0, (int) (sampleRate * 0.070f));
+        // Allocate >= 70ms power-of-two ring buffer history for bitmask (& ringMask) indexing without modulo division
+        int minRingSize = Math.max(0, (int) (sampleRate * 0.070f));
+        this.ringBufferSize = nextPowerOfTwo(minRingSize);
         if (ringBufferSize > 0) {
+            this.ringMask = ringBufferSize - 1;
             this.midRingBuffer = new float[ringBufferSize];
             this.surroundRingBuffer = new float[ringBufferSize];
             this.leftRingBuffer = new float[ringBufferSize];
             this.rightRingBuffer = new float[ringBufferSize];
             this.ringIndex = 0;
 
-            int maxTap = Math.max(0, ringBufferSize - 1);
+            int maxTap = ringBufferSize - 1;
             // Multi-tap surround delays & crossfeed offsets
             this.tap1Samples = Math.min(maxTap, Math.max(0, (int) (sampleRate * 0.014f))); // ~14ms
             this.tap2Samples = Math.min(maxTap, Math.max(0, (int) (sampleRate * 0.026f))); // ~26ms
@@ -185,6 +190,7 @@ public class Surround51AudioProcessor implements AudioProcessor {
             this.tap4Samples = Math.min(maxTap, Math.max(0, (int) (sampleRate * 0.056f))); // ~56ms (Deep 3D Room Reflection)
             this.crossfeedSamples = Math.min(maxTap, Math.max(1, (int) (sampleRate * 0.00028f))); // ~0.28ms (Interaural Head Distance)
         } else {
+            this.ringMask = 0;
             this.midRingBuffer = new float[0];
             this.surroundRingBuffer = new float[0];
             this.leftRingBuffer = new float[0];
@@ -212,6 +218,17 @@ public class Surround51AudioProcessor implements AudioProcessor {
                 + ", sampleRate=" + sampleRate + "Hz, ringBufferSize=" + ringBufferSize);
 
         return outputAudioFormat;
+    }
+
+    private static int nextPowerOfTwo(int value) {
+        if (value <= 0) return 0;
+        int n = value - 1;
+        n |= n >>> 1;
+        n |= n >>> 2;
+        n |= n >>> 4;
+        n |= n >>> 8;
+        n |= n >>> 16;
+        return (n < 0) ? 1 : (n >= (1 << 30) ? (1 << 30) : n + 1);
     }
 
     private static float computeFilterAlpha(double cutoffHz, int sampleRate, float maxAlpha) {
@@ -258,15 +275,26 @@ public class Surround51AudioProcessor implements AudioProcessor {
         // Snapshot volatile parameters once per buffer for consistent lock-free audio processing
         final boolean isEnabled = this.enabled;
         if (!isEnabled) {
-            // Downmix to stereo directly if processor is disabled
-            for (int i = 0; i < frames; i++) {
-                short left = inputBuffer.getShort();
-                short right = (channelCount >= 2) ? inputBuffer.getShort() : left;
-                for (int ch = 2; ch < channelCount; ch++) {
-                    inputBuffer.getShort();
+            if (channelCount == 2) {
+                // Fast native bulk-copy bypass for disabled stereo without per-sample Java loop
+                if (outputBytes == remaining) {
+                    buffer.put(inputBuffer);
+                } else {
+                    inputBuffer.limit(position + outputBytes);
+                    buffer.put(inputBuffer);
+                    inputBuffer.limit(limit);
                 }
-                buffer.putShort(left);
-                buffer.putShort(right);
+            } else {
+                // Downmix non-stereo input directly if processor is disabled
+                for (int i = 0; i < frames; i++) {
+                    short left = inputBuffer.getShort();
+                    short right = (channelCount >= 2) ? inputBuffer.getShort() : left;
+                    for (int ch = 2; ch < channelCount; ch++) {
+                        inputBuffer.getShort();
+                    }
+                    buffer.putShort(left);
+                    buffer.putShort(right);
+                }
             }
             buffer.flip();
             outputBuffer = buffer;
@@ -318,118 +346,138 @@ public class Surround51AudioProcessor implements AudioProcessor {
                 break;
         }
 
+        // Hoist invariants and filter/ring state into locals for hot inner loop
+        final float vocalGainFactor = modeVocalGain * 1.4f;
+        final float midGainFactor = modeMidGain * 0.6f;
+        final float bassGainFactor = modeBassGain * 1.6f;
+        final float midSpatialFactor = modeSurroundGain * 0.65f;
+        final float airGainFactor = modeAirGain * 1.3f;
+
+        final float aVocalLow = this.alphaVocalLow;
+        final float aVocalHigh = this.alphaVocalHigh;
+        final float aMidLow = this.alphaMidLow;
+        final float aMidHigh = this.alphaMidHigh;
+        final float aLfe = this.alphaLfe;
+
+        float vState = this.vocalFilterState;
+        float vHighState = this.vocalHighFilterState;
+        float mLowState = this.midLowFilterState;
+        float mHighState = this.midHighFilterState;
+        float lfe1 = this.lfeFilter1;
+        float lfe2 = this.lfeFilter2;
+        float cLFilter = this.crossLFilter;
+        float cRFilter = this.crossRFilter;
+
+        final boolean hasRing = this.ringBufferSize > 0;
+        final int rMask = this.ringMask;
+        int rIdx = this.ringIndex;
+        final int t1 = this.tap1Samples;
+        final int t2 = this.tap2Samples;
+        final int t3 = this.tap3Samples;
+        final int t4 = this.tap4Samples;
+        final int xfeed = this.crossfeedSamples;
+        final float[] midBuf = this.midRingBuffer;
+        final float[] surrBuf = this.surroundRingBuffer;
+        final float[] leftBuf = this.leftRingBuffer;
+        final float[] rightBuf = this.rightRingBuffer;
+
         // Process audio frames with 3D Spatial Audio algorithm
         for (int i = 0; i < frames; i++) {
             float fL, fR, mid, side, nativeLfe = 0f;
 
             if (channelCount == 2) {
-                short inL = inputBuffer.getShort();
-                short inR = inputBuffer.getShort();
-                fL = inL / 32768.0f;
-                fR = inR / 32768.0f;
+                fL = inputBuffer.getShort() * INV_32768;
+                fR = inputBuffer.getShort() * INV_32768;
                 mid = (fL + fR) * 0.5f;
                 side = (fL - fR) * 0.5f;
             } else if (channelCount == 1) {
-                short inC = inputBuffer.getShort();
-                mid = inC / 32768.0f;
+                mid = inputBuffer.getShort() * INV_32768;
                 fL = mid;
                 fR = mid;
                 side = 0f;
             } else if (channelCount == 6) {
                 // Native 5.1 Surround track (FL, FR, Center, LFE, SL, SR)
-                short inFL = inputBuffer.getShort();
-                short inFR = inputBuffer.getShort();
-                short inC  = inputBuffer.getShort();
-                short inLFE= inputBuffer.getShort();
-                short inSL = inputBuffer.getShort();
-                short inSR = inputBuffer.getShort();
-
-                fL = inFL / 32768.0f;
-                fR = inFR / 32768.0f;
-                mid = inC / 32768.0f;
-                nativeLfe = inLFE / 32768.0f;
-                float sl = inSL / 32768.0f;
-                float sr = inSR / 32768.0f;
+                fL = inputBuffer.getShort() * INV_32768;
+                fR = inputBuffer.getShort() * INV_32768;
+                mid = inputBuffer.getShort() * INV_32768;
+                nativeLfe = inputBuffer.getShort() * INV_32768;
+                float sl = inputBuffer.getShort() * INV_32768;
+                float sr = inputBuffer.getShort() * INV_32768;
                 side = (sl - sr) * 0.65f + (fL - fR) * 0.35f;
             } else {
                 short inL = inputBuffer.getShort();
                 short inR = (channelCount >= 2) ? inputBuffer.getShort() : inL;
                 for (int ch = 2; ch < channelCount; ch++) inputBuffer.getShort();
-                fL = inL / 32768.0f;
-                fR = inR / 32768.0f;
+                fL = inL * INV_32768;
+                fR = inR * INV_32768;
                 mid = (fL + fR) * 0.5f;
                 side = (fL - fR) * 0.5f;
             }
 
             // A. Anime Vocal & Dialogue Clarity Enhancement (800Hz - 3.8kHz)
-            vocalFilterState += alphaVocalLow * (mid - vocalFilterState);
-            vocalHighFilterState += alphaVocalHigh * (vocalFilterState - vocalHighFilterState);
-            float vocalBand = vocalFilterState - vocalHighFilterState;
+            vState += aVocalLow * (mid - vState);
+            vHighState += aVocalHigh * (vState - vHighState);
+            float vocalBand = vState - vHighState;
 
             // B. Mid-Range Body & Presence Filter (350Hz - 2.5kHz)
-            midLowFilterState += alphaMidLow * (mid - midLowFilterState);
-            midHighFilterState += alphaMidHigh * (midLowFilterState - midHighFilterState);
-            float midBand = midLowFilterState - midHighFilterState;
+            mLowState += aMidLow * (mid - mLowState);
+            mHighState += aMidHigh * (mLowState - mHighState);
+            float midBand = mLowState - mHighState;
 
-            float centerAudio = mid * 0.70f + vocalBand * modeVocalGain * 1.4f + midBand * modeMidGain * 0.6f;
+            float centerAudio = mid * 0.70f + vocalBand * vocalGainFactor + midBand * midGainFactor;
 
             // C. Cinematic Action Sub-Bass LFE Synthesis (< 85 Hz)
-            lfeFilter1 += alphaLfe * (mid - lfeFilter1);
-            lfeFilter2 += alphaLfe * (lfeFilter1 - lfeFilter2);
-            float synthesizedLfe = lfeFilter2 * modeBassGain * 1.6f;
-            float totalLfe = synthesizedLfe + nativeLfe * 0.85f;
+            lfe1 += aLfe * (mid - lfe1);
+            lfe2 += aLfe * (lfe1 - lfe2);
+            float totalLfe = lfe2 * bassGainFactor + nativeLfe * 0.85f;
 
             // D. Wide 3D Spatial Surround Field & Acoustic Room Diffusion
             float spatialSurroundL = side;
             float spatialSurroundR = -side;
 
-            if (ringBufferSize > 0) {
-                midRingBuffer[ringIndex] = mid;
+            if (hasRing) {
+                midBuf[rIdx] = mid;
 
-                int tap1Idx = (ringIndex - tap1Samples + ringBufferSize) % ringBufferSize;
-                int tap2Idx = (ringIndex - tap2Samples + ringBufferSize) % ringBufferSize;
-                int tap3Idx = (ringIndex - tap3Samples + ringBufferSize) % ringBufferSize;
-                int tap4Idx = (ringIndex - tap4Samples + ringBufferSize) % ringBufferSize;
-                int xfeedIdx = (ringIndex - crossfeedSamples + ringBufferSize) % ringBufferSize;
+                int tap1Idx = (rIdx - t1) & rMask;
+                int tap2Idx = (rIdx - t2) & rMask;
+                int tap3Idx = (rIdx - t3) & rMask;
+                int tap4Idx = (rIdx - t4) & rMask;
+                int xfeedIdx = (rIdx - xfeed) & rMask;
 
                 // Decorrelate mid channel for mono or narrow stereo sources to create true 3D spatial width
-                float midTap1 = midRingBuffer[tap1Idx];
-                float midTap2 = midRingBuffer[tap2Idx];
-                float midSpatialSide = (midTap1 - midTap2) * 0.45f;
+                float midSpatialSide = (midBuf[tap1Idx] - midBuf[tap2Idx]) * 0.45f;
 
-                float totalSide = side + midSpatialSide * (modeSurroundGain * 0.65f);
-                surroundRingBuffer[ringIndex] = totalSide;
-                leftRingBuffer[ringIndex] = fL;
-                rightRingBuffer[ringIndex] = fR;
+                float totalSide = side + midSpatialSide * midSpatialFactor;
+                surrBuf[rIdx] = totalSide;
+                leftBuf[rIdx] = fL;
+                rightBuf[rIdx] = fR;
 
-                float surrTap1 = surroundRingBuffer[tap1Idx];
-                float surrTap2 = surroundRingBuffer[tap2Idx];
-                float surrTap3 = surroundRingBuffer[tap3Idx];
-                float surrTap4 = surroundRingBuffer[tap4Idx];
+                float surrTap1 = surrBuf[tap1Idx];
+                float surrTap2 = surrBuf[tap2Idx];
+                float surrTap3 = surrBuf[tap3Idx];
+                float surrTap4 = surrBuf[tap4Idx];
 
                 // 3D Spatial Matrix Expansion with multi-reflection early diffusion
-                spatialSurroundL = (totalSide * 0.70f) + (surrTap1 * 0.65f) + (surrTap3 * 0.45f) - (surrTap4 * 0.30f);
-                spatialSurroundR = (-totalSide * 0.70f) - (surrTap2 * 0.65f) - (surrTap3 * 0.45f) + (surrTap4 * 0.30f);
+                float directSide = totalSide * 0.70f;
+                float early34 = (surrTap3 * 0.45f) - (surrTap4 * 0.30f);
+                spatialSurroundL = directSide + (surrTap1 * 0.65f) + early34;
+                spatialSurroundR = -directSide - (surrTap2 * 0.65f) - early34;
 
                 // Acoustic Head Crossfeed & Ear-Shadow Filtering (Binaural HRTF)
-                float crossL = leftRingBuffer[xfeedIdx];
-                float crossR = rightRingBuffer[xfeedIdx];
+                cLFilter += 0.25f * (leftBuf[xfeedIdx] - cLFilter);
+                cRFilter += 0.25f * (rightBuf[xfeedIdx] - cRFilter);
 
-                crossLFilter += 0.25f * (crossL - crossLFilter);
-                crossRFilter += 0.25f * (crossR - crossRFilter);
-
-                ringIndex = (ringIndex + 1) % ringBufferSize;
+                rIdx = (rIdx + 1) & rMask;
             }
 
             // E. High-Frequency Air & Detail for Anime SFX (Swords, Magic, Attacks, Openings)
-            float sfxDetailL = fL - crossLFilter;
-            float sfxDetailR = fR - crossRFilter;
-            float highAirL = sfxDetailL * modeAirGain * 1.3f;
-            float highAirR = sfxDetailR * modeAirGain * 1.3f;
+            float highAirL = (fL - cLFilter) * airGainFactor;
+            float highAirR = (fR - cRFilter) * airGainFactor;
 
             // F. 5.1 & 3D Binaural Downmix Assembly
-            float outL = (fL * 0.50f) + (centerAudio * 0.45f) + (spatialSurroundL * modeSurroundGain) + (crossRFilter * modeXfeedGain) + totalLfe + highAirL;
-            float outR = (fR * 0.50f) + (centerAudio * 0.45f) + (spatialSurroundR * modeSurroundGain) + (crossLFilter * modeXfeedGain) + totalLfe + highAirR;
+            float centerMix = centerAudio * 0.45f + totalLfe;
+            float outL = (fL * 0.50f) + centerMix + (spatialSurroundL * modeSurroundGain) + (cRFilter * modeXfeedGain) + highAirL;
+            float outR = (fR * 0.50f) + centerMix + (spatialSurroundR * modeSurroundGain) + (cLFilter * modeXfeedGain) + highAirR;
 
             // G. Dynamic Soft-Knee Limiter for Zero Clipping Loudness
             outL = softLimit(outL * 1.10f);
@@ -441,6 +489,17 @@ public class Surround51AudioProcessor implements AudioProcessor {
             buffer.putShort(finalL);
             buffer.putShort(finalR);
         }
+
+        // Write back filter & ring index states
+        this.vocalFilterState = vState;
+        this.vocalHighFilterState = vHighState;
+        this.midLowFilterState = mLowState;
+        this.midHighFilterState = mHighState;
+        this.lfeFilter1 = lfe1;
+        this.lfeFilter2 = lfe2;
+        this.crossLFilter = cLFilter;
+        this.crossRFilter = cRFilter;
+        this.ringIndex = rIdx;
 
         buffer.flip();
         outputBuffer = buffer;
@@ -495,7 +554,17 @@ public class Surround51AudioProcessor implements AudioProcessor {
         leftRingBuffer = new float[0];
         rightRingBuffer = new float[0];
         ringBufferSize = 0;
+        ringMask = 0;
         ringIndex = 0;
+    }
+
+    private static float fastTanhPositive(float y) {
+        if (y >= 3.5f) {
+            return 1.0f;
+        }
+        float y2 = y * y;
+        float y4 = y2 * y2;
+        return y * (945.0f + 105.0f * y2 + y4) / (945.0f + 420.0f * y2 + 15.0f * y4);
     }
 
     private static float softLimit(float x) {
@@ -503,9 +572,9 @@ public class Surround51AudioProcessor implements AudioProcessor {
             return 0f;
         }
         if (x > 0.82f) {
-            return 0.82f + (float) Math.tanh((x - 0.82f) * 1.4f) * 0.16f;
+            return 0.82f + fastTanhPositive((x - 0.82f) * 1.4f) * 0.16f;
         } else if (x < -0.82f) {
-            return -0.82f + (float) Math.tanh((x + 0.82f) * 1.4f) * 0.16f;
+            return -0.82f - fastTanhPositive((-x - 0.82f) * 1.4f) * 0.16f;
         }
         return x;
     }

@@ -3,6 +3,7 @@ package com.example.animelib.managers;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -55,6 +56,7 @@ public class TimecodeManager {
     private MaterialButton skipSegmentButton;
     private boolean isControllerVisible = false;
     private boolean isScrubbing = false;
+    private boolean isSkipButtonFadingOut = false;
     private boolean autoSkipOpening = false;
     private boolean autoSkipEnding = false;
     private boolean autoSkipSplashscreen = false;
@@ -80,6 +82,7 @@ public class TimecodeManager {
         this.autoSkipSplashscreen = splashscreen;
         this.autoSkipCompilation = compilation;
         updateTimecodeButtonsVisibility();
+        syncPeriodicUpdateState();
     }
     
     /**
@@ -182,7 +185,7 @@ public class TimecodeManager {
         }
 
         updateTimecodeSegmentsOnBar();
-        startPeriodicUpdate();
+        syncPeriodicUpdateState();
     }
 
     private void ensurePlayerListener() {
@@ -198,6 +201,7 @@ public class TimecodeManager {
                 public void onIsPlayingChanged(boolean isPlaying) {
                     updateProgress();
                     updateTimecodeButtonsVisibility();
+                    syncPeriodicUpdateState();
                 }
 
                 @Override
@@ -206,11 +210,15 @@ public class TimecodeManager {
                     if (state == Player.STATE_READY) {
                         updateTimecodeSegmentsOnBar();
                     }
+                    updateTimecodeButtonsVisibility();
+                    syncPeriodicUpdateState();
                 }
 
                 @Override
                 public void onEvents(Player player, Player.Events events) {
-                    updateProgress();
+                    if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_IS_LOADING_CHANGED)) {
+                        updateProgress();
+                    }
                 }
             };
         }
@@ -235,11 +243,11 @@ public class TimecodeManager {
         updateTimecodeSegmentsOnBar();
         updateProgress();
         updateTimecodeButtonsVisibility();
-        startPeriodicUpdate();
+        syncPeriodicUpdateState();
     }
     
     public void updateProgress() {
-        if (player != null && timebarSegmentsView != null && !isScrubbing) {
+        if (player != null && timebarSegmentsView != null && !isScrubbing && isControllerVisible) {
             timebarSegmentsView.setProgress(player.getCurrentPosition(), player.getBufferedPosition(), player.getDuration());
         }
     }
@@ -269,6 +277,7 @@ public class TimecodeManager {
         }
         updateTimecodeSegmentsOnBar();
         updateTimecodeButtonsVisibility();
+        syncPeriodicUpdateState();
         if (onTimecodesChangedListener != null) {
             onTimecodesChangedListener.onTimecodesChanged(hasOfficialTimecodes(), hasOfficialOpeningTimecode());
         }
@@ -364,6 +373,7 @@ public class TimecodeManager {
 
         updateTimecodeSegmentsOnBar();
         updateTimecodeButtonsVisibility();
+        syncPeriodicUpdateState();
         Log.d(TAG, "Injected detected opening segment: " + fromSec + "s -> " + toSec + "s");
         return true;
     }
@@ -383,6 +393,7 @@ public class TimecodeManager {
             this.timecodes = updated;
             updateTimecodeSegmentsOnBar();
             updateTimecodeButtonsVisibility();
+            syncPeriodicUpdateState();
             Log.d(TAG, "Removed detected opening segment");
             return true;
         }
@@ -406,24 +417,64 @@ public class TimecodeManager {
         }
     }
     
+    private static void setVisibilityIfChanged(View view, int visibility) {
+        if (view != null && view.getVisibility() != visibility) {
+            view.setVisibility(visibility);
+        }
+    }
+
+    private static void setTextIfChanged(TextView view, CharSequence newText) {
+        if (view != null && !TextUtils.equals(view.getText(), newText)) {
+            view.setText(newText);
+        }
+    }
+
+    private void hideSkipButtonImmediately() {
+        if (skipSegmentButton == null) return;
+        if (isSkipButtonFadingOut) {
+            skipSegmentButton.animate().cancel();
+            isSkipButtonFadingOut = false;
+        }
+        setVisibilityIfChanged(skipSegmentButton, View.GONE);
+    }
+
     /**
      * Обновляет видимость кнопки пропуска сегмента и бейджа текущего сегмента
      */
     private void updateTimecodeButtonsVisibility() {
         if (player == null || timecodes.isEmpty()) {
-            if (currentSegmentBadge != null) currentSegmentBadge.setVisibility(View.GONE);
-            if (skipSegmentButton != null) skipSegmentButton.setVisibility(View.GONE);
+            setVisibilityIfChanged(currentSegmentBadge, View.GONE);
+            hideSkipButtonImmediately();
             return;
         }
 
         if (isScrubbing) return;
 
         if (checkAndPerformAutoSkip()) {
+            hideSkipButtonImmediately();
+            setVisibilityIfChanged(currentSegmentBadge, View.GONE);
+            return;
+        }
+
+        // Если контроллер скрыт и кнопка/бейдж уже скрыты (или уже в процессе плавного скрытия),
+        // не тратим время на пересчеты и операции с View
+        if (!isControllerVisible) {
+            setVisibilityIfChanged(currentSegmentBadge, View.GONE);
             if (skipSegmentButton != null) {
-                skipSegmentButton.setVisibility(View.GONE);
-            }
-            if (currentSegmentBadge != null) {
-                currentSegmentBadge.setVisibility(View.GONE);
+                if (skipSegmentButton.getVisibility() == View.VISIBLE && !isSkipButtonFadingOut) {
+                    isSkipButtonFadingOut = true;
+                    skipSegmentButton.animate().cancel();
+                    skipSegmentButton.animate().alpha(0f).setDuration(150)
+                            .withEndAction(() -> {
+                                isSkipButtonFadingOut = false;
+                                if (skipSegmentButton != null) {
+                                    setVisibilityIfChanged(skipSegmentButton, View.GONE);
+                                }
+                            })
+                            .start();
+                } else if (!isSkipButtonFadingOut) {
+                    setVisibilityIfChanged(skipSegmentButton, View.GONE);
+                }
             }
             return;
         }
@@ -432,7 +483,9 @@ public class TimecodeManager {
 
         // Ищем активный сегмент
         EpisodeResponse.TimecodeData activeSegment = null;
-        for (EpisodeResponse.TimecodeData timecode : timecodes) {
+        List<EpisodeResponse.TimecodeData> snapshot = this.timecodes;
+        for (int i = 0, size = snapshot.size(); i < size; i++) {
+            EpisodeResponse.TimecodeData timecode = snapshot.get(i);
             if (timecode != null
                     && currentPositionMs >= timecode.getFromMs()
                     && currentPositionMs <= timecode.getToMs()) {
@@ -445,43 +498,31 @@ public class TimecodeManager {
             boolean isPortrait = isPortraitOrientation();
             // В портретном режиме скрываем дублирующий бейдж "• Оппенинг", так как справа отображается сама кнопка пропуска
             if (currentSegmentBadge != null) {
-                currentSegmentBadge.setText("• " + getSegmentDisplayName(activeSegment.getType()));
-                if (isControllerVisible && !isPortrait) {
-                    currentSegmentBadge.setVisibility(View.VISIBLE);
+                if (!isPortrait) {
+                    setTextIfChanged(currentSegmentBadge, "• " + getSegmentDisplayName(activeSegment.getType()));
+                    setVisibilityIfChanged(currentSegmentBadge, View.VISIBLE);
                 } else {
-                    currentSegmentBadge.setVisibility(View.GONE);
+                    setVisibilityIfChanged(currentSegmentBadge, View.GONE);
                 }
             }
 
             if (skipSegmentButton != null) {
-                String buttonText = getSkipButtonText(activeSegment);
-                skipSegmentButton.setText(buttonText);
-                
-                if (isControllerVisible) {
-                    if (skipSegmentButton.getVisibility() != View.VISIBLE) {
-                        skipSegmentButton.setVisibility(View.VISIBLE);
-                        skipSegmentButton.setAlpha(0f);
-                        skipSegmentButton.animate().alpha(1f).setDuration(200).start();
-                    } else if (skipSegmentButton.getAlpha() < 1f) {
-                        skipSegmentButton.setAlpha(1f);
-                    }
-                } else {
-                    if (skipSegmentButton.getVisibility() == View.VISIBLE) {
-                        skipSegmentButton.animate().alpha(0f).setDuration(150)
-                                .withEndAction(() -> skipSegmentButton.setVisibility(View.GONE))
-                                .start();
-                    } else {
-                        skipSegmentButton.setVisibility(View.GONE);
-                    }
+                setTextIfChanged(skipSegmentButton, getSkipButtonText(activeSegment));
+                if (isSkipButtonFadingOut) {
+                    skipSegmentButton.animate().cancel();
+                    isSkipButtonFadingOut = false;
+                }
+                if (skipSegmentButton.getVisibility() != View.VISIBLE) {
+                    skipSegmentButton.setVisibility(View.VISIBLE);
+                    skipSegmentButton.setAlpha(0f);
+                    skipSegmentButton.animate().alpha(1f).setDuration(200).start();
+                } else if (skipSegmentButton.getAlpha() < 1f) {
+                    skipSegmentButton.setAlpha(1f);
                 }
             }
         } else {
-            if (skipSegmentButton != null) {
-                skipSegmentButton.setVisibility(View.GONE);
-            }
-            if (currentSegmentBadge != null) {
-                currentSegmentBadge.setVisibility(View.GONE);
-            }
+            hideSkipButtonImmediately();
+            setVisibilityIfChanged(currentSegmentBadge, View.GONE);
         }
     }
 
@@ -489,7 +530,9 @@ public class TimecodeManager {
         if (currentSegmentBadge == null || timecodes.isEmpty()) return;
 
         EpisodeResponse.TimecodeData targetSegment = null;
-        for (EpisodeResponse.TimecodeData tc : timecodes) {
+        List<EpisodeResponse.TimecodeData> snapshot = this.timecodes;
+        for (int i = 0, size = snapshot.size(); i < size; i++) {
+            EpisodeResponse.TimecodeData tc = snapshot.get(i);
             if (tc != null && positionMs >= tc.getFromMs() && positionMs <= tc.getToMs()) {
                 targetSegment = tc;
                 break;
@@ -497,10 +540,13 @@ public class TimecodeManager {
         }
 
         if (targetSegment != null) {
-            currentSegmentBadge.setText("• " + getSegmentDisplayName(targetSegment.getType()) + " (" + formatTime(targetSegment.getFrom()) + " - " + formatTime(targetSegment.getTo()) + ")");
-            currentSegmentBadge.setVisibility(View.VISIBLE);
+            setTextIfChanged(
+                    currentSegmentBadge,
+                    "• " + getSegmentDisplayName(targetSegment.getType()) + " (" + formatTime(targetSegment.getFrom()) + " - " + formatTime(targetSegment.getTo()) + ")"
+            );
+            setVisibilityIfChanged(currentSegmentBadge, View.VISIBLE);
         } else {
-            currentSegmentBadge.setVisibility(View.GONE);
+            setVisibilityIfChanged(currentSegmentBadge, View.GONE);
         }
     }
     
@@ -509,7 +555,11 @@ public class TimecodeManager {
      */
     public void setControllerVisibility(boolean visible) {
         this.isControllerVisible = visible;
+        if (visible) {
+            updateProgress();
+        }
         updateTimecodeButtonsVisibility();
+        syncPeriodicUpdateState();
     }
 
     /**
@@ -539,21 +589,51 @@ public class TimecodeManager {
             skipSegmentButton.setLayoutParams(mlp);
         }
     }
+
+    private boolean hasAnyAutoSkipEnabled() {
+        return autoSkipOpening || autoSkipEnding || autoSkipSplashscreen || autoSkipCompilation;
+    }
+
+    private boolean shouldRunPeriodicUpdates() {
+        if (player == null || updateHandler == null) return false;
+        if (!player.isPlaying()) return false;
+        return isControllerVisible || (!timecodes.isEmpty() && hasAnyAutoSkipEnabled());
+    }
+
+    private void syncPeriodicUpdateState() {
+        if (shouldRunPeriodicUpdates()) {
+            if (updateRunnable == null) {
+                startPeriodicUpdate();
+            }
+        } else {
+            stopPeriodicUpdate();
+        }
+    }
     
     /**
-     * Запускает периодическое обновление видимости кнопок
+     * Запускает периодическое обновление видимости кнопок (только при активном воспроизведении)
      */
     private void startPeriodicUpdate() {
         stopPeriodicUpdate(); // Останавливаем предыдущий, если есть
+        if (!shouldRunPeriodicUpdates()) {
+            return;
+        }
         
         updateRunnable = new Runnable() {
             @Override
             public void run() {
-                updateProgress();
+                if (!shouldRunPeriodicUpdates()) {
+                    updateRunnable = null;
+                    return;
+                }
+                if (isControllerVisible) {
+                    updateProgress();
+                }
                 updateTimecodeButtonsVisibility();
-                if (updateHandler != null) {
-                    boolean playing = player != null && player.isPlaying();
-                    updateHandler.postDelayed(this, playing ? 100 : 200);
+                if (updateHandler != null && shouldRunPeriodicUpdates()) {
+                    updateHandler.postDelayed(this, isControllerVisible ? 100L : 200L);
+                } else {
+                    updateRunnable = null;
                 }
             }
         };
@@ -565,7 +645,9 @@ public class TimecodeManager {
      */
     private void stopPeriodicUpdate() {
         if (updateRunnable != null) {
-            updateHandler.removeCallbacks(updateRunnable);
+            if (updateHandler != null) {
+                updateHandler.removeCallbacks(updateRunnable);
+            }
             updateRunnable = null;
         }
     }

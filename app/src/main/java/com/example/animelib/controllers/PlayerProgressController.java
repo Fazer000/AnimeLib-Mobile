@@ -34,6 +34,8 @@ import com.example.animelib.util.LatestViewsManager;
 import com.google.gson.JsonObject;
 
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Контроллер для отслеживания прогресса просмотра, ручного/автоматического сохранения закладок
@@ -42,6 +44,12 @@ import java.util.Locale;
 public class PlayerProgressController {
 
     private static final String TAG = "PlayerProgressCtrl";
+
+    private static final ExecutorService DB_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "PlayerProgressDb");
+        t.setDaemon(true);
+        return t;
+    });
 
     private final Context context;
     private final Context appContext;
@@ -793,21 +801,35 @@ public class PlayerProgressController {
             if (em == null) return;
 
             if (callback.isOfflineMode()) {
-                String animeId = callback.resolveOfflineAnimeId();
-                if (animeId != null && apiService != null && apiService.getDatabaseManager() != null) {
-                    OfflineBookmarkEntity bm = apiService.getDatabaseManager().getOfflineBookmarkSync(animeId);
-                    if (bm != null) {
-                        AnimeBookmarkResponse.BookmarkData bookmarkData = new AnimeBookmarkResponse.BookmarkData();
-                        bookmarkData.setItemId(bm.getEpisodeId());
-                        bookmarkData.setProgress(bm.getTimecode());
-                        if (bm.getEpisodeNumber() != null) {
-                            AnimeBookmarkResponse.ItemData itemData = new AnimeBookmarkResponse.ItemData();
-                            itemData.setId(bm.getEpisodeId());
-                            itemData.setNumber(bm.getEpisodeNumber());
-                            bookmarkData.setItem(itemData);
+                final String animeId = callback.resolveOfflineAnimeId();
+                final DatabaseManager dbMgr = (apiService != null) ? apiService.getDatabaseManager() : null;
+                if (animeId != null && dbMgr != null) {
+                    DB_EXECUTOR.execute(() -> {
+                        try {
+                            OfflineBookmarkEntity bm = dbMgr.getOfflineBookmarkSync(animeId);
+                            if (bm == null) return;
+                            AnimeBookmarkResponse.BookmarkData bookmarkData = new AnimeBookmarkResponse.BookmarkData();
+                            bookmarkData.setItemId(bm.getEpisodeId());
+                            bookmarkData.setProgress(bm.getTimecode());
+                            if (bm.getEpisodeNumber() != null) {
+                                AnimeBookmarkResponse.ItemData itemData = new AnimeBookmarkResponse.ItemData();
+                                itemData.setId(bm.getEpisodeId());
+                                itemData.setNumber(bm.getEpisodeNumber());
+                                bookmarkData.setItem(itemData);
+                            }
+                            ProgressCallback cb = this.callback;
+                            if (cb != null) {
+                                cb.safeRunOnUiThread(() -> {
+                                    EpisodesManager currentEm = cb.getEpisodesManager();
+                                    if (currentEm != null) {
+                                        currentEm.updateBookmarkInAdapter(bookmarkData);
+                                    }
+                                });
+                            }
+                        } catch (Exception e) {
+                            Log.e(TAG, "Error loading offline bookmark for episodes list", e);
                         }
-                        em.updateBookmarkInAdapter(bookmarkData);
-                    }
+                    });
                 }
                 return;
             }
@@ -903,150 +925,168 @@ public class PlayerProgressController {
         EpisodeResponse.PlayerData effPlayer = currentPlayer != null ? currentPlayer : lastValidPlayer;
 
         try {
-            Context targetCtx = appContext != null ? appContext : context;
-            String effectiveAnimeId = firstNonEmpty(
+            final Context targetCtx = appContext != null ? appContext : context;
+            final String effectiveAnimeId = firstNonEmpty(
                     currentAnimeId,
                     lastValidOfflineAnimeId,
                     callback != null ? callback.resolveOfflineAnimeId() : null,
                     callback != null ? callback.getAnimeId() : null
             );
-            String activeAnimeUrl = (animeUrl != null && !animeUrl.trim().isEmpty())
+            final String activeAnimeUrl = (animeUrl != null && !animeUrl.trim().isEmpty())
                     ? animeUrl
                     : (callback != null ? callback.getAnimeUrl() : null);
 
-            String rawSlug = firstNonEmpty(
+            final String rawSlug = firstNonEmpty(
                     lastValidMediaSlug,
                     callback != null ? callback.getMediaSlug() : null,
                     activeAnimeUrl != null ? ApiService.extractMediaSlugFromUrl(activeAnimeUrl) : null,
                     (effectiveAnimeId != null && effectiveAnimeId.contains("--")) ? effectiveAnimeId : null
             );
-            String numericIdStr = OfflineSyncManager.extractNumericAnimeId(
+            String parsedNumericId = OfflineSyncManager.extractNumericAnimeId(
                     firstNonEmpty(rawSlug, effectiveAnimeId, activeAnimeUrl)
             );
-            int animeIdInt = 0;
-            if (numericIdStr != null) {
-                try { animeIdInt = Integer.parseInt(numericIdStr); } catch (Exception ignored) {}
+            int parsedAnimeIdInt = 0;
+            if (parsedNumericId != null) {
+                try { parsedAnimeIdInt = Integer.parseInt(parsedNumericId); } catch (Exception ignored) {}
             } else if (effectiveAnimeId != null) {
                 String extractedNumeric = VideoUrlHelper.extractAnimeId(effectiveAnimeId);
                 if (extractedNumeric != null) {
-                    try { animeIdInt = Integer.parseInt(extractedNumeric); } catch (Exception ignored) {}
-                    numericIdStr = extractedNumeric;
+                    try { parsedAnimeIdInt = Integer.parseInt(extractedNumeric); } catch (Exception ignored) {}
+                    parsedNumericId = extractedNumeric;
                 }
             }
+            final String numericIdStr = parsedNumericId;
+            final int animeIdInt = parsedAnimeIdInt;
 
-            AnimeInfoResponse.Data resolvedAnimeData = (currentAnimeInfo != null && currentAnimeInfo.getData() != null)
+            final AnimeInfoResponse.Data resolvedAnimeData = (currentAnimeInfo != null && currentAnimeInfo.getData() != null)
                     ? currentAnimeInfo.getData()
                     : findCachedAnimeData(rawSlug, effectiveAnimeId, numericIdStr);
 
-            DatabaseManager dbMgr = targetCtx != null
+            final DatabaseManager dbMgr = targetCtx != null
                     ? DatabaseManager.getInstance(targetCtx)
                     : (apiService != null ? apiService.getDatabaseManager() : null);
-            DownloadedAnimeEntity downloadedAnime = null;
-            DownloadedEpisodeEntity downloadedEpisode = null;
-            if (dbMgr != null) {
-                if (effectiveAnimeId != null) {
-                    downloadedAnime = dbMgr.getDownloadedAnimeSync(effectiveAnimeId);
-                    downloadedEpisode = dbMgr.findDownloadedEpisode(effectiveAnimeId, ep.getId(), ep.getNumber(), null);
+
+            final int episodeIdSnapshot = ep.getId();
+            final String episodeNumberSnapshot = ep.getNumber();
+            final int teamIdSnapshot = (effPlayer != null && effPlayer.getTeam() != null) ? effPlayer.getTeam().getId() : 0;
+            final int transTypeSnapshot = (effPlayer != null && effPlayer.getTranslationType() != null) ? effPlayer.getTranslationType().getId() : 1;
+            final String playerNameSnapshot = (effPlayer != null && effPlayer.getPlayer() != null && !effPlayer.getPlayer().trim().isEmpty())
+                    ? effPlayer.getPlayer().trim()
+                    : null;
+            final String titleSnapshot = intentAnimeTitle;
+            final long posSnapshot = effectivePos;
+            final long durSnapshot = effectiveDur;
+
+            DB_EXECUTOR.execute(() -> {
+                try {
+                    DownloadedAnimeEntity downloadedAnime = null;
+                    DownloadedEpisodeEntity downloadedEpisode = null;
+                    if (dbMgr != null) {
+                        if (effectiveAnimeId != null) {
+                            downloadedAnime = dbMgr.getDownloadedAnimeSync(effectiveAnimeId);
+                            downloadedEpisode = dbMgr.findDownloadedEpisode(effectiveAnimeId, episodeIdSnapshot, episodeNumberSnapshot, null);
+                        }
+                        if (downloadedAnime == null && numericIdStr != null) {
+                            downloadedAnime = dbMgr.getDownloadedAnimeSync(numericIdStr);
+                        }
+                        if (downloadedEpisode == null && numericIdStr != null) {
+                            downloadedEpisode = dbMgr.findDownloadedEpisode(numericIdStr, episodeIdSnapshot, episodeNumberSnapshot, null);
+                        }
+                    }
+
+                    JsonObject viewObj = new JsonObject();
+                    JsonObject mediaObj;
+
+                    if (resolvedAnimeData != null) {
+                        mediaObj = LatestViewsManager.buildMediaObjectFromAnimeInfo(resolvedAnimeData);
+                    } else {
+                        mediaObj = new JsonObject();
+                        mediaObj.addProperty("id", animeIdInt);
+
+                        String bestTitle = firstNonPlaceholderTitle(
+                                titleSnapshot,
+                                downloadedAnime != null ? downloadedAnime.getTitle() : null,
+                                downloadedEpisode != null ? downloadedEpisode.getAnimeTitle() : null
+                        );
+                        mediaObj.addProperty("name", bestTitle != null ? bestTitle : "");
+                        mediaObj.addProperty("rus_name", bestTitle != null ? bestTitle : "");
+                        mediaObj.addProperty("eng_name", "");
+
+                        String slugUrlStr = firstNonEmpty(
+                                rawSlug,
+                                numericIdStr,
+                                effectiveAnimeId
+                        );
+                        String safeSlugUrl = slugUrlStr != null ? slugUrlStr : "";
+                        String safeSlug = "";
+                        if (safeSlugUrl.contains("--")) {
+                            String[] parts = safeSlugUrl.split("--", 2);
+                            if (parts.length > 1) safeSlug = parts[1];
+                        } else if (!safeSlugUrl.isEmpty() && !safeSlugUrl.matches("^\\d+$") && !"anime".equalsIgnoreCase(safeSlugUrl)) {
+                            safeSlug = safeSlugUrl;
+                        }
+                        mediaObj.addProperty("slug", safeSlug);
+                        mediaObj.addProperty("slug_url", safeSlugUrl);
+
+                        JsonObject coverObj = new JsonObject();
+                        String downloadedPoster = downloadedAnime != null ? downloadedAnime.getPosterUrl() : null;
+                        if (LatestViewsManager.isValidRemoteCoverValue(downloadedPoster)) {
+                            String cleanPoster = downloadedPoster.trim();
+                            coverObj.addProperty("default", cleanPoster);
+                            coverObj.addProperty("md", cleanPoster);
+                            coverObj.addProperty("thumbnail", cleanPoster);
+                        }
+                        mediaObj.add("cover", coverObj);
+                        mediaObj.addProperty("site", 5);
+                        mediaObj.addProperty("model", "anime");
+                    }
+                    viewObj.add("media", mediaObj);
+
+                    int resolvedEpisodeId = episodeIdSnapshot;
+                    if (downloadedEpisode != null && downloadedEpisode.getEpisodeId() > 0) {
+                        resolvedEpisodeId = downloadedEpisode.getEpisodeId();
+                    }
+
+                    JsonObject itemObj = new JsonObject();
+                    itemObj.addProperty("id", resolvedEpisodeId);
+                    itemObj.addProperty("number", episodeNumberSnapshot != null ? episodeNumberSnapshot : "1");
+                    viewObj.add("item", itemObj);
+
+                    JsonObject progressObj = new JsonObject();
+                    progressObj.addProperty("current", ApiService.formatTimecode(posSnapshot));
+                    progressObj.addProperty("total", ApiService.formatTimecode(durSnapshot));
+                    double percent = durSnapshot > 0 ? (double) Math.round((posSnapshot * 100.0 / durSnapshot) * 100.0) / 100.0 : 0.0;
+                    progressObj.addProperty("percent", percent);
+                    viewObj.add("progress", progressObj);
+
+                    JsonObject metaObj = new JsonObject();
+                    String playerStr;
+                    if (playerNameSnapshot != null) {
+                        playerStr = playerNameSnapshot;
+                    } else if (downloadedEpisode != null && downloadedEpisode.getPlayerType() != null
+                            && !downloadedEpisode.getPlayerType().trim().isEmpty()) {
+                        String pt = downloadedEpisode.getPlayerType().trim();
+                        playerStr = "kodik".equalsIgnoreCase(pt) ? "Kodik" : "Animelib";
+                    } else {
+                        playerStr = "Animelib";
+                    }
+
+                    metaObj.addProperty("team", teamIdSnapshot);
+                    metaObj.addProperty("translation_type", transTypeSnapshot);
+                    metaObj.addProperty("player", playerStr);
+                    metaObj.addProperty("episode", resolvedEpisodeId);
+                    viewObj.add("meta", metaObj);
+
+                    LatestViewsManager.saveLatestView(targetCtx, viewObj);
+                    if (LatestViewsManager.hasIncompleteEntries(targetCtx)) {
+                        LatestViewsManager.enrichIncompleteLatestViewsAsync(targetCtx, null);
+                    }
+                    String loggedName = mediaObj.has("name") ? mediaObj.get("name").getAsString() : "";
+                    Log.d(TAG, "Saved latest-view on exit for media: " + loggedName);
+                } catch (Exception e) {
+                    Log.e(TAG, "Error saving latest view on exit (async)", e);
                 }
-                if (downloadedAnime == null && numericIdStr != null) {
-                    downloadedAnime = dbMgr.getDownloadedAnimeSync(numericIdStr);
-                }
-                if (downloadedEpisode == null && numericIdStr != null) {
-                    downloadedEpisode = dbMgr.findDownloadedEpisode(numericIdStr, ep.getId(), ep.getNumber(), null);
-                }
-            }
-
-            JsonObject viewObj = new JsonObject();
-            JsonObject mediaObj;
-
-            if (resolvedAnimeData != null) {
-                mediaObj = LatestViewsManager.buildMediaObjectFromAnimeInfo(resolvedAnimeData);
-            } else {
-                mediaObj = new JsonObject();
-                mediaObj.addProperty("id", animeIdInt);
-
-                String bestTitle = firstNonPlaceholderTitle(
-                        intentAnimeTitle,
-                        downloadedAnime != null ? downloadedAnime.getTitle() : null,
-                        downloadedEpisode != null ? downloadedEpisode.getAnimeTitle() : null
-                );
-                mediaObj.addProperty("name", bestTitle != null ? bestTitle : "");
-                mediaObj.addProperty("rus_name", bestTitle != null ? bestTitle : "");
-                mediaObj.addProperty("eng_name", "");
-
-                String slugUrlStr = firstNonEmpty(
-                        rawSlug,
-                        numericIdStr,
-                        effectiveAnimeId
-                );
-                String safeSlugUrl = slugUrlStr != null ? slugUrlStr : "";
-                String safeSlug = "";
-                if (safeSlugUrl.contains("--")) {
-                    String[] parts = safeSlugUrl.split("--", 2);
-                    if (parts.length > 1) safeSlug = parts[1];
-                } else if (!safeSlugUrl.isEmpty() && !safeSlugUrl.matches("^\\d+$") && !"anime".equalsIgnoreCase(safeSlugUrl)) {
-                    safeSlug = safeSlugUrl;
-                }
-                mediaObj.addProperty("slug", safeSlug);
-                mediaObj.addProperty("slug_url", safeSlugUrl);
-
-                JsonObject coverObj = new JsonObject();
-                String downloadedPoster = downloadedAnime != null ? downloadedAnime.getPosterUrl() : null;
-                if (LatestViewsManager.isValidRemoteCoverValue(downloadedPoster)) {
-                    String cleanPoster = downloadedPoster.trim();
-                    coverObj.addProperty("default", cleanPoster);
-                    coverObj.addProperty("md", cleanPoster);
-                    coverObj.addProperty("thumbnail", cleanPoster);
-                }
-                mediaObj.add("cover", coverObj);
-                mediaObj.addProperty("site", 5);
-                mediaObj.addProperty("model", "anime");
-            }
-            viewObj.add("media", mediaObj);
-
-            int resolvedEpisodeId = ep.getId();
-            if (downloadedEpisode != null && downloadedEpisode.getEpisodeId() > 0) {
-                resolvedEpisodeId = downloadedEpisode.getEpisodeId();
-            }
-
-            JsonObject itemObj = new JsonObject();
-            itemObj.addProperty("id", resolvedEpisodeId);
-            itemObj.addProperty("number", ep.getNumber() != null ? ep.getNumber() : "1");
-            viewObj.add("item", itemObj);
-
-            JsonObject progressObj = new JsonObject();
-            progressObj.addProperty("current", ApiService.formatTimecode(effectivePos));
-            progressObj.addProperty("total", ApiService.formatTimecode(effectiveDur));
-            double percent = effectiveDur > 0 ? (double) Math.round((effectivePos * 100.0 / effectiveDur) * 100.0) / 100.0 : 0.0;
-            progressObj.addProperty("percent", percent);
-            viewObj.add("progress", progressObj);
-
-            JsonObject metaObj = new JsonObject();
-            int teamId = (effPlayer != null && effPlayer.getTeam() != null) ? effPlayer.getTeam().getId() : 0;
-            int transType = (effPlayer != null && effPlayer.getTranslationType() != null) ? effPlayer.getTranslationType().getId() : 1;
-            String playerStr = null;
-            if (effPlayer != null && effPlayer.getPlayer() != null && !effPlayer.getPlayer().trim().isEmpty()) {
-                playerStr = effPlayer.getPlayer().trim();
-            } else if (downloadedEpisode != null && downloadedEpisode.getPlayerType() != null
-                    && !downloadedEpisode.getPlayerType().trim().isEmpty()) {
-                String pt = downloadedEpisode.getPlayerType().trim();
-                playerStr = "kodik".equalsIgnoreCase(pt) ? "Kodik" : "Animelib";
-            } else {
-                playerStr = "Animelib";
-            }
-
-            metaObj.addProperty("team", teamId);
-            metaObj.addProperty("translation_type", transType);
-            metaObj.addProperty("player", playerStr);
-            metaObj.addProperty("episode", resolvedEpisodeId);
-            viewObj.add("meta", metaObj);
-
-            LatestViewsManager.saveLatestView(targetCtx, viewObj);
-            if (LatestViewsManager.hasIncompleteEntries(targetCtx)) {
-                LatestViewsManager.enrichIncompleteLatestViewsAsync(targetCtx, null);
-            }
-            String loggedName = mediaObj.has("name") ? mediaObj.get("name").getAsString() : "";
-            Log.d(TAG, "Saved latest-view on exit for media: " + loggedName);
+            });
 
         } catch (Exception e) {
             Log.e(TAG, "Error saving latest view on exit", e);

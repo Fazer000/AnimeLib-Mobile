@@ -168,6 +168,19 @@ public class DraggableSidePanel extends FrameLayout {
                 TypedValue.COMPLEX_UNIT_DIP, 360f, getResources().getDisplayMetrics());
     }
 
+    public float getDragZoneWidth() {
+        if (dragZone != null) {
+            if (dragZone.getWidth() > 0) {
+                return dragZone.getWidth();
+            }
+            if (dragZone.getMeasuredWidth() > 0) {
+                return dragZone.getMeasuredWidth();
+            }
+        }
+        return TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 20f, getResources().getDisplayMetrics());
+    }
+
     private void notifyDragStartOnce() {
         if (!dragStartNotified) {
             dragStartNotified = true;

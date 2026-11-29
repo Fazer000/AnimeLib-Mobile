@@ -529,7 +529,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
             public void onOutlineValuesChanged(float left, float top, float right, float bottom, float radiusPx) {
                 if (playerUIBinder != null && playerUIBinder.playerContainer != null) {
                     if (playerUIBinder.playerContainer instanceof RoundedCornerFrameLayout) {
-                        ((RoundedCornerFrameLayout) playerUIBinder.playerContainer).setCornerRadius(radiusPx);
+                        ((RoundedCornerFrameLayout) playerUIBinder.playerContainer)
+                                .setClipBoundsAndRadius(left, top, right, bottom, radiusPx);
                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         playerUIBinder.playerContainer.invalidateOutline();
                     }

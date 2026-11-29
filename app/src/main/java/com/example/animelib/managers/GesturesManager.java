@@ -33,7 +33,13 @@ public class GesturesManager {
     
     // UI компоненты
     private View holdSpeedToast;
+    private android.widget.TextView holdSpeedToastTextView;
+    private android.widget.ImageView holdSpeedIconView;
     private View seekPreviewText;
+    private android.widget.TextView seekPreviewOffsetView;
+    private android.widget.TextView seekPreviewTimeView;
+    private android.widget.TextView seekPreviewDurationView;
+    private android.widget.ImageView seekPreviewIconView;
     private View skipIndicatorLeft;
     private View skipIndicatorRight;
     private android.widget.TextView skipTextLeft;
@@ -60,6 +66,9 @@ public class GesturesManager {
     private float swipeAccumulatedDx = 0f;
     private long basePositionMs = 0L;
     private Float lastSwipeX = null;
+    private long lastPreviewOffsetSec = Long.MIN_VALUE;
+    private long lastPreviewPosSec = Long.MIN_VALUE;
+    private long lastPreviewDurSec = Long.MIN_VALUE;
     
     // Переменные для edge swipes (строго в экранных raw-координатах, чтобы масштабирование playerContainer не вызывало дёрганье)
     private boolean isEdgeSwipe = false;
@@ -183,6 +192,9 @@ public class GesturesManager {
         this.skipIndicatorLeft = skipIndicatorLeft;
         this.skipIndicatorRight = skipIndicatorRight;
         
+        cacheHoldSpeedViews();
+        cacheSeekPreviewViews();
+
         // Получаем TextView из индикаторов
         if (skipIndicatorLeft != null) {
             skipTextLeft = skipIndicatorLeft.findViewById(com.example.animelib.R.id.skipTextLeft);
@@ -194,6 +206,39 @@ public class GesturesManager {
         updateSkipDurationText(DOUBLE_TAP_SKIP_SECONDS);
         updateIndicatorSizesForPortrait(isPortraitMode);
         setupGestures();
+    }
+
+    private void cacheSeekPreviewViews() {
+        if (seekPreviewText != null) {
+            seekPreviewOffsetView = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewOffset);
+            seekPreviewTimeView = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewTime);
+            seekPreviewDurationView = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewDuration);
+            seekPreviewIconView = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewIcon);
+        } else {
+            seekPreviewOffsetView = null;
+            seekPreviewTimeView = null;
+            seekPreviewDurationView = null;
+            seekPreviewIconView = null;
+        }
+        resetSeekPreviewCache();
+    }
+
+    private void cacheHoldSpeedViews() {
+        if (holdSpeedToast != null) {
+            holdSpeedToastTextView = holdSpeedToast instanceof android.widget.TextView
+                    ? (android.widget.TextView) holdSpeedToast
+                    : holdSpeedToast.findViewById(com.example.animelib.R.id.holdSpeedToast);
+            holdSpeedIconView = holdSpeedToast.findViewById(com.example.animelib.R.id.holdSpeedIcon);
+        } else {
+            holdSpeedToastTextView = null;
+            holdSpeedIconView = null;
+        }
+    }
+
+    private void resetSeekPreviewCache() {
+        lastPreviewOffsetSec = Long.MIN_VALUE;
+        lastPreviewPosSec = Long.MIN_VALUE;
+        lastPreviewDurSec = Long.MIN_VALUE;
     }
     
     /**
@@ -437,7 +482,7 @@ public class GesturesManager {
                     };
                     v.postDelayed(holdToSpeedRunnable, 500); // 500ms для активации hold-to-speed
 
-                    updateSeekPreviewText(0, basePositionMs, player != null ? player.getDuration() : 0);
+                    resetSeekPreviewCache();
                     return false; // НЕ перехватываем событие, позволяем контролам работать
                     
                 case MotionEvent.ACTION_MOVE:
@@ -567,14 +612,16 @@ public class GesturesManager {
                     lastSwipeX = currentX;
                     swipeAccumulatedDx += delta;
                     long offsetSec = Math.round(swipeAccumulatedDx / 12f);
-                    long offsetMs = offsetSec * 1000L;
-                    long dragNewPos = Math.max(0, basePositionMs + offsetMs);
-                    long dragDur = player != null ? player.getDuration() : 0;
-                    if (dragDur > 0) dragNewPos = Math.min(dragNewPos, dragDur);
+                    if (offsetSec != lastPreviewOffsetSec) {
+                        long offsetMs = offsetSec * 1000L;
+                        long dragNewPos = Math.max(0, basePositionMs + offsetMs);
+                        long dragDur = player != null ? player.getDuration() : 0;
+                        if (dragDur > 0) dragNewPos = Math.min(dragNewPos, dragDur);
 
-                    updateSeekPreviewText(offsetSec, dragNewPos, dragDur);
-                    if (gestureCallback != null && player != null) {
-                        gestureCallback.updatePlayLoadingIndicator(player.getPlaybackState());
+                        updateSeekPreviewText(offsetSec, dragNewPos, dragDur);
+                        if (gestureCallback != null && player != null) {
+                            gestureCallback.updatePlayLoadingIndicator(player.getPlaybackState());
+                        }
                     }
                     return true;
 
@@ -766,15 +813,12 @@ public class GesturesManager {
         
         // Обновляем текст в toast и показываем с единой анимацией
         updateSpeedToast();
-        if (holdSpeedToast != null) {
-            android.widget.ImageView icon = holdSpeedToast.findViewById(com.example.animelib.R.id.holdSpeedIcon);
-            if (icon != null) {
-                android.view.animation.AlphaAnimation blink = new android.view.animation.AlphaAnimation(1.0f, 0.25f);
-                blink.setDuration(400);
-                blink.setRepeatCount(android.view.animation.Animation.INFINITE);
-                blink.setRepeatMode(android.view.animation.Animation.REVERSE);
-                icon.startAnimation(blink);
-            }
+        if (holdSpeedIconView != null) {
+            android.view.animation.AlphaAnimation blink = new android.view.animation.AlphaAnimation(1.0f, 0.25f);
+            blink.setDuration(400);
+            blink.setRepeatCount(android.view.animation.Animation.INFINITE);
+            blink.setRepeatMode(android.view.animation.Animation.REVERSE);
+            holdSpeedIconView.startAnimation(blink);
         }
         GesturePlaqueAnimationHelper.show(holdSpeedToast);
         
@@ -800,11 +844,8 @@ public class GesturesManager {
         }
         
         // Hide speed toast with unified animation
-        if (holdSpeedToast != null) {
-            android.widget.ImageView icon = holdSpeedToast.findViewById(com.example.animelib.R.id.holdSpeedIcon);
-            if (icon != null) {
-                icon.clearAnimation();
-            }
+        if (holdSpeedIconView != null) {
+            holdSpeedIconView.clearAnimation();
         }
         GesturePlaqueAnimationHelper.hide(holdSpeedToast);
         
@@ -865,37 +906,49 @@ public class GesturesManager {
      * Обновляет отображение скорости в toast
      */
     private void updateSpeedToast() {
-        if (holdSpeedToast != null) {
-            android.widget.TextView tv = holdSpeedToast instanceof android.widget.TextView ?
-                    (android.widget.TextView) holdSpeedToast : holdSpeedToast.findViewById(com.example.animelib.R.id.holdSpeedToast);
-            if (tv != null) {
-                @SuppressLint("DefaultLocale")
-                String speedText = String.format(Locale.US, "%.1f", currentSpeedMultiplier) + "x";
-                tv.setText(speedText);
-            }
+        if (holdSpeedToastTextView != null) {
+            @SuppressLint("DefaultLocale")
+            String speedText = String.format(Locale.US, "%.1f", currentSpeedMultiplier) + "x";
+            holdSpeedToastTextView.setText(speedText);
         }
     }
 
     private void updateSeekPreviewText(long offsetSec, long currentPosMs, long totalDurationMs) {
         if (seekPreviewText == null) return;
 
-        android.widget.TextView tvOffset = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewOffset);
-        android.widget.TextView tvTime = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewTime);
-        android.widget.TextView tvDuration = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewDuration);
-        android.widget.ImageView icon = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewIcon);
+        long posSec = Math.max(0L, currentPosMs) / 1000L;
+        long durSec = Math.max(0L, totalDurationMs) / 1000L;
 
-        String offsetStr = (offsetSec >= 0 ? "+" : "") + offsetSec + " сек";
-        String currentFormatted = com.example.animelib.api.ApiService.formatTimecode(currentPosMs);
-        String durationFormatted = com.example.animelib.api.ApiService.formatTimecode(totalDurationMs);
+        boolean offsetChanged = (offsetSec != lastPreviewOffsetSec);
+        boolean posChanged = (posSec != lastPreviewPosSec);
+        boolean durChanged = (durSec != lastPreviewDurSec);
+        if (!offsetChanged && !posChanged && !durChanged) {
+            return;
+        }
 
-        if (tvOffset != null && tvTime != null && tvDuration != null) {
-            tvOffset.setText(offsetStr);
-            tvTime.setText(currentFormatted);
-            tvDuration.setText(" / " + durationFormatted);
-            if (icon != null) {
-                icon.setRotation(offsetSec >= 0 ? 0f : 180f);
+        lastPreviewOffsetSec = offsetSec;
+        lastPreviewPosSec = posSec;
+        lastPreviewDurSec = durSec;
+
+        if (seekPreviewOffsetView != null && seekPreviewTimeView != null && seekPreviewDurationView != null) {
+            if (offsetChanged) {
+                seekPreviewOffsetView.setText((offsetSec >= 0 ? "+" : "") + offsetSec + " сек");
+                if (seekPreviewIconView != null) {
+                    float targetRotation = offsetSec >= 0 ? 0f : 180f;
+                    if (seekPreviewIconView.getRotation() != targetRotation) {
+                        seekPreviewIconView.setRotation(targetRotation);
+                    }
+                }
+            }
+            if (posChanged) {
+                seekPreviewTimeView.setText(com.example.animelib.api.ApiService.formatTimecode(currentPosMs));
+            }
+            if (durChanged) {
+                seekPreviewDurationView.setText(" / " + com.example.animelib.api.ApiService.formatTimecode(totalDurationMs));
             }
         } else if (seekPreviewText instanceof android.widget.TextView) {
+            String currentFormatted = com.example.animelib.api.ApiService.formatTimecode(currentPosMs);
+            String durationFormatted = com.example.animelib.api.ApiService.formatTimecode(totalDurationMs);
             String previewText = (offsetSec >= 0 ? "+" : "") + offsetSec + " [" + currentFormatted + " / " + durationFormatted + "]";
             ((android.widget.TextView) seekPreviewText).setText(previewText);
         }
@@ -1223,20 +1276,15 @@ public class GesturesManager {
             int padV = (int) ((isPortrait ? 4 : 9) * density);
             seekPreviewText.setPadding(padH, padV, padH, padV);
 
-            android.widget.TextView tvOffset = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewOffset);
-            android.widget.TextView tvTime = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewTime);
-            android.widget.TextView tvDuration = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewDuration);
-            android.widget.ImageView icon = seekPreviewText.findViewById(com.example.animelib.R.id.seekPreviewIcon);
-
-            if (tvOffset != null) tvOffset.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 12f : 15f);
-            if (tvTime != null) tvTime.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 12f : 15f);
-            if (tvDuration != null) tvDuration.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 11f : 14f);
-            if (icon != null) {
-                android.view.ViewGroup.LayoutParams iconLp = icon.getLayoutParams();
+            if (seekPreviewOffsetView != null) seekPreviewOffsetView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 12f : 15f);
+            if (seekPreviewTimeView != null) seekPreviewTimeView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 12f : 15f);
+            if (seekPreviewDurationView != null) seekPreviewDurationView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 11f : 14f);
+            if (seekPreviewIconView != null) {
+                android.view.ViewGroup.LayoutParams iconLp = seekPreviewIconView.getLayoutParams();
                 int iconPx = (int) ((isPortrait ? 14 : 18) * density);
                 iconLp.width = iconPx;
                 iconLp.height = iconPx;
-                icon.setLayoutParams(iconLp);
+                seekPreviewIconView.setLayoutParams(iconLp);
             }
 
             if (seekPreviewText instanceof android.widget.TextView) {
@@ -1255,16 +1303,13 @@ public class GesturesManager {
             int padV = (int) ((isPortrait ? 4 : 8) * density);
             holdSpeedToast.setPadding(padH, padV, padH, padV);
 
-            android.widget.TextView tvToast = holdSpeedToast.findViewById(com.example.animelib.R.id.holdSpeedToast);
-            android.widget.ImageView icon = holdSpeedToast.findViewById(com.example.animelib.R.id.holdSpeedIcon);
-
-            if (tvToast != null) tvToast.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 13f : 15f);
-            if (icon != null) {
-                android.view.ViewGroup.LayoutParams iconLp = icon.getLayoutParams();
+            if (holdSpeedToastTextView != null) holdSpeedToastTextView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, isPortrait ? 13f : 15f);
+            if (holdSpeedIconView != null) {
+                android.view.ViewGroup.LayoutParams iconLp = holdSpeedIconView.getLayoutParams();
                 int iconPx = (int) ((isPortrait ? 15 : 20) * density);
                 iconLp.width = iconPx;
                 iconLp.height = iconPx;
-                icon.setLayoutParams(iconLp);
+                holdSpeedIconView.setLayoutParams(iconLp);
             }
 
             if (holdSpeedToast instanceof android.widget.TextView) {
@@ -1287,10 +1332,12 @@ public class GesturesManager {
     
     public void setHoldSpeedToast(View holdSpeedToast) {
         this.holdSpeedToast = holdSpeedToast;
+        cacheHoldSpeedViews();
     }
     
     public void setSeekPreviewText(View seekPreviewText) {
         this.seekPreviewText = seekPreviewText;
+        cacheSeekPreviewViews();
     }
     
     /**
@@ -1311,11 +1358,19 @@ public class GesturesManager {
         playerView = null;
         player = null;
         holdSpeedToast = null;
+        holdSpeedToastTextView = null;
+        holdSpeedIconView = null;
+        seekPreviewText = null;
+        seekPreviewOffsetView = null;
+        seekPreviewTimeView = null;
+        seekPreviewDurationView = null;
+        seekPreviewIconView = null;
         skipIndicatorLeft = null;
         skipIndicatorRight = null;
         skipTextLeft = null;
         skipTextRight = null;
         gestureCallback = null;
+        resetSeekPreviewCache();
         
         Log.d(TAG, "GesturesManager cleaned up");
     }

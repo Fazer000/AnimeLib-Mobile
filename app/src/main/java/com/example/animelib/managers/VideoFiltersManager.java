@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
+import android.view.TextureView;
 import android.view.View;
 
 public class VideoFiltersManager {
@@ -18,8 +19,6 @@ public class VideoFiltersManager {
     private float saturation = 100f;  // 0 to 200 (default 100)
     private float gamma = 1.0f;       // 0.5 to 2.0 (default 1.0)
     private float hue = 0f;           // -180 to +180 (default 0)
-
-    private final Paint filterPaint = new Paint();
 
     public VideoFiltersManager(Context context, View targetView) {
         this.context = context;
@@ -38,18 +37,32 @@ public class VideoFiltersManager {
     public void applyFilters() {
         if (targetView == null) return;
 
-        // Ensure root player view (and its controller UI) never holds a layer filter
+        // Ensure root player view and exo_content_frame never hold an offscreen FBO layer
+        // when we can apply the color filter directly to the video TextureView.
+        View contentFrame = null;
         if (targetView instanceof androidx.media3.ui.PlayerView) {
-            targetView.setLayerType(View.LAYER_TYPE_NONE, null);
+            androidx.media3.ui.PlayerView pv = (androidx.media3.ui.PlayerView) targetView;
+            if (pv.getLayerType() != View.LAYER_TYPE_NONE) {
+                pv.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
+            contentFrame = pv.findViewById(androidx.media3.ui.R.id.exo_content_frame);
         }
 
         View actualTarget = getActualTargetView();
         if (actualTarget == null) return;
 
+        if (contentFrame != null && actualTarget != contentFrame && contentFrame.getLayerType() != View.LAYER_TYPE_NONE) {
+            contentFrame.setLayerType(View.LAYER_TYPE_NONE, null);
+        }
+
         boolean isDefault = (brightness == 0f && contrast == 100f && saturation == 100f && gamma == 1.0f && hue == 0f);
 
         if (isDefault) {
-            actualTarget.setLayerType(View.LAYER_TYPE_NONE, null);
+            if (actualTarget instanceof TextureView) {
+                ((TextureView) actualTarget).setLayerPaint(null);
+            } else if (actualTarget.getLayerType() != View.LAYER_TYPE_NONE) {
+                actualTarget.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
             return;
         }
 
@@ -81,16 +94,26 @@ public class VideoFiltersManager {
             cm.postConcat(hueCm);
         }
 
-        ColorMatrixColorFilter filter = new ColorMatrixColorFilter(cm);
-        filterPaint.setColorFilter(filter);
+        // New Paint instance per update ensures TextureView.setLayerPaint() (which compares by reference)
+        // always detects the updated ColorMatrixColorFilter and applies it directly in its single GPU draw pass.
+        Paint paint = new Paint();
+        paint.setColorFilter(new ColorMatrixColorFilter(cm));
 
-        actualTarget.setLayerType(View.LAYER_TYPE_HARDWARE, filterPaint);
+        if (actualTarget instanceof TextureView) {
+            ((TextureView) actualTarget).setLayerPaint(paint);
+        } else {
+            actualTarget.setLayerType(View.LAYER_TYPE_HARDWARE, paint);
+        }
     }
 
     private View getActualTargetView() {
         if (targetView == null) return null;
         if (targetView instanceof androidx.media3.ui.PlayerView) {
             androidx.media3.ui.PlayerView pv = (androidx.media3.ui.PlayerView) targetView;
+            View videoSurface = pv.getVideoSurfaceView();
+            if (videoSurface instanceof TextureView) {
+                return videoSurface;
+            }
             View contentFrame = pv.findViewById(androidx.media3.ui.R.id.exo_content_frame);
             if (contentFrame != null) {
                 return contentFrame;
