@@ -593,6 +593,7 @@ public final class AssScript {
         public final boolean hasVectorDrawing;
         public final boolean hasTextContent;
         public final boolean hasAnimations;
+        public final boolean hasStyleTransforms;
 
         public AssEvent(int eventIndex,
                         int layer,
@@ -667,6 +668,7 @@ public final class AssScript {
 
             boolean vec = false;
             boolean txt = false;
+            boolean styleTransforms = false;
             boolean anim = hasMove || fadeInMs > 0 || fadeOutMs > 0 || hasComplexFade;
             for (int i = 0; i < segments.size(); i++) {
                 AssSegment seg = segments.get(i);
@@ -675,11 +677,62 @@ public final class AssScript {
                 } else if (seg.content != null && !seg.content.isEmpty()) {
                     txt = true;
                 }
-                if (seg.transforms != null && !seg.transforms.isEmpty()) anim = true;
+                if (seg.transforms != null && !seg.transforms.isEmpty()) {
+                    anim = true;
+                    styleTransforms = true;
+                }
             }
             this.hasVectorDrawing = vec;
             this.hasTextContent = txt;
             this.hasAnimations = anim;
+            this.hasStyleTransforms = styleTransforms;
+        }
+
+        /**
+         * Returns true only when an animated property (\fad, \fade, \move, or \t) is actively
+         * changing at {@code positionMs}, avoiding 60/120Hz redraws during static plateaus.
+         */
+        public boolean isAnimatingAt(long positionMs) {
+            if (!hasAnimations) return false;
+            long rel = positionMs - startMs;
+            long dur = getDurationMs();
+
+            if (hasComplexFade) {
+                if ((fadeT2 > fadeT1 && rel >= fadeT1 && rel <= fadeT2)
+                        || (fadeT4 > fadeT3 && rel >= fadeT3 && rel <= fadeT4)) {
+                    return true;
+                }
+            } else {
+                if ((fadeInMs > 0 && rel <= fadeInMs)
+                        || (fadeOutMs > 0 && rel >= dur - fadeOutMs)) {
+                    return true;
+                }
+            }
+
+            if (hasMove) {
+                long t1 = moveT1Ms >= 0 ? moveT1Ms : 0L;
+                long t2 = moveT2Ms > 0 ? moveT2Ms : dur;
+                if (t2 > t1 && rel >= t1 && rel <= t2) {
+                    return true;
+                }
+            }
+
+            if (hasStyleTransforms) {
+                for (int i = 0; i < segments.size(); i++) {
+                    List<AssTransform> transforms = segments.get(i).transforms;
+                    if (transforms == null) continue;
+                    for (int j = 0; j < transforms.size(); j++) {
+                        AssTransform tr = transforms.get(j);
+                        long t1 = tr.t1Ms >= 0 ? tr.t1Ms : 0L;
+                        long t2 = tr.t2Ms >= 0 ? tr.t2Ms : dur;
+                        if (t2 > t1 && rel >= t1 && rel <= t2) {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         public boolean isExplicitlyPositioned() {

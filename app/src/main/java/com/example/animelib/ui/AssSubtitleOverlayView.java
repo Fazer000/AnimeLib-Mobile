@@ -52,6 +52,17 @@ public class AssSubtitleOverlayView extends View {
     private final List<AssScript.AssEvent> previousActiveEvents = new ArrayList<>();
     private final List<RectF> occupiedBoxes = new ArrayList<>();
     private final Map<Integer, RectF> placedRectsByEventIndex = new HashMap<>();
+    private final Map<Integer, TextBlockLayout> reusableTextLayouts = new HashMap<>();
+    private final List<AssScript.AssEvent> reusableUnpositionedTextEvents = new ArrayList<>();
+    private final List<RectF> rectPool = new ArrayList<>();
+    private final List<PreparedVectorSegment> reusablePreparedVectors = new ArrayList<>();
+    private final LruCache<Integer, TextBlockLayout> staticLayoutCache = new LruCache<>(64);
+    private float cachedLayoutPlayResX = Float.NaN;
+    private float cachedLayoutSx = Float.NaN;
+    private float cachedLayoutSy = Float.NaN;
+    private boolean hadActiveAnimationLastDraw = false;
+    private static final TextBlockLayout EMPTY_LAYOUT_SENTINEL = new TextBlockLayout();
+
     private final LruCache<Typeface, Float> fontMetricRatioCache = new LruCache<>(32);
     private final LruCache<Integer, BlurMaskFilter> blurFilterCache = new LruCache<>(64);
 
@@ -111,6 +122,7 @@ public class AssSubtitleOverlayView extends View {
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        PlayerBackdropBlurManager.applyVrrNoPreference(this);
 
         vectorFillPaint.setStyle(Paint.Style.FILL);
         vectorStrokePaint.setStyle(Paint.Style.STROKE);
@@ -136,6 +148,8 @@ public class AssSubtitleOverlayView extends View {
         this.script = script;
         previousActiveEvents.clear();
         activeEvents.clear();
+        staticLayoutCache.evictAll();
+        hadActiveAnimationLastDraw = false;
         if (script == null || script.isEmpty()) {
             stopRenderLoop();
             invalidate();
@@ -229,18 +243,20 @@ public class AssSubtitleOverlayView extends View {
 
         s.getActiveEvents(positionMs, activeEvents);
 
-        boolean hasAnimatedEvent = false;
+        boolean isAnimatingNow = false;
         for (int i = 0; i < activeEvents.size(); i++) {
-            if (activeEvents.get(i).hasAnimations) {
-                hasAnimatedEvent = true;
+            if (activeEvents.get(i).isAnimatingAt(positionMs)) {
+                isAnimatingNow = true;
                 break;
             }
         }
 
         boolean eventsChanged = forceInvalidate || !sameEventList(activeEvents, previousActiveEvents);
-        if (eventsChanged || hasAnimatedEvent) {
+        // Перерисовываем при смене списка, во время активной фазы анимации или на 1 финальном кадре после её завершения
+        if (eventsChanged || isAnimatingNow || hadActiveAnimationLastDraw) {
             previousActiveEvents.clear();
             previousActiveEvents.addAll(activeEvents);
+            hadActiveAnimationLastDraw = isAnimatingNow;
             invalidate();
         }
     }
@@ -276,19 +292,44 @@ public class AssSubtitleOverlayView extends View {
 
         long posMs = currentPositionMs;
 
-        // Pre-layout text events and resolve non-overlapping positions for all unpositioned events
-        Map<Integer, TextBlockLayout> textLayouts = new HashMap<>();
-        List<AssScript.AssEvent> unpositionedTextEvents = new ArrayList<>();
+        // Сбрасываем кэш вёрстки только при изменении геометрии/масштаба
+        if (Float.isNaN(cachedLayoutPlayResX)
+                || Math.abs(playResX - cachedLayoutPlayResX) > 0.01f
+                || Math.abs(sx - cachedLayoutSx) > 1e-4f
+                || Math.abs(sy - cachedLayoutSy) > 1e-4f) {
+            staticLayoutCache.evictAll();
+            cachedLayoutPlayResX = playResX;
+            cachedLayoutSx = sx;
+            cachedLayoutSy = sy;
+        }
+
+        // Pre-layout text events (с кэшированием для всех реплик без \t-трансформаций)
+        reusableTextLayouts.clear();
+        reusableUnpositionedTextEvents.clear();
 
         for (int i = 0; i < activeEvents.size(); i++) {
             AssScript.AssEvent ev = activeEvents.get(i);
             boolean isPureVector = ev.hasVectorDrawing && !ev.hasTextContent;
             if (!isPureVector) {
-                TextBlockLayout layout = layoutTextEvent(ev, posMs, playResX, sx, sy);
+                TextBlockLayout layout;
+                if (!ev.hasStyleTransforms) {
+                    layout = staticLayoutCache.get(ev.eventIndex);
+                    if (layout == null) {
+                        TextBlockLayout computed = layoutTextEvent(ev, posMs, playResX, sx, sy);
+                        layout = (computed != null) ? computed : EMPTY_LAYOUT_SENTINEL;
+                        staticLayoutCache.put(ev.eventIndex, layout);
+                    }
+                    if (layout == EMPTY_LAYOUT_SENTINEL) {
+                        layout = null;
+                    }
+                } else {
+                    layout = layoutTextEvent(ev, posMs, playResX, sx, sy);
+                }
+
                 if (layout != null && !layout.lines.isEmpty()) {
-                    textLayouts.put(ev.eventIndex, layout);
+                    reusableTextLayouts.put(ev.eventIndex, layout);
                     if (!ev.isExplicitlyPositioned()) {
-                        unpositionedTextEvents.add(ev);
+                        reusableUnpositionedTextEvents.add(ev);
                     }
                 }
             }
@@ -297,27 +338,26 @@ public class AssSubtitleOverlayView extends View {
         // Compute collision-free bounding boxes in ASS collision order (Normal: older stays put, newer stacks)
         occupiedBoxes.clear();
         placedRectsByEventIndex.clear();
-        if (!unpositionedTextEvents.isEmpty()) {
+        if (!reusableUnpositionedTextEvents.isEmpty()) {
             if (s.reverseCollisions) {
-                unpositionedTextEvents.sort((a, b) -> {
-                    int cmp = Long.compare(b.startMs, a.startMs);
-                    return cmp != 0 ? cmp : Integer.compare(b.eventIndex, a.eventIndex);
-                });
+                reusableUnpositionedTextEvents.sort(REVERSE_COLLISION_ORDER_COMPARATOR);
             } else {
-                unpositionedTextEvents.sort(COLLISION_ORDER_COMPARATOR);
+                reusableUnpositionedTextEvents.sort(COLLISION_ORDER_COMPARATOR);
             }
 
             float vGap = Math.max(4f, 6f * sy);
             float hPad = Math.max(2f, 4f * sx);
 
-            for (int i = 0; i < unpositionedTextEvents.size(); i++) {
-                AssScript.AssEvent ev = unpositionedTextEvents.get(i);
-                TextBlockLayout layout = textLayouts.get(ev.eventIndex);
+            int poolIdx = 0;
+            for (int i = 0; i < reusableUnpositionedTextEvents.size(); i++) {
+                AssScript.AssEvent ev = reusableUnpositionedTextEvents.get(i);
+                TextBlockLayout layout = reusableTextLayouts.get(ev.eventIndex);
                 if (layout == null) continue;
 
-                RectF box = computeUnpositionedBox(ev, layout, viewW, viewH, sx, sy);
+                RectF box = acquirePooledRect(poolIdx++);
+                computeUnpositionedBox(ev, layout, viewW, viewH, sx, sy, box);
                 resolveCollision(box, ev.alignment, occupiedBoxes, viewH, vGap, hPad);
-                occupiedBoxes.add(new RectF(box));
+                occupiedBoxes.add(box);
                 placedRectsByEventIndex.put(ev.eventIndex, box);
             }
         }
@@ -335,7 +375,7 @@ public class AssSubtitleOverlayView extends View {
             if (isPureVector) {
                 drawVectorEvent(canvas, ev, posMs, fadeFactor, playResX, playResY, sx, sy, borderScaleX, borderScaleY);
             } else {
-                TextBlockLayout layout = textLayouts.get(ev.eventIndex);
+                TextBlockLayout layout = reusableTextLayouts.get(ev.eventIndex);
                 if (layout != null && !layout.lines.isEmpty()) {
                     drawTextEvent(canvas, ev, layout, posMs, fadeFactor, sx, sy, borderScaleX, borderScaleY);
                 }
@@ -345,10 +385,23 @@ public class AssSubtitleOverlayView extends View {
         }
     }
 
+    private RectF acquirePooledRect(int index) {
+        while (rectPool.size() <= index) {
+            rectPool.add(new RectF());
+        }
+        return rectPool.get(index);
+    }
+
     private static final Comparator<AssScript.AssEvent> COLLISION_ORDER_COMPARATOR = (a, b) -> {
         int cmp = Long.compare(a.startMs, b.startMs);
         if (cmp != 0) return cmp;
         return Integer.compare(a.eventIndex, b.eventIndex);
+    };
+
+    private static final Comparator<AssScript.AssEvent> REVERSE_COLLISION_ORDER_COMPARATOR = (a, b) -> {
+        int cmp = Long.compare(b.startMs, a.startMs);
+        if (cmp != 0) return cmp;
+        return Integer.compare(b.eventIndex, a.eventIndex);
     };
 
     private void applyEventClip(Canvas canvas, @Nullable AssScript.AssClip clip, float sx, float sy) {
@@ -434,7 +487,8 @@ public class AssSubtitleOverlayView extends View {
         }
 
         // Prepare all drawing segments on this line to compute accurate combined libass/VSFilter line metrics
-        List<PreparedVectorSegment> prepared = new ArrayList<>(ev.segments.size());
+        List<PreparedVectorSegment> prepared = reusablePreparedVectors;
+        prepared.clear();
         float totalWidth = 0f;
         float maxHeight = 0f;
 
@@ -971,12 +1025,13 @@ public class AssSubtitleOverlayView extends View {
         paint.setStrikeThruText(strikeOut);
     }
 
-    private RectF computeUnpositionedBox(AssScript.AssEvent ev,
-                                         TextBlockLayout layout,
-                                         int viewW,
-                                         int viewH,
-                                         float sx,
-                                         float sy) {
+    private void computeUnpositionedBox(AssScript.AssEvent ev,
+                                        TextBlockLayout layout,
+                                        int viewW,
+                                        int viewH,
+                                        float sx,
+                                        float sy,
+                                        RectF outRect) {
         int an = ev.alignment;
         int xAlign = (an - 1) % 3 + 1;
         int yAlign = (an - 1) / 3 + 1;
@@ -1006,7 +1061,7 @@ public class AssSubtitleOverlayView extends View {
             top = viewH - marginVPx - h;
         }
 
-        return new RectF(left, top, left + w, top + h);
+        outRect.set(left, top, left + w, top + h);
     }
 
     /**

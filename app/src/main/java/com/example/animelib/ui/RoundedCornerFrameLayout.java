@@ -147,21 +147,8 @@ public class RoundedCornerFrameLayout extends FrameLayout {
             this.cornerRadiusPx = newRadius;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 updateClipAndOutline();
-                applyOutlineToChildren(this);
-            }
-            invalidate();
-        }
-    }
-
-    private void applyOutlineToChildren(ViewGroup viewGroup) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return;
-        for (int i = 0; i < viewGroup.getChildCount(); i++) {
-            View child = viewGroup.getChildAt(i);
-            child.setOutlineProvider(outlineProvider);
-            child.setClipToOutline(cornerRadiusPx > 0.5f);
-            child.invalidateOutline();
-            if (child instanceof ViewGroup) {
-                applyOutlineToChildren((ViewGroup) child);
+            } else {
+                invalidate();
             }
         }
     }
@@ -172,7 +159,9 @@ public class RoundedCornerFrameLayout extends FrameLayout {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
-        if (cornerRadiusPx > 0.5f) {
+        // На API 21+ аппаратное скругление полностью выполняется RenderThread через setClipToOutline(true),
+        // без тяжёлого стенсильного canvas.clipPath() на каждом кадре видео.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP && cornerRadiusPx > 0.5f) {
             int saveCount = canvas.save();
             clipPath.reset();
             rectF.set(0, 0, getWidth(), getHeight());

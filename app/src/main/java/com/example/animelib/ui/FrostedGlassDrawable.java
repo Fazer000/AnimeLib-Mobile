@@ -108,8 +108,9 @@ public class FrostedGlassDrawable extends Drawable {
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     @Nullable
-    private BitmapShader fallbackBackdropShader;
-    private long cachedFallbackGeneration = -1L;
+    private final BitmapShader[] fallbackBackdropShaders = new BitmapShader[3];
+    @Nullable
+    private final Bitmap[] fallbackBackdropBitmaps = new Bitmap[3];
 
     @Nullable
     private BitmapShader grainShader;
@@ -173,11 +174,13 @@ public class FrostedGlassDrawable extends Drawable {
     }
 
     public void cleanup() {
-        fallbackBackdropShader = null;
+        for (int i = 0; i < fallbackBackdropShaders.length; i++) {
+            fallbackBackdropShaders[i] = null;
+            fallbackBackdropBitmaps[i] = null;
+        }
         grainShader = null;
         runtimeShaderObj = null;
         cachedAgslFrameGen = -1L;
-        cachedFallbackGeneration = -1L;
         cachedAgslSelectedValid = false;
         agslPaint.setShader(null);
         backdropPaint.setShader(null);
@@ -190,12 +193,19 @@ public class FrostedGlassDrawable extends Drawable {
     boolean hasGeometryChangedOnScreen(float videoX, float videoY, float videoW, float videoH) {
         View host = hostViewRef.get();
         if (host == null) return false;
-        host.getLocationOnScreen(tmpViewLoc);
         computeTotalScale(host, tmpTotalScale);
+        return hasGeometryChangedOnScreen(videoX, videoY, videoW, videoH, tmpTotalScale[0], tmpTotalScale[1]);
+    }
+
+    boolean hasGeometryChangedOnScreen(float videoX, float videoY, float videoW, float videoH,
+                                       float totalScaleX, float totalScaleY) {
+        View host = hostViewRef.get();
+        if (host == null) return false;
+        host.getLocationOnScreen(tmpViewLoc);
         return Math.abs(tmpViewLoc[0] - lastDrawnViewX) >= 1
                 || Math.abs(tmpViewLoc[1] - lastDrawnViewY) >= 1
-                || Math.abs(tmpTotalScale[0] - lastDrawnScaleX) > 0.005f
-                || Math.abs(tmpTotalScale[1] - lastDrawnScaleY) > 0.005f
+                || Math.abs(totalScaleX - lastDrawnScaleX) > 0.005f
+                || Math.abs(totalScaleY - lastDrawnScaleY) > 0.005f
                 || Math.abs(videoX - lastDrawnVideoX) >= 1f
                 || Math.abs(videoY - lastDrawnVideoY) >= 1f
                 || Math.abs(videoW - lastDrawnVideoW) >= 1f
@@ -266,9 +276,16 @@ public class FrostedGlassDrawable extends Drawable {
             }
 
             if (!drewLiveBackdrop) {
-                if (fallbackBackdropShader == null || cachedFallbackGeneration != gen) {
-                    fallbackBackdropShader = new BitmapShader(backdrop, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                    cachedFallbackGeneration = gen;
+                int slot = manager.getFrontCompositeSlotIndex();
+                BitmapShader fallbackShader = null;
+                if (slot >= 0 && slot < fallbackBackdropShaders.length) {
+                    if (fallbackBackdropShaders[slot] == null || fallbackBackdropBitmaps[slot] != backdrop) {
+                        fallbackBackdropShaders[slot] = new BitmapShader(backdrop, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        fallbackBackdropBitmaps[slot] = backdrop;
+                    }
+                    fallbackShader = fallbackBackdropShaders[slot];
+                } else {
+                    fallbackShader = new BitmapShader(backdrop, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
                 }
                 float invScaleX = totalScaleX > 0.01f ? (1f / totalScaleX) : 1f;
                 float invScaleY = totalScaleY > 0.01f ? (1f / totalScaleY) : 1f;
@@ -280,9 +297,9 @@ public class FrostedGlassDrawable extends Drawable {
                 backdropMatrix.reset();
                 backdropMatrix.setScale(sx, sy);
                 backdropMatrix.postTranslate(tx, ty);
-                fallbackBackdropShader.setLocalMatrix(backdropMatrix);
+                fallbackShader.setLocalMatrix(backdropMatrix);
 
-                backdropPaint.setShader(fallbackBackdropShader);
+                backdropPaint.setShader(fallbackShader);
                 backdropPaint.setAlpha(drawableAlpha);
                 canvas.drawRoundRect(boundsRect, radius, radius, backdropPaint);
 

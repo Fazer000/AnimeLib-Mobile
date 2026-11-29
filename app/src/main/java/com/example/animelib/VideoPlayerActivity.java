@@ -530,8 +530,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
                 if (playerUIBinder != null && playerUIBinder.playerContainer != null) {
                     if (playerUIBinder.playerContainer instanceof RoundedCornerFrameLayout) {
                         ((RoundedCornerFrameLayout) playerUIBinder.playerContainer).setCornerRadius(radiusPx);
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         playerUIBinder.playerContainer.invalidateOutline();
                     }
                 }
@@ -1092,6 +1091,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
         );
         if (httpDataSourceFactory != null) {
             ambientLightManager.setDataSourceFactory(httpDataSourceFactory);
+        }
+        if (backdropBlurManager != null) {
+            ambientLightManager.setBackdropBlurManager(backdropBlurManager);
         }
         ambientLightManager.setEnabled(enableAmbientLight);
 

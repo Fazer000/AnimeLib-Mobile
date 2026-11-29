@@ -34,6 +34,7 @@ import androidx.media3.ui.PlayerView;
 import com.example.animelib.R;
 import com.example.animelib.ui.AmbientLightView;
 import com.example.animelib.ui.AmbientVignetteOverlayView;
+import com.example.animelib.ui.PlayerBackdropBlurManager;
 import com.example.animelib.ui.RoundedCornerFrameLayout;
 import com.example.animelib.util.FastBlurUtils;
 
@@ -88,6 +89,8 @@ public class AmbientLightManager {
     private Player.Listener mainPlayerListener;
     private VideoFrameMetadataListener videoFrameMetadataListener;
     private TextureView cachedTextureView;
+    @Nullable
+    private PlayerBackdropBlurManager backdropBlurManager;
     private final View.OnLayoutChangeListener playerLayoutChangeListener;
 
     // Покадровая синхронизация с VideoFrameMetadataListener + SurfaceTexture + Choreographer
@@ -220,6 +223,10 @@ public class AmbientLightManager {
 
     public void setDataSourceFactory(DataSource.Factory dataSourceFactory) {
         // Поддерживается для обратной совместимости вызовов из VideoPlayerActivity
+    }
+
+    public void setBackdropBlurManager(@Nullable PlayerBackdropBlurManager backdropBlurManager) {
+        this.backdropBlurManager = backdropBlurManager;
     }
 
     public void setPlayer(@Nullable ExoPlayer mainPlayer) {
@@ -393,15 +400,29 @@ public class AmbientLightManager {
         }
 
         try {
-            if (sampleBitmap == null || sampleBitmap.isRecycled()) {
-                sampleBitmap = Bitmap.createBitmap(SAMPLE_WIDTH, SAMPLE_HEIGHT, Bitmap.Config.ARGB_8888);
+            long postTs;
+            boolean usedSharedCapture = false;
+            PlayerBackdropBlurManager blurMgr = this.backdropBlurManager;
+            if (blurMgr != null && blurMgr.isActivelySampling()) {
+                long sharedTs = blurMgr.tryAcquireSharedFrameForAmbient(tv, st, preTs, mustCapture, rawPixels);
+                if (sharedTs != Long.MIN_VALUE) {
+                    postTs = sharedTs;
+                    usedSharedCapture = true;
+                } else {
+                    postTs = 0L;
+                }
+            } else {
+                postTs = 0L;
             }
 
-            // TextureView.getBitmap() вызывает applyUpdate() -> обновляет текстуру до актуального кадра N
-            // и копирует микро-сэмпл 36x20 (~0.2 мс).
-            tv.getBitmap(sampleBitmap);
-
-            long postTs = (st != null) ? st.getTimestamp() : 0L;
+            if (!usedSharedCapture) {
+                if (sampleBitmap == null || sampleBitmap.isRecycled()) {
+                    sampleBitmap = Bitmap.createBitmap(SAMPLE_WIDTH, SAMPLE_HEIGHT, Bitmap.Config.ARGB_8888);
+                }
+                // TextureView.getBitmap() обновляет текстуру до актуального кадра N и копирует микро-сэмпл 48x27
+                tv.getBitmap(sampleBitmap);
+                postTs = (st != null) ? st.getTimestamp() : 0L;
+            }
 
             // Если ExoPlayer только что уведомил о кадре N, но MediaCodec ещё не положил его в SurfaceTexture
             // на этом VSYNC — TextureView тоже покажет кадр N-1; ждём до 2 VSYNC для точного совпадения.
@@ -423,7 +444,9 @@ public class AmbientLightManager {
             float deltaMs = (lastUpdateUptimeMs > 0L) ? (float) (nowMs - lastUpdateUptimeMs) : 41.67f;
             lastUpdateUptimeMs = nowMs;
 
-            sampleBitmap.getPixels(rawPixels, 0, SAMPLE_WIDTH, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
+            if (!usedSharedCapture) {
+                sampleBitmap.getPixels(rawPixels, 0, SAMPLE_WIDTH, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
+            }
             fastBlurUtils.buildEdgeGlowField(rawPixels, uiGlowPixels, deltaMs);
             ambientLightView.updateSamplePixels(
                     uiGlowPixels,
@@ -814,6 +837,7 @@ public class AmbientLightManager {
 
     public void cleanup() {
         isReleased = true;
+        backdropBlurManager = null;
         mainHandler.removeCallbacksAndMessages(null);
         releaseAmbientPlayer();
         if (mainPlayerView != null && playerLayoutChangeListener != null) {

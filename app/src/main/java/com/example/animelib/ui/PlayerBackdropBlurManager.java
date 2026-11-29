@@ -13,6 +13,7 @@ import android.graphics.SurfaceTexture;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
+import android.os.Process;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.TextureView;
@@ -32,19 +33,20 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Централизованный высокопроизводительный движок активного матового стекла
  * (зернистое размытие реального видеопотока в реальном времени) для HUD-элементов плеера.
  *
  * Архитектура оптимизации:
- * 1. Единый общий буфер захвата 128x72 (~36 КБ) и композитный буфер 192x108 с единым
- *    общим BitmapShader на весь плеер — один TextureView.getBitmap() и один O(1) сепарабельный
- *    блюр для всех плашек сразу, 0 лишних аллокаций шейдеров в FrostedGlassDrawable.
- * 2. Полная заморозка GPU readback и перекомпозиции во время вертикального драга панели эпизодов
- *    и горизонтального скролла карусели (0 мс на UI-потоке во время жеста).
- * 3. Корректная работа с Android 15+ ARR/VRR (NO_PREFERENCE в простое, HIGH при жестах),
- *    исключающая снижение герцовки окна до 24/30 Гц.
+ * 1. Единый общий захват кадра 128x72 (~36 КБ), разделяемый с AmbientLightManager по SurfaceTexture
+ *    timestamp (максимум 1 GPU->CPU readback на видеокадр вместо 2).
+ * 2. Кэшированный 3-слотовый кольцевой буфер 192x108 с предсозданными BitmapShader (0 аллокаций шейдеров).
+ * 3. CPU box-blur и темпоральная стабилизация вынесены на выделенный фоновый поток (UI-поток свободен).
+ * 4. Единый проход по иерархии родителей на каждый VSYNC вместо 3 отдельных обходов.
+ * 5. Корректная работа с Android 15+ ARR/VRR (NO_PREFERENCE в простое, HIGH при жестах).
  */
 public class PlayerBackdropBlurManager {
 
@@ -59,6 +61,28 @@ public class PlayerBackdropBlurManager {
     private static final int BLUR_INV_DIV = 13108; // ceil(65536 / 5) -> exact [0..255]
     private static final int GRAIN_SIZE = 128;
     private static final long MIN_CAPTURE_INTERVAL_MS = 42L; // ~24 FPS (matches 23.976 FPS anime)
+    private static final long SHARED_CAPTURE_FRESH_WINDOW_MS = 14L;
+
+    // Флаги состояния host View (результат единого прохода по родителям)
+    private static final int HOST_STATE_INVISIBLE = 0;
+    private static final int HOST_STATE_VISIBLE_HW_LAYER = 1;
+    private static final int HOST_STATE_VISIBLE_ACTIVE = 2;
+
+    // Предвычисленные координаты для быстрого 2x2 даунсэмплинга 128x72 -> 48x27 (общий кадр для AmbientLight)
+    private static final int AMBIENT_W = 48;
+    private static final int AMBIENT_H = 27;
+    private static final int[] AMBIENT_SRC_X = new int[AMBIENT_W];
+    private static final int[] AMBIENT_SRC_Y = new int[AMBIENT_H];
+    static {
+        for (int x = 0; x < AMBIENT_W; x++) {
+            int sx = (int) (((x + 0.5f) * BLUR_WIDTH) / AMBIENT_W) - 1;
+            AMBIENT_SRC_X[x] = Math.max(0, Math.min(BLUR_WIDTH - 2, sx));
+        }
+        for (int y = 0; y < AMBIENT_H; y++) {
+            int sy = (int) (((y + 0.5f) * BLUR_HEIGHT) / AMBIENT_H) - 1;
+            AMBIENT_SRC_Y[y] = Math.max(0, Math.min(BLUR_HEIGHT - 2, sy));
+        }
+    }
 
     private static volatile Bitmap sSharedGrainBitmap;
 
@@ -73,18 +97,46 @@ public class PlayerBackdropBlurManager {
     private Bitmap blurredBitmap;
     private final Bitmap[] compositeBitmaps = new Bitmap[COMPOSITE_RING_SIZE];
     private final Canvas[] compositeCanvases = new Canvas[COMPOSITE_RING_SIZE];
+    private final BitmapShader[] compositeShaders = new BitmapShader[COMPOSITE_RING_SIZE];
     private int frontCompositeIndex = 0;
     @Nullable
     private BitmapShader sharedCompositeShader;
     private final Paint compositeVideoPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF tmpVideoDstRect = new RectF();
-    private final int[] bufA;
-    private final int[] bufB;
-    private final int[] stabilizedPixels;
-    private boolean hasStabilizedPixels = false;
+
+    // Буферы UI-потока (захват и синхронный первый кадр)
+    private final int[] uiRawPixels;
+    private final int[] uiSyncBufB;
+    private final int[] uiUploadPixels;
+
+    // Фоновый поток размытия + double-buffered обмен с UI-потоком без гонок
+    private final Object blurLock = new Object();
+    private final int[] pendingRawPixels;
+    private final int[] workerBufA;
+    private final int[] workerBufB;
+    private final int[] workerStabilized;
+    private final int[] completedBlurPixels;
+    private boolean hasPendingBlurWork = false;
+    private boolean blurWorkerScheduled = false;
+    private boolean hasCompletedBlur = false;
+    private boolean workerHasStabilized = false;
+    private int blurResetGen = 0;
+    private int pendingWorkGen = 0;
+    private int completedBlurGen = -1;
+    private boolean pendingSnapImmediate = false;
+    private final ExecutorService blurExecutor;
+    private final Runnable blurWorkerRunnable;
+
+    // Общий кэш сырого кадра 128x72 для разделения с AmbientLightManager (1 readback на кадр)
+    private long sharedRawSurfaceTs = Long.MIN_VALUE;
+    private long sharedRawCaptureUptimeMs = 0L;
+    private boolean hasSharedRawPixels = false;
 
     private final List<WeakReference<FrostedGlassDrawable>> targets = new ArrayList<>();
     private final ArrayList<FrostedGlassDrawable> reusableVisibleTargets = new ArrayList<>(16);
+    private final float[] reusableTargetScalesX = new float[64];
+    private final float[] reusableTargetScalesY = new float[64];
+    private final float[] tmpHostScale = new float[2];
     private final int[] tmpVideoLoc = new int[2];
 
     private TextureView cachedTextureView;
@@ -149,10 +201,17 @@ public class PlayerBackdropBlurManager {
                     it.remove();
                     continue;
                 }
-                if (isViewEffectivelyVisible(host)) {
+                // Единый проход по цепочке родителей: видимость + HW layer + итоговый scale
+                int state = inspectHostViewState(host, tmpHostScale);
+                if (state != HOST_STATE_INVISIBLE) {
                     anyVisible = true;
-                    if (!hasHardwareLayerInChain(host)) {
+                    if (state == HOST_STATE_VISIBLE_ACTIVE) {
+                        int idx = reusableVisibleTargets.size();
                         reusableVisibleTargets.add(drawable);
+                        if (idx < reusableTargetScalesX.length) {
+                            reusableTargetScalesX[idx] = tmpHostScale[0];
+                            reusableTargetScalesY[idx] = tmpHostScale[1];
+                        }
                     }
                 }
             }
@@ -165,15 +224,27 @@ public class PlayerBackdropBlurManager {
 
             if (!reusableVisibleTargets.isEmpty()) {
                 updateVideoBounds();
-                boolean videoUpdated = captureAndBlurIfNeeded(false);
+                boolean blurReady = consumeCompletedBlurIfReady();
+                boolean syncCaptured = captureAndBlurIfNeeded(false);
+                boolean videoUpdated = blurReady || syncCaptured;
                 boolean compositeUpdated = composeUnifiedBackdropIfNeeded(videoUpdated);
 
                 for (int i = 0, size = reusableVisibleTargets.size(); i < size; i++) {
                     FrostedGlassDrawable drawable = reusableVisibleTargets.get(i);
                     View host = drawable.getHostView();
-                    if (host != null && (compositeUpdated || drawable.hasGeometryChangedOnScreen(
-                            backdropScreenX, backdropScreenY, backdropScreenW, backdropScreenH))) {
-                        host.invalidate();
+                    if (host != null) {
+                        if (compositeUpdated) {
+                            host.invalidate();
+                        } else if (i < reusableTargetScalesX.length) {
+                            if (drawable.hasGeometryChangedOnScreen(
+                                    backdropScreenX, backdropScreenY, backdropScreenW, backdropScreenH,
+                                    reusableTargetScalesX[i], reusableTargetScalesY[i])) {
+                                host.invalidate();
+                            }
+                        } else if (drawable.hasGeometryChangedOnScreen(
+                                backdropScreenX, backdropScreenY, backdropScreenW, backdropScreenH)) {
+                            host.invalidate();
+                        }
                     }
                 }
                 reusableVisibleTargets.clear();
@@ -189,15 +260,33 @@ public class PlayerBackdropBlurManager {
         this.density = context.getResources().getDisplayMetrics().density;
 
         int pixelCount = BLUR_WIDTH * BLUR_HEIGHT;
-        this.bufA = new int[pixelCount];
-        this.bufB = new int[pixelCount];
-        this.stabilizedPixels = new int[pixelCount];
+        this.uiRawPixels = new int[pixelCount];
+        this.uiSyncBufB = new int[pixelCount];
+        this.uiUploadPixels = new int[pixelCount];
+        this.pendingRawPixels = new int[pixelCount];
+        this.workerBufA = new int[pixelCount];
+        this.workerBufB = new int[pixelCount];
+        this.workerStabilized = new int[pixelCount];
+        this.completedBlurPixels = new int[pixelCount];
+
         this.sampleBitmap = Bitmap.createBitmap(BLUR_WIDTH, BLUR_HEIGHT, Bitmap.Config.ARGB_8888);
         this.blurredBitmap = Bitmap.createBitmap(BLUR_WIDTH, BLUR_HEIGHT, Bitmap.Config.ARGB_8888);
         for (int i = 0; i < COMPOSITE_RING_SIZE; i++) {
             this.compositeBitmaps[i] = Bitmap.createBitmap(COMPOSITE_WIDTH, COMPOSITE_HEIGHT, Bitmap.Config.ARGB_8888);
             this.compositeCanvases[i] = new Canvas(this.compositeBitmaps[i]);
+            this.compositeShaders[i] = new BitmapShader(this.compositeBitmaps[i], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         }
+
+        this.blurExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(() -> {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY);
+                r.run();
+            }, "BackdropBlurWorker");
+            t.setDaemon(true);
+            return t;
+        });
+        this.blurWorkerRunnable = this::runBlurWorkerLoop;
+
         ensureSharedGrainBitmap();
     }
 
@@ -457,10 +546,22 @@ public class PlayerBackdropBlurManager {
         Choreographer.getInstance().postFrameCallback(frameCallback);
     }
 
+    private void resetBlurStabilization() {
+        synchronized (blurLock) {
+            blurResetGen++;
+            workerHasStabilized = false;
+            hasCompletedBlur = false;
+            hasPendingBlurWork = false;
+            pendingSnapImmediate = true;
+        }
+        hasSharedRawPixels = false;
+        sharedRawSurfaceTs = Long.MIN_VALUE;
+    }
+
     public void requestImmediateRefresh() {
         if (isReleased) return;
         forceNextCapture = true;
-        hasStabilizedPixels = false;
+        resetBlurStabilization();
         lastComposedAmbientGen = -1L;
         updateVideoBounds();
         if (!isPaused) {
@@ -475,7 +576,7 @@ public class PlayerBackdropBlurManager {
         if (isReleased) return;
         cachedTextureView = null;
         forceNextCapture = true;
-        hasStabilizedPixels = false;
+        resetBlurStabilization();
         lastComposedAmbientGen = -1L;
         videoScreenW = 0f;
         videoScreenH = 0f;
@@ -486,6 +587,7 @@ public class PlayerBackdropBlurManager {
 
     public void onPause() {
         isPaused = true;
+        hasSharedRawPixels = false;
         if (isLoopRunning) {
             Choreographer.getInstance().removeFrameCallback(frameCallback);
             isLoopRunning = false;
@@ -496,7 +598,7 @@ public class PlayerBackdropBlurManager {
         if (isReleased) return;
         isPaused = false;
         forceNextCapture = true;
-        hasStabilizedPixels = false;
+        resetBlurStabilization();
         invalidateVisibleTargets();
     }
 
@@ -506,6 +608,8 @@ public class PlayerBackdropBlurManager {
         isVerticalDragging = false;
         isCarouselScrolling = false;
         stopLoop();
+        resetBlurStabilization();
+        blurExecutor.shutdownNow();
         reusableVisibleTargets.clear();
         if (ambientLightView != null) {
             ambientLightView.setOnContentUpdatedListener(null);
@@ -548,6 +652,100 @@ public class PlayerBackdropBlurManager {
             }
             compositeBitmaps[i] = null;
             compositeCanvases[i] = null;
+            compositeShaders[i] = null;
+        }
+    }
+
+    /**
+     * Возвращает true, если движок стекла сейчас активно обновляется на экране
+     * (используется AmbientLightManager для объединения GPU->CPU захвата кадра).
+     */
+    public boolean isActivelySampling() {
+        return !isReleased && !isPaused && isLoopRunning
+                && sampleBitmap != null && !sampleBitmap.isRecycled();
+    }
+
+    /**
+     * Общий захват видеокадра для AmbientLightManager (строго с UI-потока):
+     * - Если стекло уже захватило этот видеокадр на текущем VSYNC, отдаёт его 2x2 даунсэмпл
+     *   в 48x27 из RAM (~0.01 мс) без повторного TextureView.getBitmap().
+     * - Если AmbientLight сработал раньше стекла на текущем VSYNC, делает ОДИН общий
+     *   getBitmap(128x72), отдаёт даунсэмпл подсветке и отправляет тот же кадр в фоновый блюр стекла.
+     *
+     * @return SurfaceTexture timestamp (>= 0) при успехе, либо Long.MIN_VALUE при невозможности захвата.
+     */
+    public long tryAcquireSharedFrameForAmbient(@NonNull TextureView tv,
+                                                @Nullable SurfaceTexture st,
+                                                long preTs,
+                                                boolean mustCapture,
+                                                @NonNull int[] outAmbientPixels) {
+        if (isReleased || isPaused || sampleBitmap == null || sampleBitmap.isRecycled()
+                || outAmbientPixels.length < AMBIENT_W * AMBIENT_H) {
+            return Long.MIN_VALUE;
+        }
+        long nowMs = SystemClock.uptimeMillis();
+        if (hasSharedRawPixels && !mustCapture) {
+            boolean sameTs = (preTs != 0L && sharedRawSurfaceTs != Long.MIN_VALUE && preTs == sharedRawSurfaceTs);
+            boolean freshInVsync = (nowMs - sharedRawCaptureUptimeMs) <= SHARED_CAPTURE_FRESH_WINDOW_MS;
+            if (sameTs || freshInVsync) {
+                downsample128x72To48x27(uiRawPixels, outAmbientPixels);
+                return sharedRawSurfaceTs != Long.MIN_VALUE ? sharedRawSurfaceTs : preTs;
+            }
+        }
+
+        try {
+            Bitmap captured = tv.getBitmap(sampleBitmap);
+            if (captured == null) {
+                return Long.MIN_VALUE;
+            }
+            long postTs = (st != null) ? st.getTimestamp() : preTs;
+            captured.getPixels(uiRawPixels, 0, BLUR_WIDTH, 0, 0, BLUR_WIDTH, BLUR_HEIGHT);
+            sharedRawSurfaceTs = (postTs != 0L) ? postTs : Long.MIN_VALUE;
+            sharedRawCaptureUptimeMs = nowMs;
+            hasSharedRawPixels = true;
+
+            // Передаём этот же захваченный кадр движку стекла, чтобы его doFrame() не делал второй getBitmap()
+            boolean shouldUpdateGlass = forceNextCapture || !hasCapturedFrame
+                    || (nowMs - lastCaptureUptimeMs) >= MIN_CAPTURE_INTERVAL_MS
+                    || (postTs != 0L && postTs != lastSurfaceTimestamp);
+            if (shouldUpdateGlass) {
+                if (postTs != 0L) {
+                    lastSurfaceTimestamp = postTs;
+                }
+                lastCaptureUptimeMs = nowMs;
+                forceNextCapture = false;
+                if (!hasCapturedFrame) {
+                    runSyncBlurAndUpload(true);
+                    hasCapturedFrame = true;
+                } else {
+                    submitAsyncBlur(false);
+                }
+            }
+
+            downsample128x72To48x27(uiRawPixels, outAmbientPixels);
+            return postTs;
+        } catch (Throwable ignored) {
+            return Long.MIN_VALUE;
+        }
+    }
+
+    private static void downsample128x72To48x27(@NonNull int[] src128x72, @NonNull int[] dst48x27) {
+        int dstIdx = 0;
+        for (int y = 0; y < AMBIENT_H; y++) {
+            int row0 = AMBIENT_SRC_Y[y] * BLUR_WIDTH;
+            int row1 = row0 + BLUR_WIDTH;
+            for (int x = 0; x < AMBIENT_W; x++) {
+                int sx = AMBIENT_SRC_X[x];
+                int p00 = src128x72[row0 + sx];
+                int p10 = src128x72[row0 + sx + 1];
+                int p01 = src128x72[row1 + sx];
+                int p11 = src128x72[row1 + sx + 1];
+
+                int r = (((p00 >>> 16) & 0xFF) + ((p10 >>> 16) & 0xFF) + ((p01 >>> 16) & 0xFF) + ((p11 >>> 16) & 0xFF) + 2) >>> 2;
+                int g = (((p00 >>> 8) & 0xFF) + ((p10 >>> 8) & 0xFF) + ((p01 >>> 8) & 0xFF) + ((p11 >>> 8) & 0xFF) + 2) >>> 2;
+                int b = ((p00 & 0xFF) + (p10 & 0xFF) + (p01 & 0xFF) + (p11 & 0xFF) + 2) >>> 2;
+                dst48x27[dstIdx++] = 0xFF000000 | (r << 16) | (g << 8) | b;
+            }
         }
     }
 
@@ -556,6 +754,10 @@ public class PlayerBackdropBlurManager {
         if (!hasCompositeFrame || isReleased) return null;
         Bitmap front = compositeBitmaps[frontCompositeIndex];
         return (front != null && !front.isRecycled()) ? front : null;
+    }
+
+    int getFrontCompositeSlotIndex() {
+        return hasCompositeFrame ? frontCompositeIndex : -1;
     }
 
     @Nullable
@@ -601,10 +803,46 @@ public class PlayerBackdropBlurManager {
                 continue;
             }
             View host = drawable.getHostView();
-            if (host != null && !hasHardwareLayerInChain(host) && isViewEffectivelyVisible(host)) {
+            if (host != null && inspectHostViewState(host, null) == HOST_STATE_VISIBLE_ACTIVE) {
                 host.invalidate();
             }
         }
+    }
+
+    /**
+     * Единый проход по цепочке родителей (до 12 уровней):
+     * проверяет видимость (attached/shown/size/alpha), наличие LAYER_TYPE_HARDWARE и накапливает totalScale.
+     */
+    private static int inspectHostViewState(@NonNull View view, @Nullable float[] outScale) {
+        if (!view.isAttachedToWindow() || !view.isShown()
+                || view.getWidth() <= 0 || view.getHeight() <= 0) {
+            return HOST_STATE_INVISIBLE;
+        }
+        float sx = 1f;
+        float sy = 1f;
+        boolean hasHwLayer = false;
+        View current = view;
+        int depth = 0;
+        while (current != null && depth < 12) {
+            if (current.getAlpha() <= 0.01f) {
+                return HOST_STATE_INVISIBLE;
+            }
+            if (!hasHwLayer && depth < 10 && current.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                hasHwLayer = true;
+            }
+            if (outScale != null) {
+                sx *= current.getScaleX();
+                sy *= current.getScaleY();
+            }
+            ViewParent parent = current.getParent();
+            current = (parent instanceof View) ? (View) parent : null;
+            depth++;
+        }
+        if (outScale != null) {
+            outScale[0] = sx;
+            outScale[1] = sy;
+        }
+        return hasHwLayer ? HOST_STATE_VISIBLE_HW_LAYER : HOST_STATE_VISIBLE_ACTIVE;
     }
 
     private static boolean hasHardwareLayerInChain(@NonNull View view) {
@@ -622,10 +860,11 @@ public class PlayerBackdropBlurManager {
     }
 
     void updateVideoBounds() {
+        float pvScaleX = 1f;
+        float pvScaleY = 1f;
+        boolean hasPlayerViewScale = false;
         if (playerView != null && playerView.getWidth() > 0 && playerView.getHeight() > 0) {
             playerView.getLocationOnScreen(tmpVideoLoc);
-            float pvScaleX = 1f;
-            float pvScaleY = 1f;
             View pvCurrent = playerView;
             while (pvCurrent != null) {
                 pvScaleX *= pvCurrent.getScaleX();
@@ -633,6 +872,7 @@ public class PlayerBackdropBlurManager {
                 ViewParent parent = pvCurrent.getParent();
                 pvCurrent = (parent instanceof View) ? (View) parent : null;
             }
+            hasPlayerViewScale = true;
             backdropScreenX = tmpVideoLoc[0];
             backdropScreenY = tmpVideoLoc[1];
             backdropScreenW = playerView.getWidth() * pvScaleX;
@@ -648,6 +888,12 @@ public class PlayerBackdropBlurManager {
         float totalScaleY = 1f;
         View current = tv;
         while (current != null) {
+            // TextureView почти всегда внутри playerView — останавливаемся на нём и переиспользуем pvScale
+            if (hasPlayerViewScale && current == playerView) {
+                totalScaleX *= pvScaleX;
+                totalScaleY *= pvScaleY;
+                break;
+            }
             totalScaleX *= current.getScaleX();
             totalScaleY *= current.getScaleY();
             ViewParent parent = current.getParent();
@@ -674,7 +920,8 @@ public class PlayerBackdropBlurManager {
         int nextIndex = hasCompositeFrame ? ((frontCompositeIndex + 1) % COMPOSITE_RING_SIZE) : 0;
         Bitmap targetBitmap = compositeBitmaps[nextIndex];
         Canvas targetCanvas = compositeCanvases[nextIndex];
-        if (targetBitmap == null || targetBitmap.isRecycled() || targetCanvas == null) {
+        BitmapShader targetShader = compositeShaders[nextIndex];
+        if (targetBitmap == null || targetBitmap.isRecycled() || targetCanvas == null || targetShader == null) {
             return false;
         }
         if (backdropScreenW <= 1f || backdropScreenH <= 1f) {
@@ -752,10 +999,114 @@ public class PlayerBackdropBlurManager {
         lastComposedBackdropH = backdropScreenH;
 
         frontCompositeIndex = nextIndex;
-        sharedCompositeShader = new BitmapShader(targetBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        // Используем предсозданный BitmapShader для слота кольца (0 аллокаций на кадр)
+        sharedCompositeShader = targetShader;
         hasCompositeFrame = true;
         frameGeneration++;
         return true;
+    }
+
+    private boolean consumeCompletedBlurIfReady() {
+        if (isReleased || blurredBitmap == null || blurredBitmap.isRecycled()) {
+            return false;
+        }
+        boolean copied = false;
+        synchronized (blurLock) {
+            if (hasCompletedBlur && completedBlurGen == blurResetGen) {
+                System.arraycopy(completedBlurPixels, 0, uiUploadPixels, 0, uiUploadPixels.length);
+                hasCompletedBlur = false;
+                copied = true;
+            } else if (hasCompletedBlur) {
+                hasCompletedBlur = false;
+            }
+        }
+        if (copied) {
+            blurredBitmap.setPixels(uiUploadPixels, 0, BLUR_WIDTH, 0, 0, BLUR_WIDTH, BLUR_HEIGHT);
+            hasCapturedFrame = true;
+            return true;
+        }
+        return false;
+    }
+
+    private void runSyncBlurAndUpload(boolean snapImmediate) {
+        if (isReleased || blurredBitmap == null || blurredBitmap.isRecycled()) {
+            return;
+        }
+        final int count = BLUR_WIDTH * BLUR_HEIGHT;
+        boxBlurHorizontal(uiRawPixels, uiSyncBufB, BLUR_WIDTH, BLUR_HEIGHT);
+        boxBlurVertical(uiSyncBufB, uiUploadPixels, BLUR_WIDTH, BLUR_HEIGHT, true);
+        synchronized (blurLock) {
+            stabilizeBlurredPixels(uiUploadPixels, workerStabilized, count, snapImmediate || !workerHasStabilized);
+            workerHasStabilized = true;
+            System.arraycopy(workerStabilized, 0, uiUploadPixels, 0, count);
+            hasCompletedBlur = false;
+            hasPendingBlurWork = false;
+        }
+        blurredBitmap.setPixels(uiUploadPixels, 0, BLUR_WIDTH, 0, 0, BLUR_WIDTH, BLUR_HEIGHT);
+    }
+
+    private void submitAsyncBlur(boolean snapImmediate) {
+        if (isReleased) return;
+        boolean shouldSchedule = false;
+        synchronized (blurLock) {
+            System.arraycopy(uiRawPixels, 0, pendingRawPixels, 0, pendingRawPixels.length);
+            pendingWorkGen = blurResetGen;
+            pendingSnapImmediate = pendingSnapImmediate || snapImmediate;
+            hasPendingBlurWork = true;
+            if (!blurWorkerScheduled) {
+                blurWorkerScheduled = true;
+                shouldSchedule = true;
+            }
+        }
+        if (shouldSchedule) {
+            try {
+                blurExecutor.execute(blurWorkerRunnable);
+            } catch (Throwable ignored) {
+                synchronized (blurLock) {
+                    blurWorkerScheduled = false;
+                }
+            }
+        }
+    }
+
+    private void runBlurWorkerLoop() {
+        final int count = BLUR_WIDTH * BLUR_HEIGHT;
+        while (!isReleased) {
+            int workGen;
+            boolean snap;
+            synchronized (blurLock) {
+                if (!hasPendingBlurWork) {
+                    blurWorkerScheduled = false;
+                    return;
+                }
+                System.arraycopy(pendingRawPixels, 0, workerBufA, 0, count);
+                workGen = pendingWorkGen;
+                snap = pendingSnapImmediate;
+                hasPendingBlurWork = false;
+                pendingSnapImmediate = false;
+            }
+
+            // 1-проходный O(1) сепарабельный box-блюр + vibrancy строго вне UI-потока
+            boxBlurHorizontal(workerBufA, workerBufB, BLUR_WIDTH, BLUR_HEIGHT);
+            boxBlurVertical(workerBufB, workerBufA, BLUR_WIDTH, BLUR_HEIGHT, true);
+
+            synchronized (blurLock) {
+                if (isReleased) {
+                    blurWorkerScheduled = false;
+                    return;
+                }
+                if (workGen == blurResetGen) {
+                    stabilizeBlurredPixels(workerBufA, workerStabilized, count, snap || !workerHasStabilized);
+                    workerHasStabilized = true;
+                    System.arraycopy(workerStabilized, 0, completedBlurPixels, 0, count);
+                    completedBlurGen = workGen;
+                    hasCompletedBlur = true;
+                }
+            }
+        }
+        synchronized (blurLock) {
+            blurWorkerScheduled = false;
+        }
     }
 
     private boolean captureAndBlurIfNeeded(boolean force) {
@@ -785,21 +1136,27 @@ public class PlayerBackdropBlurManager {
                 return false;
             }
             long postTs = (st != null) ? st.getTimestamp() : ts;
-            captured.getPixels(bufA, 0, BLUR_WIDTH, 0, 0, BLUR_WIDTH, BLUR_HEIGHT);
+            captured.getPixels(uiRawPixels, 0, BLUR_WIDTH, 0, 0, BLUR_WIDTH, BLUR_HEIGHT);
 
-            // 1-проходный O(1) сепарабельный box-блюр (160x90, r=2 -> умеренно размытое стекло без алиасинга)
-            boxBlurHorizontal(bufA, bufB, BLUR_WIDTH, BLUR_HEIGHT);
-            boxBlurVertical(bufB, bufA, BLUR_WIDTH, BLUR_HEIGHT, true);
+            // Сохраняем общий сырой кадр, чтобы AmbientLightManager на этом VSYNC взял его без getBitmap()
+            sharedRawSurfaceTs = (postTs != Long.MIN_VALUE && postTs != 0L) ? postTs : Long.MIN_VALUE;
+            sharedRawCaptureUptimeMs = nowMs;
+            hasSharedRawPixels = true;
 
-            stabilizeBlurredPixels(bufA, stabilizedPixels, BLUR_WIDTH * BLUR_HEIGHT, forced || !hasStabilizedPixels);
-            hasStabilizedPixels = true;
-
-            blurredBitmap.setPixels(stabilizedPixels, 0, BLUR_WIDTH, 0, 0, BLUR_WIDTH, BLUR_HEIGHT);
             lastSurfaceTimestamp = (postTs != Long.MIN_VALUE) ? postTs : ts;
             lastCaptureUptimeMs = nowMs;
             forceNextCapture = false;
-            hasCapturedFrame = true;
-            return true;
+
+            if (force || !hasCapturedFrame) {
+                // Первый кадр или принудительный refresh — синхронно, чтобы не было пустого кадра
+                runSyncBlurAndUpload(forced);
+                hasCapturedFrame = true;
+                return true;
+            }
+
+            // Рабочий поток воспроизведения — размытие и стабилизация идут на BackdropBlurWorker
+            submitAsyncBlur(forced);
+            return false;
         } catch (Throwable ignored) {
             return false;
         }
