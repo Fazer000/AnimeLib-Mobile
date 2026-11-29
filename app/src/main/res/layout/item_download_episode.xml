@@ -13,39 +13,32 @@
     android:clickable="true"
     android:focusable="true">
 
-    <LinearLayout
+    <TextView
+        android:id="@+id/tvEpisodeName"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center">
+        android:text="1 Серия"
+        android:textSize="@dimen/ds_text_body_sm"
+        android:fontFamily="@font/open_sans_bold"
+        android:textColor="@color/ds_text_primary"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end" />
 
-        <TextView
-            android:id="@+id/tvEpisodeName"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="1 Серия"
-            android:textSize="@dimen/ds_text_body_sm"
-            android:fontFamily="@font/open_sans_bold"
-            android:textColor="@color/ds_text_primary"
-            android:gravity="center"
-            android:maxLines="1"
-            android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/statusTagText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:paddingHorizontal="5dp"
-            android:paddingVertical="1.5dp"
-            android:background="@drawable/tag_status_background"
-            android:text="RECAP"
-            android:textStyle="bold"
-            android:textSize="@dimen/ds_text_nano"
-            android:textColor="@color/ds_text_link"
-            android:gravity="center"
-            android:visibility="gone" />
-    </LinearLayout>
+    <TextView
+        android:id="@+id/statusTagText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:paddingHorizontal="5dp"
+        android:paddingVertical="1.5dp"
+        android:background="@drawable/tag_status_background"
+        android:text="RECAP"
+        android:textStyle="bold"
+        android:textSize="@dimen/ds_text_nano"
+        android:textColor="@color/ds_text_on_accent"
+        android:gravity="center"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="wrap_content"

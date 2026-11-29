@@ -209,13 +209,16 @@ public class PlayerDownloadController {
         }
 
         List<EpisodeResponse.PlayerData> players = playersManager != null ? playersManager.getAllPlayers() : new ArrayList<>();
+        EpisodesListResponse.EpisodeItem currentEp = episodesManager.getCurrentEpisode();
+        int sourceEpisodeId = currentEp != null ? currentEp.getId() : 0;
 
         DownloadBottomSheet bottomSheet = DownloadBottomSheet.newInstance(
                 callback.getAnimeId(),
                 callback.getAnimeTitle(),
                 callback.getPosterUrl(),
                 episodeList,
-                players
+                players,
+                sourceEpisodeId
         );
         bottomSheet.setOnBackPressedAction(onBackPressedAction);
         bottomSheet.show(activity.getSupportFragmentManager(), "DownloadBottomSheet");
@@ -275,9 +278,54 @@ public class PlayerDownloadController {
         if (downloadedEps == null || downloadedEps.isEmpty() || episode == null) {
             return null;
         }
+        if (playerData == null) {
+            return findDownloadedEpisodeForVoiceoverIds(
+                    downloadedEps, episode.getId(), episode.getNumber(), 0, 0, null, null, null);
+        }
+        int targetPlayerId = playerData.getId();
+        int targetTeamId = playerData.getTeam() != null ? playerData.getTeam().getId() : 0;
+        String targetTeam = (playerData.getTeam() != null && playerData.getTeam().getName() != null)
+                ? playerData.getTeam().getName().trim() : "";
+        String targetPlayerType = playerData.getPlayer() != null ? playerData.getPlayer().trim() : "";
+        String targetTransLabel = (playerData.getTranslationType() != null && playerData.getTranslationType().getLabel() != null)
+                ? playerData.getTranslationType().getLabel().trim() : "";
+        return findDownloadedEpisodeForVoiceoverIds(
+                downloadedEps,
+                episode.getId(),
+                episode.getNumber(),
+                targetPlayerId,
+                targetTeamId,
+                targetTeam,
+                targetPlayerType,
+                targetTransLabel
+        );
+    }
 
-        int epId = episode.getId();
-        String epNum = episode.getNumber();
+    public static DownloadedEpisodeEntity findDownloadedEpisodeForVoiceoverIds(
+            List<DownloadedEpisodeEntity> downloadedEps,
+            int epId,
+            String epNum,
+            int targetPlayerId,
+            int targetTeamId,
+            String targetTeamName,
+            String targetPlayerType) {
+        return findDownloadedEpisodeForVoiceoverIds(
+                downloadedEps, epId, epNum, targetPlayerId, targetTeamId, targetTeamName, targetPlayerType, null);
+    }
+
+    public static DownloadedEpisodeEntity findDownloadedEpisodeForVoiceoverIds(
+            List<DownloadedEpisodeEntity> downloadedEps,
+            int epId,
+            String epNum,
+            int targetPlayerId,
+            int targetTeamId,
+            String targetTeamName,
+            String targetPlayerType,
+            String targetTranslationTypeLabel) {
+        if (downloadedEps == null || downloadedEps.isEmpty()) {
+            return null;
+        }
+
         List<DownloadedEpisodeEntity> episodeMatches = new ArrayList<>();
         for (DownloadedEpisodeEntity ep : downloadedEps) {
             if (ep == null || ep.getLocalFilePath() == null || ep.getLocalFilePath().trim().isEmpty()) {
@@ -294,38 +342,78 @@ public class PlayerDownloadController {
             return null;
         }
 
-        if (playerData == null) {
+        String targetTeam = targetTeamName != null ? targetTeamName.trim() : "";
+        String targetType = targetPlayerType != null ? targetPlayerType.trim() : "";
+        String targetTrans = targetTranslationTypeLabel != null ? targetTranslationTypeLabel.trim() : "";
+
+        if (targetPlayerId <= 0 && targetTeamId <= 0 && targetTeam.isEmpty() && targetType.isEmpty()) {
             return episodeMatches.get(0);
         }
 
-        String targetTeam = (playerData.getTeam() != null && playerData.getTeam().getName() != null)
-                ? playerData.getTeam().getName().trim() : "";
-        String targetPlayerType = playerData.getPlayer() != null ? playerData.getPlayer().trim() : "";
+        // 1. Точное совпадение по playerId (уникальный ID дорожки/озвучки в серии)
+        if (targetPlayerId > 0) {
+            for (DownloadedEpisodeEntity ep : episodeMatches) {
+                String epType = ep.getPlayerType() != null ? ep.getPlayerType().trim() : "";
+                boolean typeCompatible = targetType.isEmpty() || epType.isEmpty()
+                        || targetType.equalsIgnoreCase(epType);
+                if (ep.getPlayerId() > 0 && ep.getPlayerId() == targetPlayerId && typeCompatible) {
+                    return ep;
+                }
+            }
+        }
 
+        // 2. Совпадение по teamId + playerType (+ translationType), исключая записи с другим ненулевым playerId
+        if (targetTeamId > 0) {
+            for (DownloadedEpisodeEntity ep : episodeMatches) {
+                if (targetPlayerId > 0 && ep.getPlayerId() > 0 && ep.getPlayerId() != targetPlayerId) {
+                    continue;
+                }
+                String epType = ep.getPlayerType() != null ? ep.getPlayerType().trim() : "";
+                boolean typeCompatible = targetType.isEmpty() || epType.isEmpty()
+                        || targetType.equalsIgnoreCase(epType);
+                String epTrans = ep.getTranslationType() != null ? ep.getTranslationType().trim() : "";
+                boolean transCompatible = targetTrans.isEmpty() || epTrans.isEmpty()
+                        || targetTrans.equalsIgnoreCase(epTrans);
+                if (ep.getTeamId() > 0 && ep.getTeamId() == targetTeamId && typeCompatible && transCompatible) {
+                    return ep;
+                }
+            }
+        }
+
+        // 3. Fallback по названию команды ТОЛЬКО если нет конфликтующих ID (для старых скачанных записей без playerId/teamId)
         if (!targetTeam.isEmpty()) {
             for (DownloadedEpisodeEntity ep : episodeMatches) {
+                if (targetPlayerId > 0 && ep.getPlayerId() > 0 && ep.getPlayerId() != targetPlayerId) {
+                    continue;
+                }
+                if (targetTeamId > 0 && ep.getTeamId() > 0 && ep.getTeamId() != targetTeamId) {
+                    continue;
+                }
                 String epTeam = ep.getTeamName() != null ? ep.getTeamName().trim() : "";
                 String epType = ep.getPlayerType() != null ? ep.getPlayerType().trim() : "";
-                boolean typeCompatible = targetPlayerType.isEmpty() || epType.isEmpty()
-                        || targetPlayerType.equalsIgnoreCase(epType);
-                if (targetTeam.equalsIgnoreCase(epTeam) && typeCompatible) {
+                boolean typeCompatible = targetType.isEmpty() || epType.isEmpty()
+                        || targetType.equalsIgnoreCase(epType);
+                String epTrans = ep.getTranslationType() != null ? ep.getTranslationType().trim() : "";
+                boolean transCompatible = targetTrans.isEmpty() || epTrans.isEmpty()
+                        || targetTrans.equalsIgnoreCase(epTrans);
+                if (targetTeam.equalsIgnoreCase(epTeam) && typeCompatible && transCompatible) {
                     return ep;
                 }
             }
             return null;
         }
 
-        if (!targetPlayerType.isEmpty()) {
+        if (!targetType.isEmpty() && targetPlayerId <= 0 && targetTeamId <= 0) {
             for (DownloadedEpisodeEntity ep : episodeMatches) {
                 String epType = ep.getPlayerType() != null ? ep.getPlayerType().trim() : "";
-                if (targetPlayerType.equalsIgnoreCase(epType)) {
+                if (targetType.equalsIgnoreCase(epType)) {
                     return ep;
                 }
             }
             return null;
         }
 
-        return episodeMatches.get(0);
+        return null;
     }
 
     public static String formatDownloadedOptionLabel(DownloadedEpisodeEntity downloadedEp) {

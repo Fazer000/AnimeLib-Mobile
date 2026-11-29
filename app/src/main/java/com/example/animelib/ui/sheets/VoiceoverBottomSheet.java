@@ -251,23 +251,21 @@ public class VoiceoverBottomSheet extends FlexibleBottomSheetDialog {
         boolean hasKodik = kodikPlayers != null && !kodikPlayers.isEmpty();
 
         if (currentPlayerData != null) {
-            if (currentPlayerData.getTeam() != null && currentPlayerData.getTeam().getName() != null) {
-                String teamName = currentPlayerData.getTeam().getName().trim();
-                if (!teamName.isEmpty()) {
-                    if (hasAnimelib) {
-                        for (EpisodeResponse.PlayerData p : animelibPlayers) {
-                            if (p.getTeam() != null && p.getTeam().getName() != null && teamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
-                                activeTab = "animelib";
-                                return;
-                            }
+            int targetPlayerId = currentPlayerData.getId();
+            if (targetPlayerId > 0) {
+                if (hasAnimelib) {
+                    for (EpisodeResponse.PlayerData p : animelibPlayers) {
+                        if (p != null && p.getId() == targetPlayerId) {
+                            activeTab = "animelib";
+                            return;
                         }
                     }
-                    if (hasKodik) {
-                        for (EpisodeResponse.PlayerData p : kodikPlayers) {
-                            if (p.getTeam() != null && p.getTeam().getName() != null && teamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
-                                activeTab = "kodik";
-                                return;
-                            }
+                }
+                if (hasKodik) {
+                    for (EpisodeResponse.PlayerData p : kodikPlayers) {
+                        if (p != null && p.getId() == targetPlayerId) {
+                            activeTab = "kodik";
+                            return;
                         }
                     }
                 }
@@ -281,6 +279,50 @@ public class VoiceoverBottomSheet extends FlexibleBottomSheetDialog {
                 } else if ("animelib".equals(p) && hasAnimelib) {
                     activeTab = "animelib";
                     return;
+                }
+            }
+
+            int targetTeamId = currentPlayerData.getTeam() != null ? currentPlayerData.getTeam().getId() : 0;
+            if (targetTeamId > 0) {
+                if (hasAnimelib) {
+                    for (EpisodeResponse.PlayerData p : animelibPlayers) {
+                        if (p != null && p.getTeam() != null && p.getTeam().getId() == targetTeamId) {
+                            activeTab = "animelib";
+                            return;
+                        }
+                    }
+                }
+                if (hasKodik) {
+                    for (EpisodeResponse.PlayerData p : kodikPlayers) {
+                        if (p != null && p.getTeam() != null && p.getTeam().getId() == targetTeamId) {
+                            activeTab = "kodik";
+                            return;
+                        }
+                    }
+                }
+            }
+
+            if (currentPlayerData.getTeam() != null && currentPlayerData.getTeam().getName() != null) {
+                String teamName = currentPlayerData.getTeam().getName().trim();
+                if (!teamName.isEmpty()) {
+                    if (hasAnimelib) {
+                        for (EpisodeResponse.PlayerData p : animelibPlayers) {
+                            if (p != null && p.getTeam() != null && p.getTeam().getName() != null
+                                    && teamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
+                                activeTab = "animelib";
+                                return;
+                            }
+                        }
+                    }
+                    if (hasKodik) {
+                        for (EpisodeResponse.PlayerData p : kodikPlayers) {
+                            if (p != null && p.getTeam() != null && p.getTeam().getName() != null
+                                    && teamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
+                                activeTab = "kodik";
+                                return;
+                            }
+                        }
+                    }
                 }
             }
         }

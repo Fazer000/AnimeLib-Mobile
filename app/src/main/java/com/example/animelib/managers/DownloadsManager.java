@@ -97,6 +97,8 @@ public class DownloadsManager {
         final List<EpisodeResponse.TimecodeData> timecodes;
         final String season;
         final String translationType;
+        final int playerId;
+        final int teamId;
         final long resolvedAtMs;
 
         ResolvedDownloadSource(List<String> candidateVideoUrls,
@@ -105,7 +107,9 @@ public class DownloadsManager {
                                List<EpisodeResponse.SubtitleData> subtitles,
                                List<EpisodeResponse.TimecodeData> timecodes,
                                String season,
-                               String translationType) {
+                               String translationType,
+                               int playerId,
+                               int teamId) {
             this.candidateVideoUrls = candidateVideoUrls != null ? candidateVideoUrls : Collections.emptyList();
             this.videoDomain = videoDomain;
             this.actualQuality = actualQuality;
@@ -113,6 +117,8 @@ public class DownloadsManager {
             this.timecodes = timecodes != null ? timecodes : Collections.emptyList();
             this.season = season;
             this.translationType = translationType;
+            this.playerId = playerId;
+            this.teamId = teamId;
             this.resolvedAtMs = System.currentTimeMillis();
         }
 
@@ -276,8 +282,23 @@ public class DownloadsManager {
                 ? task.getEpisodeNumber().replaceAll("[^a-zA-Z0-9_.]", "_") : "0";
         String sanitizeTeam = task.getTeamName() != null
                 ? task.getTeamName().replaceAll("[^a-zA-Z0-9А-Яа-я_]", "_") : "team";
-        String fileName = "ep_" + task.getEpisodeId() + "_" + sanitizeEpNum + "_" + sanitizeTeam + ".mp4";
-        return new File(dir, fileName);
+        String sanitizeType = (task.getPlayerType() != null && !task.getPlayerType().trim().isEmpty())
+                ? task.getPlayerType().trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_")
+                : "";
+        StringBuilder nameBuilder = new StringBuilder();
+        nameBuilder.append("ep_").append(task.getEpisodeId())
+                .append("_").append(sanitizeEpNum)
+                .append("_").append(sanitizeTeam);
+        if (task.getPlayerId() > 0) {
+            nameBuilder.append("_p").append(task.getPlayerId());
+        } else if (task.getTeamId() > 0) {
+            nameBuilder.append("_t").append(task.getTeamId());
+        }
+        if (!sanitizeType.isEmpty()) {
+            nameBuilder.append("_").append(sanitizeType);
+        }
+        nameBuilder.append(".mp4");
+        return new File(dir, nameBuilder.toString());
     }
 
     /**
@@ -323,7 +344,13 @@ public class DownloadsManager {
             int maxRetries = 5;
             int attempt = 0;
             String lastError = null;
-            String cacheKey = task.getEpisodeId() + "_" + task.getPlayerType() + "_" + task.getTeamName() + "_" + task.getQuality();
+            String cacheKey = task.getEpisodeId()
+                    + "_" + task.getPlayerType()
+                    + "_p" + task.getPlayerId()
+                    + "_t" + task.getTeamId()
+                    + "_" + task.getTranslationTypeId()
+                    + "_" + task.getTeamName()
+                    + "_" + task.getQuality();
             boolean forceRefreshSource = false;
 
             while (attempt < maxRetries && !taskCancelFlag.get()) {
@@ -435,9 +462,23 @@ public class DownloadsManager {
                     );
                     databaseManager.saveDownloadedAnime(animeEntity);
 
-                    String epId = task.getAnimeId() + "_"
-                            + (task.getEpisodeId() != 0 ? task.getEpisodeId() : task.getEpisodeNumber())
-                            + "_" + (task.getTeamName() != null ? task.getTeamName() : "");
+                    int resolvedPlayerId = source.playerId > 0 ? source.playerId : task.getPlayerId();
+                    int resolvedTeamId = source.teamId > 0 ? source.teamId : task.getTeamId();
+                    String cleanPlayerType = task.getPlayerType() != null
+                            ? task.getPlayerType().trim().toLowerCase(Locale.ROOT) : "";
+                    String epKey = task.getEpisodeId() != 0 ? String.valueOf(task.getEpisodeId()) : task.getEpisodeNumber();
+                    StringBuilder idBuilder = new StringBuilder();
+                    idBuilder.append(task.getAnimeId()).append("_").append(epKey).append("_")
+                            .append(task.getTeamName() != null ? task.getTeamName() : "");
+                    if (resolvedPlayerId > 0) {
+                        idBuilder.append("_p").append(resolvedPlayerId);
+                    } else if (resolvedTeamId > 0) {
+                        idBuilder.append("_t").append(resolvedTeamId);
+                    }
+                    if (!cleanPlayerType.isEmpty()) {
+                        idBuilder.append("_").append(cleanPlayerType);
+                    }
+                    String epId = idBuilder.toString();
                     String cleanEpName = com.example.animelib.VideoPlayerActivity.cleanEpisodeName(
                             task.getEpisodeName(), task.getEpisodeNumber());
 
@@ -464,7 +505,9 @@ public class DownloadsManager {
                             timecodesJson,
                             source.season,
                             source.translationType,
-                            durationMs
+                            durationMs,
+                            resolvedPlayerId,
+                            resolvedTeamId
                     );
                     databaseManager.saveDownloadedEpisode(episodeEntity);
 
@@ -557,7 +600,14 @@ public class DownloadsManager {
                         return;
                     }
                     List<EpisodeResponse.PlayerData> players = response.getData().getPlayers();
-                    EpisodeResponse.PlayerData matched = findMatchingPlayer(players, taskPlayerType, task.getTeamId(), taskTeamName);
+                    EpisodeResponse.PlayerData matched = findMatchingPlayer(
+                            players,
+                            taskPlayerType,
+                            task.getPlayerId(),
+                            task.getTeamId(),
+                            task.getTranslationTypeId(),
+                            taskTeamName
+                    );
                     if (matched == null) {
                         return;
                     }
@@ -632,6 +682,9 @@ public class DownloadsManager {
                         }
                     }
 
+                    int resolvedTeamId = (matched.getTeam() != null && matched.getTeam().getId() > 0)
+                            ? matched.getTeam().getId()
+                            : task.getTeamId();
                     resolvedRef.set(new ResolvedDownloadSource(
                             candidateUrls,
                             videoDomain,
@@ -639,7 +692,9 @@ public class DownloadsManager {
                             subtitles,
                             timecodes,
                             season,
-                            translationType
+                            translationType,
+                            matched.getId(),
+                            resolvedTeamId
                     ));
                 } catch (Exception e) {
                     errorRef.compareAndSet(null, e);
@@ -688,12 +743,34 @@ public class DownloadsManager {
     @Nullable
     private EpisodeResponse.PlayerData findMatchingPlayer(List<EpisodeResponse.PlayerData> players,
                                                           @Nullable String taskPlayerType,
+                                                          int taskPlayerId,
                                                           int taskTeamId,
+                                                          int taskTranslationTypeId,
                                                           @Nullable String taskTeamName) {
         if (players == null || players.isEmpty()) return null;
         String cleanTeam = taskTeamName != null ? taskTeamName.trim() : "";
 
-        // 1. Точное совпадение playerType + (teamId > 0 || teamName)
+        // 0. Точное совпадение playerData.getId() (уникальный идентификатор озвучки для серии)
+        if (taskPlayerId > 0) {
+            for (EpisodeResponse.PlayerData p : players) {
+                if (p != null && p.getId() == taskPlayerId) {
+                    return p;
+                }
+            }
+        }
+
+        // 1. Точное совпадение playerType + team (+ translationType при наличии)
+        if (taskTranslationTypeId > 0) {
+            for (EpisodeResponse.PlayerData p : players) {
+                if (p == null) continue;
+                boolean matchPlayer = taskPlayerType != null && p.getPlayer() != null
+                        && taskPlayerType.equalsIgnoreCase(p.getPlayer().trim());
+                int pTransId = p.getTranslationType() != null ? p.getTranslationType().getId() : 0;
+                if (matchPlayer && pTransId == taskTranslationTypeId && isTeamMatch(p, taskTeamId, cleanTeam)) {
+                    return p;
+                }
+            }
+        }
         for (EpisodeResponse.PlayerData p : players) {
             if (p == null) continue;
             boolean matchPlayer = taskPlayerType != null && p.getPlayer() != null
@@ -712,7 +789,7 @@ public class DownloadsManager {
         }
 
         // 3. Fallback для "Основная озвучка (...)" / teamId == 0 — первый плеер нужного типа
-        if (taskTeamId <= 0 || cleanTeam.isEmpty() || cleanTeam.startsWith("Основная озвучка")) {
+        if (taskTeamId <= 0 && (cleanTeam.isEmpty() || cleanTeam.startsWith("Основная озвучка"))) {
             for (EpisodeResponse.PlayerData p : players) {
                 if (p != null && taskPlayerType != null && p.getPlayer() != null
                         && taskPlayerType.equalsIgnoreCase(p.getPlayer().trim())) {
@@ -725,7 +802,11 @@ public class DownloadsManager {
 
     private boolean isTeamMatch(@NonNull EpisodeResponse.PlayerData p, int taskTeamId, @NonNull String cleanTeamName) {
         if (p.getTeam() == null) return false;
-        if (taskTeamId > 0 && p.getTeam().getId() == taskTeamId) {
+        int pTeamId = p.getTeam().getId();
+        if (taskTeamId > 0 && pTeamId > 0) {
+            return pTeamId == taskTeamId;
+        }
+        if (taskTeamId > 0 && pTeamId == taskTeamId) {
             return true;
         }
         if (!cleanTeamName.isEmpty() && p.getTeam().getName() != null

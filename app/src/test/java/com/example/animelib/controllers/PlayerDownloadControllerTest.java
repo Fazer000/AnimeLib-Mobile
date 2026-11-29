@@ -76,6 +76,51 @@ public class PlayerDownloadControllerTest {
         assertFalse(PlayerOptionsAdapter.isVoiceoverDownloaded(animelibAnilibria, ep1, null));
     }
 
+    @Test
+    public void isVoiceoverDownloaded_differentiatesSameTeamNameByPlayerIdAndTeamId() {
+        EpisodesListResponse.EpisodeItem ep1 = createEpisode(101, "1");
+        DownloadedEpisodeEntity dlFirst = createDownloadedWithIds(
+                "1_101_p5001_animelib", 101, "1", "AniLibria", "animelib", 5001, 10, "Озвучка");
+        List<DownloadedEpisodeEntity> downloads = Collections.singletonList(dlFirst);
+
+        EpisodeResponse.PlayerData downloadedVoiceover = createPlayerWithIds("animelib", "AniLibria", 5001, 10, 2, "Озвучка");
+        EpisodeResponse.PlayerData sameNameDifferentIds = createPlayerWithIds("animelib", "AniLibria", 5002, 20, 2, "Озвучка");
+        EpisodeResponse.PlayerData sameNameAndTeamDifferentPlayerId = createPlayerWithIds("animelib", "AniLibria", 5003, 10, 1, "Субтитры");
+
+        assertTrue(PlayerOptionsAdapter.isVoiceoverDownloaded(downloadedVoiceover, ep1, downloads));
+        assertFalse(PlayerOptionsAdapter.isVoiceoverDownloaded(sameNameDifferentIds, ep1, downloads));
+        assertFalse(PlayerOptionsAdapter.isVoiceoverDownloaded(sameNameAndTeamDifferentPlayerId, ep1, downloads));
+    }
+
+    @Test
+    public void findDownloadedEpisodeForVoiceoverIds_supportsLegacyRowsAndMatchesByTeamIdAcrossEpisodes() {
+        EpisodesListResponse.EpisodeItem ep1 = createEpisode(101, "1");
+        DownloadedEpisodeEntity legacyRow = createDownloaded("legacy_101", 101, "1", "AniLibria", "animelib");
+        EpisodeResponse.PlayerData modernQuery = createPlayerWithIds("animelib", "AniLibria", 5001, 10, 2, "Озвучка");
+
+        // Legacy rows (playerId=0, teamId=0) still match by name + type for backwards compatibility
+        assertSame(legacyRow, PlayerDownloadController.findDownloadedEpisodeForVoiceover(
+                Collections.singletonList(legacyRow), ep1, modernQuery));
+
+        // Cross-episode lookup (playerId=0, teamId=10) matches downloaded row with teamId=10 but not teamId=20
+        DownloadedEpisodeEntity dlTeam10 = createDownloadedWithIds(
+                "ep2_t10", 102, "2", "AniLibria", "animelib", 6001, 10, "Озвучка");
+        assertSame(dlTeam10, PlayerDownloadController.findDownloadedEpisodeForVoiceoverIds(
+                Collections.singletonList(dlTeam10), 102, "2", 0, 10, "AniLibria", "animelib", "Озвучка"));
+        assertNull(PlayerDownloadController.findDownloadedEpisodeForVoiceoverIds(
+                Collections.singletonList(dlTeam10), 102, "2", 0, 20, "AniLibria", "animelib", "Озвучка"));
+    }
+
+    @Test
+    public void isMatchingPlayer_doesNotCollideOnSameTeamNameWithDifferentTeamIds() {
+        EpisodeResponse.PlayerData p1 = createPlayerWithIds("animelib", "AniLibria", 5001, 10, 2, "Озвучка");
+        EpisodeResponse.PlayerData p2 = createPlayerWithIds("animelib", "AniLibria", 5002, 20, 2, "Озвучка");
+        EpisodeResponse.PlayerData p1NextEp = createPlayerWithIds("animelib", "AniLibria", 6001, 10, 2, "Озвучка");
+
+        assertFalse(PlayerOptionsAdapter.isMatchingPlayer(p1, p2));
+        assertTrue(PlayerOptionsAdapter.isMatchingPlayer(p1, p1NextEp));
+    }
+
     private static EpisodesListResponse.EpisodeItem createEpisode(int id, String number) {
         EpisodesListResponse.EpisodeItem item = new EpisodesListResponse.EpisodeItem();
         item.setId(id);
@@ -91,12 +136,34 @@ public class PlayerDownloadControllerTest {
         );
     }
 
+    private static DownloadedEpisodeEntity createDownloadedWithIds(
+            String id, int epId, String epNum, String teamName, String playerType,
+            int playerId, int teamId, String translationType) {
+        return new DownloadedEpisodeEntity(
+                id, "1", "Anime", epId, epNum, "Episode " + epNum,
+                teamName, playerType, "/tmp/" + id + ".mp4", 1024L, 1000L, "1080p",
+                null, null, "1", translationType, 1440000L, playerId, teamId
+        );
+    }
+
     private static EpisodeResponse.PlayerData createPlayer(String playerType, String teamName) {
         EpisodeResponse.PlayerData pd = new EpisodeResponse.PlayerData();
         pd.setPlayer(playerType);
         EpisodeResponse.Team team = new EpisodeResponse.Team();
         team.setName(teamName);
         pd.setTeam(team);
+        return pd;
+    }
+
+    private static EpisodeResponse.PlayerData createPlayerWithIds(
+            String playerType, String teamName, int playerId, int teamId, int transId, String transLabel) {
+        EpisodeResponse.PlayerData pd = createPlayer(playerType, teamName);
+        pd.setId(playerId);
+        pd.getTeam().setId(teamId);
+        EpisodeResponse.TranslationType tt = new EpisodeResponse.TranslationType();
+        tt.setId(transId);
+        tt.setLabel(transLabel);
+        pd.setTranslationType(tt);
         return pd;
     }
 }

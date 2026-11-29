@@ -114,6 +114,22 @@ public class PlayerMetadataHelperTest {
         assertSame(p2, PlayerMetadataHelper.findBestSavedPlayerMatch(list, "animelib", 10));
         assertSame(p1, PlayerMetadataHelper.findBestSavedPlayerMatch(list, "other_player", 10));
         assertNull(PlayerMetadataHelper.findBestSavedPlayerMatch(list, "animelib", 999));
+        assertNull(PlayerMetadataHelper.findBestSavedPlayerMatch(list, "animelib", 0));
+    }
+
+    @Test
+    public void findMatchingOnlinePlayerForDownloaded_prioritizesPlayerIdAndTeamIdOverCollidingName() {
+        EpisodeResponse.PlayerData first = createPlayerWithId("animelib", "AniLibria", 10);
+        first.setId(501);
+        EpisodeResponse.PlayerData second = createPlayerWithId("animelib", "AniLibria", 20);
+        second.setId(502);
+
+        List<EpisodeResponse.PlayerData> players = Arrays.asList(first, second);
+
+        assertSame(second, PlayerMetadataHelper.findMatchingOnlinePlayerForDownloaded(
+                players, 502, 20, "AniLibria", "animelib"));
+        assertSame(second, PlayerMetadataHelper.findMatchingOnlinePlayerForDownloaded(
+                players, 0, 20, "AniLibria", "animelib"));
     }
 
     @Test

@@ -11,12 +11,28 @@ public class DownloadTask implements Serializable {
     private String episodeName;
     private String teamName;
     private int teamId;
+    private int playerId;
+    private int translationTypeId;
     private String playerType; // "animelib" or "kodik"
     private String quality; // "1080", "720", "480", "360"
 
     public DownloadTask(String animeId, String animeTitle, String posterUrl, int episodeId,
                         String episodeNumber, String episodeName, String teamName, int teamId,
                         String playerType, String quality) {
+        this(animeId, animeTitle, posterUrl, episodeId, episodeNumber, episodeName,
+                teamName, teamId, 0, 0, playerType, quality);
+    }
+
+    public DownloadTask(String animeId, String animeTitle, String posterUrl, int episodeId,
+                        String episodeNumber, String episodeName, String teamName, int teamId,
+                        int playerId, String playerType, String quality) {
+        this(animeId, animeTitle, posterUrl, episodeId, episodeNumber, episodeName,
+                teamName, teamId, playerId, 0, playerType, quality);
+    }
+
+    public DownloadTask(String animeId, String animeTitle, String posterUrl, int episodeId,
+                        String episodeNumber, String episodeName, String teamName, int teamId,
+                        int playerId, int translationTypeId, String playerType, String quality) {
         this.animeId = animeId;
         this.animeTitle = animeTitle;
         this.posterUrl = posterUrl;
@@ -25,6 +41,8 @@ public class DownloadTask implements Serializable {
         this.episodeName = episodeName;
         this.teamName = teamName;
         this.teamId = teamId;
+        this.playerId = playerId;
+        this.translationTypeId = translationTypeId;
         this.playerType = playerType;
         this.quality = quality;
     }
@@ -39,6 +57,8 @@ public class DownloadTask implements Serializable {
     public String getEpisodeName() { return episodeName; }
     public String getTeamName() { return teamName; }
     public int getTeamId() { return teamId; }
+    public int getPlayerId() { return playerId; }
+    public int getTranslationTypeId() { return translationTypeId; }
     public String getPlayerType() { return playerType; }
     public String getQuality() { return quality; }
 }

@@ -547,7 +547,7 @@ public class PlayersManager {
                     
                     EpisodeResponse.PlayerData matchingPlayer = null;
                     
-                    if (prefs != null && prefs.getPlayer() != null && prefs.getTeamId() != null) {
+                    if (prefs != null && prefs.getPlayer() != null && prefs.getTeamId() != null && prefs.getTeamId() > 0) {
                         Log.d(TAG, "Found saved preferences: player=" + prefs.getPlayer() + ", teamId=" + prefs.getTeamId());
                         
                         // Сначала ищем точное совпадение (сохраненный плеер + озвучка)
@@ -788,36 +788,7 @@ public class PlayersManager {
         boolean hasKodik = kodikPlayers != null && !kodikPlayers.isEmpty();
 
         if (currentPlayerData != null) {
-            if (currentPlayerData.getTeam() != null && currentPlayerData.getTeam().getName() != null) {
-                String teamName = currentPlayerData.getTeam().getName().trim();
-                if (!teamName.isEmpty()) {
-                    boolean foundInAnimelib = false;
-                    if (hasAnimelib) {
-                        for (EpisodeResponse.PlayerData p : animelibPlayers) {
-                            if (p.getTeam() != null && p.getTeam().getName() != null && teamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
-                                sidePanelActiveTab = "animelib";
-                                foundInAnimelib = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (!foundInAnimelib && hasKodik) {
-                        for (EpisodeResponse.PlayerData p : kodikPlayers) {
-                            if (p.getTeam() != null && p.getTeam().getName() != null && teamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
-                                sidePanelActiveTab = "kodik";
-                                break;
-                            }
-                        }
-                    }
-                }
-            } else if (currentPlayerData.getPlayer() != null) {
-                String p = currentPlayerData.getPlayer().toLowerCase();
-                if ("kodik".equals(p) && hasKodik) {
-                    sidePanelActiveTab = "kodik";
-                } else if ("animelib".equals(p) && hasAnimelib) {
-                    sidePanelActiveTab = "animelib";
-                }
-            }
+            sidePanelActiveTab = resolveSidePanelActiveTab(hasAnimelib, hasKodik);
         } else if (!hasAnimelib && hasKodik) {
             sidePanelActiveTab = "kodik";
         } else {
@@ -825,6 +796,76 @@ public class PlayersManager {
         }
 
         updateSidePanelTabContent();
+    }
+
+    private String resolveSidePanelActiveTab(boolean hasAnimelib, boolean hasKodik) {
+        if (currentPlayerData == null) {
+            return (!hasAnimelib && hasKodik) ? "kodik" : "animelib";
+        }
+        int targetPlayerId = currentPlayerData.getId();
+        if (targetPlayerId > 0) {
+            if (hasAnimelib) {
+                for (EpisodeResponse.PlayerData p : animelibPlayers) {
+                    if (p != null && p.getId() == targetPlayerId) {
+                        return "animelib";
+                    }
+                }
+            }
+            if (hasKodik) {
+                for (EpisodeResponse.PlayerData p : kodikPlayers) {
+                    if (p != null && p.getId() == targetPlayerId) {
+                        return "kodik";
+                    }
+                }
+            }
+        }
+        if (currentPlayerData.getPlayer() != null) {
+            String p = currentPlayerData.getPlayer().toLowerCase();
+            if ("kodik".equals(p) && hasKodik) {
+                return "kodik";
+            } else if ("animelib".equals(p) && hasAnimelib) {
+                return "animelib";
+            }
+        }
+        int targetTeamId = currentPlayerData.getTeam() != null ? currentPlayerData.getTeam().getId() : 0;
+        if (targetTeamId > 0) {
+            if (hasAnimelib) {
+                for (EpisodeResponse.PlayerData p : animelibPlayers) {
+                    if (p != null && p.getTeam() != null && p.getTeam().getId() == targetTeamId) {
+                        return "animelib";
+                    }
+                }
+            }
+            if (hasKodik) {
+                for (EpisodeResponse.PlayerData p : kodikPlayers) {
+                    if (p != null && p.getTeam() != null && p.getTeam().getId() == targetTeamId) {
+                        return "kodik";
+                    }
+                }
+            }
+        }
+        if (currentPlayerData.getTeam() != null && currentPlayerData.getTeam().getName() != null) {
+            String teamName = currentPlayerData.getTeam().getName().trim();
+            if (!teamName.isEmpty()) {
+                if (hasAnimelib) {
+                    for (EpisodeResponse.PlayerData p : animelibPlayers) {
+                        if (p != null && p.getTeam() != null && p.getTeam().getName() != null
+                                && teamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
+                            return "animelib";
+                        }
+                    }
+                }
+                if (hasKodik) {
+                    for (EpisodeResponse.PlayerData p : kodikPlayers) {
+                        if (p != null && p.getTeam() != null && p.getTeam().getName() != null
+                                && teamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
+                            return "kodik";
+                        }
+                    }
+                }
+            }
+        }
+        return (!hasAnimelib && hasKodik) ? "kodik" : "animelib";
     }
 
     private void forceSelectTabAndPage(int index) {
@@ -919,17 +960,39 @@ public class PlayersManager {
      */
     private boolean isSamePlayer(EpisodeResponse.PlayerData player1, EpisodeResponse.PlayerData player2) {
         if (player1 == null || player2 == null) return false;
-        
-        // Compare by team name and player type
-        boolean sameTeam = (player1.getTeam() != null && player2.getTeam() != null) ?
-                player1.getTeam().getName().equals(player2.getTeam().getName()) :
-                (player1.getTeam() == null && player2.getTeam() == null);
-        
-        boolean samePlayer = (player1.getPlayer() != null && player2.getPlayer() != null) ?
-                player1.getPlayer().equalsIgnoreCase(player2.getPlayer()) :
-                (player1.getPlayer() == null && player2.getPlayer() == null);
-        
-        return sameTeam && samePlayer;
+        if (player1 == player2) return true;
+
+        boolean samePlayer = (player1.getPlayer() != null && player2.getPlayer() != null)
+                ? player1.getPlayer().equalsIgnoreCase(player2.getPlayer())
+                : (player1.getPlayer() == null && player2.getPlayer() == null);
+        if (!samePlayer) {
+            return false;
+        }
+
+        if (player1.getId() > 0 && player2.getId() > 0 && player1.getId() == player2.getId()) {
+            return true;
+        }
+
+        int trans1 = player1.getTranslationType() != null ? player1.getTranslationType().getId() : 0;
+        int trans2 = player2.getTranslationType() != null ? player2.getTranslationType().getId() : 0;
+        if (trans1 > 0 && trans2 > 0 && trans1 != trans2) {
+            return false;
+        }
+
+        int teamId1 = player1.getTeam() != null ? player1.getTeam().getId() : 0;
+        int teamId2 = player2.getTeam() != null ? player2.getTeam().getId() : 0;
+        if (teamId1 > 0 && teamId2 > 0) {
+            return teamId1 == teamId2;
+        }
+
+        String name1 = (player1.getTeam() != null && player1.getTeam().getName() != null)
+                ? player1.getTeam().getName().trim() : null;
+        String name2 = (player2.getTeam() != null && player2.getTeam().getName() != null)
+                ? player2.getTeam().getName().trim() : null;
+        if (name1 != null && name2 != null) {
+            return name1.equalsIgnoreCase(name2);
+        }
+        return player1.getTeam() == null && player2.getTeam() == null;
     }
     
     public void setCurrentKodikResponse(com.example.animelib.models.KodikResponse response) {

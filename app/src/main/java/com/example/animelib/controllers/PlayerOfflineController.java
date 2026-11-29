@@ -203,13 +203,47 @@ public class PlayerOfflineController {
             List<EpisodeResponse.PlayerData> allPlayers,
             @Nullable DownloadedEpisodeEntity downloadedEp) {
         if (allPlayers == null || allPlayers.isEmpty() || downloadedEp == null) return null;
+        int targetPlayerId = downloadedEp.getPlayerId();
+        int targetTeamId = downloadedEp.getTeamId();
         String targetTeam = downloadedEp.getTeamName() != null ? downloadedEp.getTeamName().trim() : "";
         String targetType = downloadedEp.getPlayerType() != null ? downloadedEp.getPlayerType().trim() : "";
+
+        if (targetPlayerId > 0) {
+            for (EpisodeResponse.PlayerData p : allPlayers) {
+                if (p == null) continue;
+                boolean typeOk = targetType.isEmpty() || p.getPlayer() == null
+                        || targetType.equalsIgnoreCase(p.getPlayer().trim());
+                if (p.getId() == targetPlayerId && typeOk) {
+                    return p;
+                }
+            }
+        }
+
+        if (targetTeamId > 0) {
+            if (!targetType.isEmpty()) {
+                for (EpisodeResponse.PlayerData p : allPlayers) {
+                    if (p == null || p.getTeam() == null) continue;
+                    if (p.getTeam().getId() == targetTeamId
+                            && p.getPlayer() != null && targetType.equalsIgnoreCase(p.getPlayer().trim())) {
+                        return p;
+                    }
+                }
+            }
+            for (EpisodeResponse.PlayerData p : allPlayers) {
+                if (p == null || p.getTeam() == null) continue;
+                if (p.getTeam().getId() == targetTeamId) {
+                    return p;
+                }
+            }
+        }
+
         if (targetTeam.isEmpty()) return null;
 
         if (!targetType.isEmpty()) {
             for (EpisodeResponse.PlayerData p : allPlayers) {
                 if (p == null) continue;
+                int pTeamId = p.getTeam() != null ? p.getTeam().getId() : 0;
+                if (targetTeamId > 0 && pTeamId > 0 && pTeamId != targetTeamId) continue;
                 String teamName = (p.getTeam() != null && p.getTeam().getName() != null)
                         ? p.getTeam().getName().trim() : null;
                 if (teamName != null && targetTeam.equalsIgnoreCase(teamName)
@@ -220,6 +254,8 @@ public class PlayerOfflineController {
         }
         for (EpisodeResponse.PlayerData p : allPlayers) {
             if (p == null) continue;
+            int pTeamId = p.getTeam() != null ? p.getTeam().getId() : 0;
+            if (targetTeamId > 0 && pTeamId > 0 && pTeamId != targetTeamId) continue;
             String teamName = (p.getTeam() != null && p.getTeam().getName() != null)
                     ? p.getTeam().getName().trim() : null;
             if (teamName != null && targetTeam.equalsIgnoreCase(teamName)) {
@@ -233,16 +269,26 @@ public class PlayerOfflineController {
     public EpisodeResponse.PlayerData findMatchingOnlinePlayerForDownloaded(
             List<EpisodeResponse.PlayerData> allPlayers,
             @Nullable DownloadedEpisodeEntity downloadedEp) {
+        int targetPlayerId = downloadedEp != null ? downloadedEp.getPlayerId() : 0;
+        int targetTeamId = downloadedEp != null ? downloadedEp.getTeamId() : 0;
         String targetTeam = downloadedEp != null ? downloadedEp.getTeamName() : null;
         String targetType = downloadedEp != null ? downloadedEp.getPlayerType() : null;
-        return PlayerMetadataHelper.findMatchingOnlinePlayerForDownloaded(allPlayers, targetTeam, targetType);
+        return PlayerMetadataHelper.findMatchingOnlinePlayerForDownloaded(
+                allPlayers, targetPlayerId, targetTeamId, targetTeam, targetType);
     }
 
     public EpisodeResponse.PlayerData createSyntheticPlayerDataForDownloaded(@Nullable DownloadedEpisodeEntity downloadedEp) {
         String playerType = downloadedEp != null ? downloadedEp.getPlayerType() : "animelib";
         String teamName = downloadedEp != null ? downloadedEp.getTeamName() : "Офлайн";
-        EpisodeResponse.PlayerData pd = PlayerMetadataHelper.createSyntheticPlayerData(playerType, teamName);
+        int playerId = downloadedEp != null ? downloadedEp.getPlayerId() : 0;
+        int teamId = downloadedEp != null ? downloadedEp.getTeamId() : 0;
+        EpisodeResponse.PlayerData pd = PlayerMetadataHelper.createSyntheticPlayerData(playerType, teamName, playerId, teamId);
         if (downloadedEp != null) {
+            if (downloadedEp.getTranslationType() != null && !downloadedEp.getTranslationType().trim().isEmpty()) {
+                EpisodeResponse.TranslationType tt = new EpisodeResponse.TranslationType();
+                tt.setLabel(downloadedEp.getTranslationType().trim());
+                pd.setTranslationType(tt);
+            }
             List<EpisodeResponse.TimecodeData> offlineTimecodes =
                     com.example.animelib.models.OfflineEpisodeMetadata.parseTimecodesJson(downloadedEp.getTimecodesJson());
             if (!offlineTimecodes.isEmpty()) {

@@ -25,13 +25,16 @@ public class DownloadedEpisodeEntity {
     private String season;
     private String translationType;
     private long durationMs;
+    private int playerId;
+    private int teamId;
 
     public DownloadedEpisodeEntity(@NonNull String id, String animeId, String animeTitle,
                                    int episodeId, String episodeNumber, String episodeName,
                                    String teamName, String playerType, String localFilePath,
                                    long fileSize, long downloadedAt, String quality,
                                    String subtitlesJson, String timecodesJson,
-                                   String season, String translationType, long durationMs) {
+                                   String season, String translationType, long durationMs,
+                                   int playerId, int teamId) {
         this.id = id;
         this.animeId = animeId;
         this.animeTitle = animeTitle;
@@ -49,6 +52,20 @@ public class DownloadedEpisodeEntity {
         this.season = season;
         this.translationType = translationType;
         this.durationMs = durationMs;
+        this.playerId = playerId;
+        this.teamId = teamId;
+    }
+
+    @androidx.room.Ignore
+    public DownloadedEpisodeEntity(@NonNull String id, String animeId, String animeTitle,
+                                   int episodeId, String episodeNumber, String episodeName,
+                                   String teamName, String playerType, String localFilePath,
+                                   long fileSize, long downloadedAt, String quality,
+                                   String subtitlesJson, String timecodesJson,
+                                   String season, String translationType, long durationMs) {
+        this(id, animeId, animeTitle, episodeId, episodeNumber, episodeName, teamName, playerType,
+                localFilePath, fileSize, downloadedAt, quality, subtitlesJson, timecodesJson,
+                season, translationType, durationMs, 0, 0);
     }
 
     @androidx.room.Ignore
@@ -57,7 +74,7 @@ public class DownloadedEpisodeEntity {
                                    String teamName, String playerType, String localFilePath,
                                    long fileSize, long downloadedAt, String quality) {
         this(id, animeId, animeTitle, episodeId, episodeNumber, episodeName, teamName, playerType,
-                localFilePath, fileSize, downloadedAt, quality, null, null, null, null, 0L);
+                localFilePath, fileSize, downloadedAt, quality, null, null, null, null, 0L, 0, 0);
     }
 
     @androidx.room.Ignore
@@ -66,7 +83,7 @@ public class DownloadedEpisodeEntity {
                                    String playerType, String localFilePath, long fileSize,
                                    long downloadedAt, String quality) {
         this(id, animeId, animeTitle, 0, episodeNumber, episodeName, teamName, playerType,
-                localFilePath, fileSize, downloadedAt, quality, null, null, null, null, 0L);
+                localFilePath, fileSize, downloadedAt, quality, null, null, null, null, 0L, 0, 0);
     }
 
     @NonNull
@@ -120,4 +137,10 @@ public class DownloadedEpisodeEntity {
 
     public long getDurationMs() { return durationMs; }
     public void setDurationMs(long durationMs) { this.durationMs = durationMs; }
+
+    public int getPlayerId() { return playerId; }
+    public void setPlayerId(int playerId) { this.playerId = playerId; }
+
+    public int getTeamId() { return teamId; }
+    public void setTeamId(int teamId) { this.teamId = teamId; }
 }

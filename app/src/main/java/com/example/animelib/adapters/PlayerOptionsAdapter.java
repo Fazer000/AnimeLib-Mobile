@@ -118,8 +118,8 @@ public class PlayerOptionsAdapter extends RecyclerView.Adapter<PlayerOptionsAdap
 
         for (int i = 0; i < players.size(); i++) {
             EpisodeResponse.PlayerData item = players.get(i);
-            boolean wasSelected = isMatchingPlayer(item, previousPlayer);
-            boolean isSelected = isMatchingPlayer(item, newPlayer);
+            boolean wasSelected = isSelectedPlayerItem(item, previousPlayer);
+            boolean isSelected = isSelectedPlayerItem(item, newPlayer);
             if (wasSelected != isSelected) {
                 if (animate) {
                     notifyItemChanged(i, PAYLOAD_SELECTION);
@@ -135,11 +135,39 @@ public class PlayerOptionsAdapter extends RecyclerView.Adapter<PlayerOptionsAdap
         if (a == b) return true;
         if (a == null || b == null || a.size() != b.size()) return false;
         for (int i = 0; i < a.size(); i++) {
-            if (!isMatchingPlayer(a.get(i), b.get(i))) {
+            EpisodeResponse.PlayerData p1 = a.get(i);
+            EpisodeResponse.PlayerData p2 = b.get(i);
+            if (p1 != null && p2 != null && p1.getId() > 0 && p2.getId() > 0 && p1.getId() != p2.getId()) {
+                return false;
+            }
+            if (!isMatchingPlayer(p1, p2)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private boolean isSelectedPlayerItem(@Nullable EpisodeResponse.PlayerData item,
+                                         @Nullable EpisodeResponse.PlayerData target) {
+        if (item == null || target == null) {
+            return false;
+        }
+        if (target.getId() > 0 && containsPlayerWithId(this.players, target.getId())) {
+            return item.getId() == target.getId();
+        }
+        return isMatchingPlayer(item, target);
+    }
+
+    private static boolean containsPlayerWithId(@Nullable List<EpisodeResponse.PlayerData> list, int playerId) {
+        if (list == null || playerId <= 0) {
+            return false;
+        }
+        for (EpisodeResponse.PlayerData p : list) {
+            if (p != null && p.getId() == playerId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isMatchingPlayer(@Nullable EpisodeResponse.PlayerData player,
@@ -162,8 +190,12 @@ public class PlayerOptionsAdapter extends RecyclerView.Adapter<PlayerOptionsAdap
         int playerTeamId = player.getTeam() != null ? player.getTeam().getId() : 0;
         int targetTeamId = target.getTeam() != null ? target.getTeam().getId() : 0;
 
-        boolean teamMatch = (!playerTeam.isEmpty() && playerTeam.equalsIgnoreCase(targetTeam))
-                || (playerTeamId > 0 && playerTeamId == targetTeamId);
+        boolean teamMatch;
+        if (playerTeamId > 0 && targetTeamId > 0) {
+            teamMatch = (playerTeamId == targetTeamId);
+        } else {
+            teamMatch = !playerTeam.isEmpty() && playerTeam.equalsIgnoreCase(targetTeam);
+        }
 
         boolean playerTypeMatch = (player.getPlayer() == null || target.getPlayer() == null
                 || player.getPlayer().isEmpty() || target.getPlayer().isEmpty()
@@ -197,7 +229,7 @@ public class PlayerOptionsAdapter extends RecyclerView.Adapter<PlayerOptionsAdap
     public void onBindViewHolder(@NonNull PlayerViewHolder holder, int position, @NonNull List<Object> payloads) {
         if (!payloads.isEmpty() && payloads.contains(PAYLOAD_SELECTION)) {
             EpisodeResponse.PlayerData player = players.get(position);
-            boolean isCurrentPlayer = isMatchingPlayer(player, currentPlayer);
+            boolean isCurrentPlayer = isSelectedPlayerItem(player, currentPlayer);
             applySelectionState(holder, isCurrentPlayer, true);
             return;
         }
@@ -277,7 +309,7 @@ public class PlayerOptionsAdapter extends RecyclerView.Adapter<PlayerOptionsAdap
         }
 
         // Apply active/inactive state cleanly without jerky alpha blinks
-        boolean isCurrentPlayer = isMatchingPlayer(player, currentPlayer);
+        boolean isCurrentPlayer = isSelectedPlayerItem(player, currentPlayer);
         holder.itemView.animate().cancel();
         holder.itemView.setScaleX(1.0f);
         holder.itemView.setScaleY(1.0f);
@@ -291,7 +323,7 @@ public class PlayerOptionsAdapter extends RecyclerView.Adapter<PlayerOptionsAdap
                 pendingSelectionRunnable = null;
             }
 
-            boolean alreadySelected = isMatchingPlayer(player, currentPlayer);
+            boolean alreadySelected = isSelectedPlayerItem(player, currentPlayer);
             if (!alreadySelected) {
                 updateCurrentPlayer(player, true);
                 if (visualSelectionListener != null) {

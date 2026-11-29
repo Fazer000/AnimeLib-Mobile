@@ -733,11 +733,16 @@ public class OfflineSyncManager {
                 if (downloadedEp.getPlayerType() != null && !downloadedEp.getPlayerType().trim().isEmpty()) {
                     playerName = normalizePlayerName(downloadedEp.getPlayerType());
                 }
+                if (teamId <= 0 && downloadedEp.getTeamId() > 0) {
+                    teamId = downloadedEp.getTeamId();
+                }
                 if (teamId <= 0 && downloadedEp.getTeamName() != null && !downloadedEp.getTeamName().trim().isEmpty()) {
                     EpisodeResponse epData = gateway.fetchEpisodeDataSync(episodeId);
                     if (epData != null && epData.getData() != null && epData.getData().getPlayers() != null) {
                         EpisodeResponse.PlayerData matched = findMatchingPlayer(
                                 epData.getData().getPlayers(),
+                                downloadedEp.getPlayerId(),
+                                downloadedEp.getTeamId(),
                                 downloadedEp.getTeamName().trim(),
                                 downloadedEp.getPlayerType()
                         );
@@ -897,11 +902,36 @@ public class OfflineSyncManager {
 
         @Nullable
         private static EpisodeResponse.PlayerData findMatchingPlayer(List<EpisodeResponse.PlayerData> players,
+                                                                     int targetPlayerId,
+                                                                     int targetTeamId,
                                                                      String targetTeamName,
                                                                      @Nullable String targetPlayerType) {
-            if (players == null || targetTeamName == null) return null;
+            if (players == null) return null;
+            if (targetPlayerId > 0) {
+                for (EpisodeResponse.PlayerData p : players) {
+                    if (p != null && p.getId() == targetPlayerId) {
+                        return p;
+                    }
+                }
+            }
+            if (targetTeamId > 0) {
+                for (EpisodeResponse.PlayerData p : players) {
+                    if (p != null && p.getTeam() != null && p.getTeam().getId() == targetTeamId
+                            && (targetPlayerType == null || targetPlayerType.trim().isEmpty()
+                            || (p.getPlayer() != null && targetPlayerType.trim().equalsIgnoreCase(p.getPlayer().trim())))) {
+                        return p;
+                    }
+                }
+                for (EpisodeResponse.PlayerData p : players) {
+                    if (p != null && p.getTeam() != null && p.getTeam().getId() == targetTeamId) {
+                        return p;
+                    }
+                }
+            }
+            if (targetTeamName == null) return null;
             for (EpisodeResponse.PlayerData p : players) {
                 if (p == null || p.getTeam() == null || p.getTeam().getName() == null) continue;
+                if (targetTeamId > 0 && p.getTeam().getId() > 0 && p.getTeam().getId() != targetTeamId) continue;
                 if (targetTeamName.equalsIgnoreCase(p.getTeam().getName().trim())
                         && (targetPlayerType == null || targetPlayerType.trim().isEmpty()
                         || (p.getPlayer() != null && targetPlayerType.trim().equalsIgnoreCase(p.getPlayer().trim())))) {
@@ -910,6 +940,7 @@ public class OfflineSyncManager {
             }
             for (EpisodeResponse.PlayerData p : players) {
                 if (p == null || p.getTeam() == null || p.getTeam().getName() == null) continue;
+                if (targetTeamId > 0 && p.getTeam().getId() > 0 && p.getTeam().getId() != targetTeamId) continue;
                 if (targetTeamName.equalsIgnoreCase(p.getTeam().getName().trim())) {
                     return p;
                 }

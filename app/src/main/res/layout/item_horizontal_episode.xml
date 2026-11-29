@@ -32,7 +32,7 @@
         android:text="RECAP"
         android:textStyle="bold"
         android:textSize="@dimen/ds_text_nano"
-        android:textColor="@color/ds_text_link"
+        android:textColor="@color/ds_text_on_accent"
         android:gravity="center"
         android:visibility="gone" />
     

@@ -149,9 +149,24 @@ public final class PlayerMetadataHelper {
     }
 
     public static EpisodeResponse.PlayerData createSyntheticPlayerData(String playerType, String teamName) {
+        return createSyntheticPlayerData(playerType, teamName, 0, 0);
+    }
+
+    public static EpisodeResponse.PlayerData createSyntheticPlayerData(
+            String playerType,
+            String teamName,
+            int playerId,
+            int teamId
+    ) {
         EpisodeResponse.PlayerData pd = new EpisodeResponse.PlayerData();
+        if (playerId > 0) {
+            pd.setId(playerId);
+        }
         pd.setPlayer(playerType != null ? playerType : "animelib");
         EpisodeResponse.Team team = new EpisodeResponse.Team();
+        if (teamId > 0) {
+            team.setId(teamId);
+        }
         team.setName(teamName != null ? teamName : "Офлайн");
         pd.setTeam(team);
         return pd;
@@ -175,23 +190,70 @@ public final class PlayerMetadataHelper {
             String targetTeamName,
             String targetPlayerType
     ) {
+        return findMatchingOnlinePlayerForDownloaded(allPlayers, 0, 0, targetTeamName, targetPlayerType);
+    }
+
+    public static EpisodeResponse.PlayerData findMatchingOnlinePlayerForDownloaded(
+            List<EpisodeResponse.PlayerData> allPlayers,
+            int targetPlayerId,
+            int targetTeamId,
+            String targetTeamName,
+            String targetPlayerType
+    ) {
         if (allPlayers == null || allPlayers.isEmpty()) return null;
         String cleanTargetName = targetTeamName != null ? targetTeamName.trim() : "";
+        String cleanTargetType = targetPlayerType != null ? targetPlayerType.trim() : "";
+
+        if (targetPlayerId > 0) {
+            if (!cleanTargetType.isEmpty()) {
+                for (EpisodeResponse.PlayerData p : allPlayers) {
+                    if (p != null && p.getId() == targetPlayerId && p.getPlayer() != null
+                            && cleanTargetType.equalsIgnoreCase(p.getPlayer().trim())) {
+                        return p;
+                    }
+                }
+            }
+            for (EpisodeResponse.PlayerData p : allPlayers) {
+                if (p != null && p.getId() == targetPlayerId) {
+                    return p;
+                }
+            }
+        }
+
+        if (targetTeamId > 0) {
+            if (!cleanTargetType.isEmpty()) {
+                for (EpisodeResponse.PlayerData p : allPlayers) {
+                    if (p != null && p.getTeam() != null && p.getTeam().getId() == targetTeamId
+                            && p.getPlayer() != null && cleanTargetType.equalsIgnoreCase(p.getPlayer().trim())) {
+                        return p;
+                    }
+                }
+            }
+            for (EpisodeResponse.PlayerData p : allPlayers) {
+                if (p != null && p.getTeam() != null && p.getTeam().getId() == targetTeamId) {
+                    return p;
+                }
+            }
+        }
 
         if (!cleanTargetName.isEmpty()) {
             for (EpisodeResponse.PlayerData p : allPlayers) {
                 if (p == null) continue;
+                int pTeamId = p.getTeam() != null ? p.getTeam().getId() : 0;
+                if (targetTeamId > 0 && pTeamId > 0 && pTeamId != targetTeamId) continue;
                 String teamName = (p.getTeam() != null && p.getTeam().getName() != null)
                         ? p.getTeam().getName().trim() : null;
                 if (teamName != null && cleanTargetName.equalsIgnoreCase(teamName)) {
-                    if (targetPlayerType == null || p.getPlayer() == null
-                            || targetPlayerType.equalsIgnoreCase(p.getPlayer())) {
+                    if (cleanTargetType.isEmpty() || p.getPlayer() == null
+                            || cleanTargetType.equalsIgnoreCase(p.getPlayer().trim())) {
                         return p;
                     }
                 }
             }
             for (EpisodeResponse.PlayerData p : allPlayers) {
                 if (p == null) continue;
+                int pTeamId = p.getTeam() != null ? p.getTeam().getId() : 0;
+                if (targetTeamId > 0 && pTeamId > 0 && pTeamId != targetTeamId) continue;
                 String teamName = (p.getTeam() != null && p.getTeam().getName() != null)
                         ? p.getTeam().getName().trim() : null;
                 if (teamName != null && cleanTargetName.equalsIgnoreCase(teamName)) {
@@ -213,7 +275,7 @@ public final class PlayerMetadataHelper {
             String savedPlayer,
             Integer savedTeamId
     ) {
-        if (players == null || players.isEmpty() || savedPlayer == null || savedTeamId == null) {
+        if (players == null || players.isEmpty() || savedPlayer == null || savedTeamId == null || savedTeamId <= 0) {
             return null;
         }
         for (EpisodeResponse.PlayerData player : players) {

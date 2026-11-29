@@ -97,21 +97,55 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         public String title;
         public String teamName;
         public int teamId;
+        public int playerId;
+        public int translationTypeId;
+        public String translationTypeLabel;
         public String playerType;
         public String coverUrl;
         public String qualitiesString;
 
         public VoiceoverOption(String title, String teamName, int teamId, String playerType, String coverUrl, String qualitiesString) {
+            this(title, teamName, teamId, 0, 0, null, playerType, coverUrl, qualitiesString);
+        }
+
+        public VoiceoverOption(String title, String teamName, int teamId, int playerId,
+                               int translationTypeId, String translationTypeLabel,
+                               String playerType, String coverUrl, String qualitiesString) {
             this.title = title;
             this.teamName = teamName;
             this.teamId = teamId;
+            this.playerId = playerId;
+            this.translationTypeId = translationTypeId;
+            this.translationTypeLabel = translationTypeLabel;
             this.playerType = playerType;
             this.coverUrl = coverUrl;
             this.qualitiesString = qualitiesString;
         }
 
         public VoiceoverOption(String title, String teamName, int teamId, String playerType) {
-            this(title, teamName, teamId, playerType, null, null);
+            this(title, teamName, teamId, 0, 0, null, playerType, null, null);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof VoiceoverOption)) return false;
+            VoiceoverOption other = (VoiceoverOption) o;
+            if (playerId > 0 && other.playerId > 0) {
+                return playerId == other.playerId;
+            }
+            return teamId == other.teamId
+                    && translationTypeId == other.translationTypeId
+                    && java.util.Objects.equals(playerType, other.playerType)
+                    && java.util.Objects.equals(teamName, other.teamName);
+        }
+
+        @Override
+        public int hashCode() {
+            if (playerId > 0) {
+                return java.util.Objects.hash(playerId);
+            }
+            return java.util.Objects.hash(teamId, translationTypeId, playerType, teamName);
         }
 
         @NonNull
@@ -140,6 +174,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     private String animeId;
     private String animeTitle;
     private String posterUrl;
+    private int sourceEpisodeId;
     private List<EpisodesListResponse.EpisodeItem> episodeItems = new ArrayList<>();
     private List<EpisodeResponse.PlayerData> currentPlayers = new ArrayList<>();
 
@@ -199,10 +234,18 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     public static DownloadBottomSheet newInstance(String animeId, String animeTitle, String posterUrl,
                                                  List<EpisodesListResponse.EpisodeItem> episodeItems,
                                                  List<EpisodeResponse.PlayerData> currentPlayers) {
+        return newInstance(animeId, animeTitle, posterUrl, episodeItems, currentPlayers, 0);
+    }
+
+    public static DownloadBottomSheet newInstance(String animeId, String animeTitle, String posterUrl,
+                                                 List<EpisodesListResponse.EpisodeItem> episodeItems,
+                                                 List<EpisodeResponse.PlayerData> currentPlayers,
+                                                 int sourceEpisodeId) {
         DownloadBottomSheet fragment = new DownloadBottomSheet();
         fragment.animeId = animeId;
         fragment.animeTitle = animeTitle;
         fragment.posterUrl = posterUrl;
+        fragment.sourceEpisodeId = sourceEpisodeId;
         if (episodeItems != null) fragment.episodeItems = episodeItems;
         if (currentPlayers != null) fragment.currentPlayers = currentPlayers;
         return fragment;
@@ -693,31 +736,48 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             return null;
         }
         if (selectedVoiceover != null) {
+            if (selectedVoiceover.playerId > 0) {
+                for (EpisodeResponse.PlayerData p : currentPlayers) {
+                    if (p != null && p.getId() == selectedVoiceover.playerId && matchesSelectedPlayerType(p)) {
+                        return p;
+                    }
+                }
+            }
             for (EpisodeResponse.PlayerData p : currentPlayers) {
-                if (p != null && p.getPlayer() != null) {
-                    boolean matchPlayer = p.getPlayer().equalsIgnoreCase(selectedPlayerType) ||
-                            ("animelib".equalsIgnoreCase(selectedPlayerType) && p.getPlayer().toLowerCase().contains("animelib")) ||
-                            ("kodik".equalsIgnoreCase(selectedPlayerType) && p.getPlayer().toLowerCase().contains("kodik"));
-                    boolean matchTeam = p.getTeam() != null &&
-                            (p.getTeam().getId() == selectedVoiceover.teamId ||
-                             (p.getTeam().getName() != null && selectedVoiceover.teamName != null && p.getTeam().getName().equalsIgnoreCase(selectedVoiceover.teamName)));
-                    if (matchPlayer && matchTeam) {
+                if (p != null && matchesSelectedPlayerType(p) && p.getTeam() != null) {
+                    int pTeamId = p.getTeam().getId();
+                    boolean matchTeam;
+                    if (selectedVoiceover.teamId > 0 && pTeamId > 0) {
+                        matchTeam = (pTeamId == selectedVoiceover.teamId);
+                    } else {
+                        matchTeam = (p.getTeam().getName() != null && selectedVoiceover.teamName != null
+                                && p.getTeam().getName().trim().equalsIgnoreCase(selectedVoiceover.teamName.trim()));
+                    }
+                    int pTransId = p.getTranslationType() != null ? p.getTranslationType().getId() : 0;
+                    boolean matchTrans = (selectedVoiceover.translationTypeId <= 0 || pTransId <= 0
+                            || pTransId == selectedVoiceover.translationTypeId);
+                    if (matchTeam && matchTrans) {
                         return p;
                     }
                 }
             }
         }
         for (EpisodeResponse.PlayerData p : currentPlayers) {
-            if (p != null && p.getPlayer() != null) {
-                boolean matchPlayer = p.getPlayer().equalsIgnoreCase(selectedPlayerType) ||
-                        ("animelib".equalsIgnoreCase(selectedPlayerType) && p.getPlayer().toLowerCase().contains("animelib")) ||
-                        ("kodik".equalsIgnoreCase(selectedPlayerType) && p.getPlayer().toLowerCase().contains("kodik"));
-                if (matchPlayer) {
-                    return p;
-                }
+            if (p != null && matchesSelectedPlayerType(p)) {
+                return p;
             }
         }
         return null;
+    }
+
+    private boolean matchesSelectedPlayerType(EpisodeResponse.PlayerData p) {
+        if (p == null || p.getPlayer() == null || selectedPlayerType == null) {
+            return false;
+        }
+        String pLower = p.getPlayer().toLowerCase();
+        return p.getPlayer().equalsIgnoreCase(selectedPlayerType)
+                || ("animelib".equalsIgnoreCase(selectedPlayerType) && pLower.contains("animelib"))
+                || ("kodik".equalsIgnoreCase(selectedPlayerType) && pLower.contains("kodik"));
     }
 
     private void updateAvailableQualities() {
@@ -871,10 +931,18 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
         if (currentPlayers != null) {
             for (EpisodeResponse.PlayerData p : currentPlayers) {
-                if (p.getTeam() != null) {
+                if (p != null && p.getTeam() != null) {
                     String pType = p.getPlayer() != null ? p.getPlayer().toLowerCase() : "animelib";
-                    String title = p.getTeam().getName();
-                    String key = p.getTeam().getId() + "_" + pType;
+                    String rawName = p.getTeam().getName();
+                    String title = rawName != null ? rawName : "";
+                    int teamId = p.getTeam().getId();
+                    int playerId = p.getId();
+                    int transId = p.getTranslationType() != null ? p.getTranslationType().getId() : 0;
+                    String transLabel = p.getTranslationType() != null ? p.getTranslationType().getLabel() : null;
+
+                    String key = playerId > 0
+                            ? (pType + "_pid_" + playerId)
+                            : (pType + "_tid_" + teamId + "_tr_" + transId + "_name_" + title.trim().toLowerCase());
                     if (!addedKeys.contains(key)) {
                         addedKeys.add(key);
                         String coverUrl = p.getCoverUrl();
@@ -890,7 +958,8 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                                 qualitiesStr = String.join(", ", qList);
                             }
                         }
-                        allVoiceovers.add(new VoiceoverOption(title, p.getTeam().getName(), p.getTeam().getId(), pType, coverUrl, qualitiesStr));
+                        allVoiceovers.add(new VoiceoverOption(
+                                title, rawName, teamId, playerId, transId, transLabel, pType, coverUrl, qualitiesStr));
                     }
                 }
             }
@@ -1048,10 +1117,14 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         // Snapshot list on UI thread to avoid ConcurrentModificationException and field races
         final List<EpisodeCheckItem> snapshot = new ArrayList<>(checkItems);
         final String targetAnimeId = animeId;
-        final String targetTeamName = option.teamName;
+        final VoiceoverOption targetOption = option;
+        final int openEpisodeId = sourceEpisodeId;
 
         backgroundExecutor.execute(() -> {
             List<DownloadService.TaskProgressItem> activeTasks = DownloadService.getActiveTaskItems();
+            List<DownloadedEpisodeEntity> animeDownloads = databaseManager != null
+                    ? databaseManager.getEpisodesForAnimeSync(targetAnimeId)
+                    : Collections.emptyList();
             int size = snapshot.size();
             boolean[] downloadedFlags = new boolean[size];
             boolean[] downloadingFlags = new boolean[size];
@@ -1061,9 +1134,18 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 if (item == null || item.episode == null) continue;
                 int epId = item.episode.getId();
                 String epNum = item.episode.getNumber();
-                DownloadedEpisodeEntity downloaded = databaseManager != null
-                        ? databaseManager.findDownloadedEpisode(targetAnimeId, epId, epNum, targetTeamName)
-                        : null;
+                int targetPlayerIdForEp = (openEpisodeId > 0 && epId == openEpisodeId) ? targetOption.playerId : 0;
+
+                DownloadedEpisodeEntity downloaded = com.example.animelib.controllers.PlayerDownloadController.findDownloadedEpisodeForVoiceoverIds(
+                        animeDownloads,
+                        epId,
+                        epNum,
+                        targetPlayerIdForEp,
+                        targetOption.teamId,
+                        targetOption.teamName,
+                        targetOption.playerType,
+                        targetOption.translationTypeLabel
+                );
 
                 boolean isDownloadingOrQueued = false;
                 if (activeTasks != null) {
@@ -1072,7 +1154,8 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                             java.util.Objects.equals(activeItem.task.getAnimeId(), targetAnimeId) &&
                             (activeItem.task.getEpisodeId() == epId || java.util.Objects.equals(activeItem.task.getEpisodeNumber(), epNum)) &&
                             (activeItem.status == DownloadService.TaskProgressItem.STATUS_WAITING ||
-                             activeItem.status == DownloadService.TaskProgressItem.STATUS_DOWNLOADING)) {
+                             activeItem.status == DownloadService.TaskProgressItem.STATUS_DOWNLOADING) &&
+                            isTaskMatchingVoiceover(activeItem.task, targetOption, targetPlayerIdForEp)) {
                             isDownloadingOrQueued = true;
                             break;
                         }
@@ -1108,6 +1191,34 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         });
     }
 
+    private static boolean isTaskMatchingVoiceover(DownloadTask task, VoiceoverOption option, int targetPlayerIdForEp) {
+        if (task == null || option == null) return false;
+        String taskPlayerType = task.getPlayerType() != null ? task.getPlayerType().trim() : "";
+        String optPlayerType = option.playerType != null ? option.playerType.trim() : "";
+        if (!taskPlayerType.isEmpty() && !optPlayerType.isEmpty() && !taskPlayerType.equalsIgnoreCase(optPlayerType)) {
+            return false;
+        }
+        if (targetPlayerIdForEp > 0 && task.getPlayerId() > 0) {
+            return task.getPlayerId() == targetPlayerIdForEp;
+        }
+        if (option.teamId > 0 && task.getTeamId() > 0) {
+            if (task.getTeamId() != option.teamId) {
+                return false;
+            }
+            if (option.translationTypeId > 0 && task.getTranslationTypeId() > 0
+                    && task.getTranslationTypeId() != option.translationTypeId) {
+                return false;
+            }
+            return true;
+        }
+        String taskTeam = task.getTeamName() != null ? task.getTeamName().trim() : "";
+        String optTeam = option.teamName != null ? option.teamName.trim() : "";
+        if (!taskTeam.isEmpty() && !optTeam.isEmpty()) {
+            return taskTeam.equalsIgnoreCase(optTeam);
+        }
+        return true;
+    }
+
     private void updateDownloadButtonText() {
         int selectedCount = 0;
         for (EpisodeCheckItem item : checkItems) {
@@ -1140,6 +1251,8 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         ArrayList<DownloadTask> tasks = new ArrayList<>();
         for (EpisodeCheckItem item : checkItems) {
             if (item.isChecked && item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading) {
+                int epId = item.episode.getId();
+                int taskPlayerId = (sourceEpisodeId > 0 && epId == sourceEpisodeId) ? selectedVoiceover.playerId : 0;
                 String epNum = item.episode.getNumber();
                 String rawName = item.episode.getName();
                 String epName = com.example.animelib.VideoPlayerActivity.cleanEpisodeName(rawName, epNum);
@@ -1147,11 +1260,13 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                         animeId,
                         animeTitle != null ? animeTitle : "Аниме #" + animeId,
                         posterUrl,
-                        item.episode.getId(),
+                        epId,
                         epNum,
                         epName,
                         selectedVoiceover.teamName,
                         selectedVoiceover.teamId,
+                        taskPlayerId,
+                        selectedVoiceover.translationTypeId,
                         selectedVoiceover.playerType,
                         qualityNum
                 );

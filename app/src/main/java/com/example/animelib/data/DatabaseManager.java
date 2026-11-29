@@ -788,7 +788,9 @@ public class DatabaseManager {
                 src.getTimecodesJson(),
                 src.getSeason(),
                 src.getTranslationType(),
-                src.getDurationMs()
+                src.getDurationMs(),
+                src.getPlayerId(),
+                src.getTeamId()
         );
     }
 
@@ -1005,6 +1007,20 @@ public class DatabaseManager {
 
     public DownloadedEpisodeEntity findDownloadedEpisode(String animeId, int episodeId, String teamName) {
         return findDownloadedEpisode(animeId, episodeId, null, teamName);
+    }
+
+    public DownloadedEpisodeEntity findDownloadedEpisode(String animeId,
+                                                         int episodeId,
+                                                         String episodeNumber,
+                                                         int playerId,
+                                                         int teamId,
+                                                         String teamName,
+                                                         String playerType) {
+        if (animeId == null) return null;
+        List<DownloadedEpisodeEntity> candidates = getEpisodesForAnimeSync(animeId);
+        return com.example.animelib.controllers.PlayerDownloadController.findDownloadedEpisodeForVoiceoverIds(
+                candidates, episodeId, episodeNumber, playerId, teamId, teamName, playerType
+        );
     }
 
     public DownloadedEpisodeEntity findDownloadedEpisode(String animeId, String episodeNumber, String teamName) {

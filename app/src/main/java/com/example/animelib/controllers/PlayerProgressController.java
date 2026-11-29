@@ -675,6 +675,9 @@ public class PlayerProgressController {
         int realEpisodeId = (downloadedEp != null)
                 ? (downloadedEp.getEpisodeId() > 0 ? downloadedEp.getEpisodeId() : 0)
                 : (episode.getId() > 0 ? episode.getId() : 0);
+        int resolvedTeamId = (downloadedEp != null && downloadedEp.getTeamId() > 0)
+                ? downloadedEp.getTeamId()
+                : 0;
 
         String mediaSlug = callback != null ? callback.getMediaSlug() : null;
         if (mediaSlug == null || mediaSlug.trim().isEmpty()) {
@@ -688,7 +691,7 @@ public class PlayerProgressController {
                 animeId,
                 mediaSlug,
                 realEpisodeId,
-                0,
+                resolvedTeamId,
                 parsedEpNumber,
                 timecode,
                 statusId
