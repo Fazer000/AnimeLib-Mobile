@@ -750,6 +750,11 @@ public class PlayerOfflineController {
 
             // Priority 4: Bookmark (API when online, local DB only when offline / network unavailable)
             boolean hasInternet = com.example.animelib.managers.OfflineSyncManager.isNetworkAvailable(activity);
+            if (hasInternet && !com.example.animelib.util.LatestViewsManager.hasCachedRemoteCover(activity, animeId)) {
+                try {
+                    apiService.fetchAnimeInfoSync(animeId);
+                } catch (Exception ignored) {}
+            }
             boolean allowOfflineDbFallback = !hasInternet;
             AnimeBookmarkResponse.BookmarkData resolvedOnlineBookmark = null;
             OfflineBookmarkEntity resolvedOfflineBookmark = null;

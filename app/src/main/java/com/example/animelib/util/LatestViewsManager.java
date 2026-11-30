@@ -29,7 +29,9 @@ public class LatestViewsManager {
     private static final String TAG = "LatestViewsManager";
     private static final String PREF_NAME = "latest_views_pref";
     private static final String KEY_LATEST_VIEWS = "latest_views_json";
+    private static final String KEY_MEDIA_CACHE = "media_metadata_cache_json";
     private static final int MAX_LATEST_VIEWS = 50;
+    private static final int MAX_MEDIA_CACHE = 200;
 
     public interface AnimeInfoFetcher {
         @Nullable
@@ -37,6 +39,8 @@ public class LatestViewsManager {
     }
 
     private static String cachedJson = null;
+    private static JsonArray cachedMediaMetadata = null;
+    private static volatile WeakReference<WebView> lastAttachedWebViewRef = null;
 
     private static final ExecutorService ENRICH_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "latest-views-enricher");
@@ -54,16 +58,37 @@ public class LatestViewsManager {
     public static synchronized void saveLatestView(Context context, JsonObject newEntry) {
         if (context == null || newEntry == null) return;
         try {
-            SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+            Context appCtx = context.getApplicationContext();
+            JsonObject preparedEntry = newEntry.deepCopy();
+            JsonObject incomingMedia = getMediaObject(preparedEntry);
+            if (incomingMedia != null) {
+                if (hasValidCover(incomingMedia)) {
+                    cacheMediaObjectInternal(appCtx, incomingMedia);
+                } else {
+                    JsonObject cachedMedia = findCachedMediaInternal(appCtx, incomingMedia);
+                    if (cachedMedia != null) {
+                        preparedEntry.add("media", mergeMediaObjects(incomingMedia, cachedMedia));
+                    }
+                }
+            }
+
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
             String existingJson = prefs.getString(KEY_LATEST_VIEWS, "[]");
             JsonArray currentArray = parseJsonArraySafe(existingJson);
 
-            JsonArray updatedArray = mergeIntoLatestViewsArray(currentArray, newEntry, MAX_LATEST_VIEWS);
+            JsonArray updatedArray = mergeIntoLatestViewsArray(currentArray, preparedEntry, MAX_LATEST_VIEWS);
+            if (updatedArray.size() > 0 && updatedArray.get(0).isJsonObject()) {
+                JsonObject savedTopMedia = getMediaObject(updatedArray.get(0).getAsJsonObject());
+                if (hasValidCover(savedTopMedia)) {
+                    cacheMediaObjectInternal(appCtx, savedTopMedia);
+                }
+            }
 
             String updatedJson = updatedArray.toString();
             prefs.edit().putString(KEY_LATEST_VIEWS, updatedJson).apply();
             cachedJson = updatedJson;
 
+            pushToLastAttachedWebViewIfPossible(updatedJson);
             safeLogDebug("Saved latest-view entry successfully. Total items in list: " + updatedArray.size());
         } catch (Exception e) {
             safeLogError("Failed to save latest view", e);
@@ -80,8 +105,9 @@ public class LatestViewsManager {
             return;
         }
         try {
+            Context appCtx = context.getApplicationContext();
             String trimmed = jsonFromJS.trim();
-            SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
             JsonArray existingArray = parseJsonArraySafe(prefs.getString(KEY_LATEST_VIEWS, "[]"));
             JsonArray jsArray = parseJsonArraySafe(trimmed);
 
@@ -90,6 +116,21 @@ public class LatestViewsManager {
                 finalJson = "[]";
             } else {
                 JsonArray merged = mergeArrayFromJs(existingArray, jsArray, MAX_LATEST_VIEWS);
+                for (int i = 0; i < merged.size(); i++) {
+                    JsonElement el = merged.get(i);
+                    if (el == null || !el.isJsonObject()) continue;
+                    JsonObject entry = el.getAsJsonObject();
+                    JsonObject media = getMediaObject(entry);
+                    if (media == null) continue;
+                    if (hasValidCover(media)) {
+                        cacheMediaObjectInternal(appCtx, media);
+                    } else {
+                        JsonObject cachedMedia = findCachedMediaInternal(appCtx, media);
+                        if (cachedMedia != null) {
+                            entry.add("media", mergeMediaObjects(media, cachedMedia));
+                        }
+                    }
+                }
                 finalJson = merged.toString();
             }
 
@@ -99,6 +140,177 @@ public class LatestViewsManager {
         } catch (Exception e) {
             safeLogError("Failed to update latest-views from JS", e);
         }
+    }
+
+    // ==================== Persistent Remote Media/Cover Cache ====================
+
+    public static synchronized void cacheMediaObject(@Nullable Context context, @Nullable JsonObject media) {
+        if (context == null || media == null) return;
+        cacheMediaObjectInternal(context.getApplicationContext(), media);
+    }
+
+    public static void cacheMediaFromAnimeInfo(@Nullable Context context, @Nullable AnimeInfoResponse.Data data) {
+        if (context == null || data == null) return;
+        JsonObject media = buildMediaObjectFromAnimeInfo(data);
+        if (hasValidCover(media)) {
+            cacheMediaObject(context, media);
+        }
+    }
+
+    public static void cacheMediaFromAnimeJson(@Nullable Context context,
+                                               @Nullable String animeIdOrSlug,
+                                               @Nullable JsonObject rawData) {
+        if (context == null || rawData == null) return;
+        JsonObject media = buildMediaObjectFromAnimeJson(animeIdOrSlug, rawData);
+        if (media != null && hasValidCover(media)) {
+            cacheMediaObject(context, media);
+        }
+    }
+
+    public static void cacheMediaFromPosterUrl(@Nullable Context context,
+                                               @Nullable String animeIdOrSlug,
+                                               @Nullable String title,
+                                               @Nullable String remotePosterUrl) {
+        if (context == null || !isValidRemoteCoverUrl(remotePosterUrl)) return;
+        JsonObject media = buildMediaObjectFromPosterUrl(animeIdOrSlug, title, remotePosterUrl);
+        if (media != null && hasValidCover(media)) {
+            cacheMediaObject(context, media);
+        }
+    }
+
+    @Nullable
+    public static synchronized JsonObject findCachedMedia(@Nullable Context context, String... identifiers) {
+        if (identifiers == null || identifiers.length == 0) return null;
+        JsonObject probe = buildProbeMediaFromIdentifiers(identifiers);
+        if (probe == null) return null;
+        Context appCtx = context != null ? context.getApplicationContext() : null;
+        return findCachedMediaInternal(appCtx, probe);
+    }
+
+    public static boolean hasCachedRemoteCover(@Nullable Context context, String... identifiers) {
+        return hasValidCover(findCachedMedia(context, identifiers));
+    }
+
+    private static JsonArray getMediaCacheArrayLocked(@NonNull Context appCtx) {
+        if (cachedMediaMetadata == null) {
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+            cachedMediaMetadata = parseJsonArraySafe(prefs.getString(KEY_MEDIA_CACHE, "[]"));
+        }
+        return cachedMediaMetadata;
+    }
+
+    private static void cacheMediaObjectInternal(@NonNull Context appCtx, @Nullable JsonObject media) {
+        if (media == null || !hasValidCover(media)) return;
+        if (extractNumericId(media) <= 0 && isGenericOrEmptySlug(getString(media, "slug_url"))
+                && isGenericOrEmptySlug(getString(media, "slug"))) {
+            return;
+        }
+        try {
+            JsonArray cache = getMediaCacheArrayLocked(appCtx);
+            JsonObject probeWrapper = wrapMedia(media);
+            JsonObject matchedExisting = null;
+            JsonArray remaining = new JsonArray();
+
+            for (int i = 0; i < cache.size(); i++) {
+                JsonElement el = cache.get(i);
+                if (el == null || !el.isJsonObject()) continue;
+                JsonObject existing = el.getAsJsonObject();
+                if (isSameMediaEntry(probeWrapper, wrapMedia(existing))) {
+                    matchedExisting = matchedExisting == null
+                            ? existing
+                            : mergeMediaObjects(matchedExisting, existing);
+                } else {
+                    remaining.add(existing);
+                }
+            }
+
+            JsonObject mergedMedia = mergeMediaObjects(media, matchedExisting);
+            if (!hasValidCover(mergedMedia)) return;
+
+            JsonArray updated = new JsonArray();
+            updated.add(mergedMedia);
+            for (int i = 0; i < remaining.size() && updated.size() < MAX_MEDIA_CACHE; i++) {
+                updated.add(remaining.get(i));
+            }
+            cachedMediaMetadata = updated;
+            SharedPreferences prefs = appCtx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(KEY_MEDIA_CACHE, updated.toString()).apply();
+        } catch (Exception e) {
+            safeLogError("Failed to persist media metadata cache", e);
+        }
+    }
+
+    @Nullable
+    private static JsonObject findCachedMediaInternal(@Nullable Context appCtx, @Nullable JsonObject probeMedia) {
+        if (probeMedia == null) return null;
+
+        // 1. Сначала пробуем RAM-кэш AnimeInfoResponse (если открывали онлайн в этой сессии)
+        AnimeInfoResponse.Data ramData = findCachedAnimeInfoData(probeMedia);
+        JsonObject ramMedia = ramData != null ? buildMediaObjectFromAnimeInfo(ramData) : null;
+
+        // 2. Затем пробуем постоянный кэш метаданных в SharedPreferences (переживает перезапуск и офлайн)
+        JsonObject diskMedia = null;
+        if (appCtx != null) {
+            JsonArray cache = getMediaCacheArrayLocked(appCtx);
+            JsonObject probeWrapper = wrapMedia(probeMedia);
+            for (int i = 0; i < cache.size(); i++) {
+                JsonElement el = cache.get(i);
+                if (el == null || !el.isJsonObject()) continue;
+                JsonObject candidate = el.getAsJsonObject();
+                if (isSameMediaEntry(probeWrapper, wrapMedia(candidate))) {
+                    diskMedia = candidate.deepCopy();
+                    break;
+                }
+            }
+        }
+
+        if (ramMedia != null && diskMedia != null) {
+            return mergeMediaObjects(ramMedia, diskMedia);
+        }
+        if (ramMedia != null) return ramMedia;
+        return diskMedia;
+    }
+
+    @Nullable
+    private static JsonObject buildProbeMediaFromIdentifiers(String... identifiers) {
+        if (identifiers == null) return null;
+        JsonObject probe = new JsonObject();
+        int numericId = 0;
+        String slugUrl = "";
+        String slug = "";
+        for (String raw : identifiers) {
+            if (raw == null) continue;
+            String val = raw.trim();
+            if (val.isEmpty()) continue;
+            if (numericId <= 0) {
+                String extracted = OfflineSyncManager.extractNumericAnimeId(val);
+                if (extracted != null) {
+                    try { numericId = Integer.parseInt(extracted); } catch (NumberFormatException ignored) {}
+                }
+            }
+            if (isCanonicalSlugUrl(val)) {
+                slugUrl = val;
+                slug = extractSlugSuffix(val);
+            } else if (slugUrl.isEmpty() && !isGenericOrEmptySlug(val)) {
+                slugUrl = val;
+            }
+            if (slug.isEmpty() && !isGenericOrEmptySlug(val) && !val.matches("^\\d+$")) {
+                slug = extractSlugSuffix(val);
+            }
+        }
+        if (numericId <= 0 && slugUrl.isEmpty() && slug.isEmpty()) {
+            return null;
+        }
+        if (numericId > 0) probe.addProperty("id", numericId);
+        if (!slugUrl.isEmpty()) probe.addProperty("slug_url", slugUrl);
+        if (!slug.isEmpty()) probe.addProperty("slug", slug);
+        return probe;
+    }
+
+    private static JsonObject wrapMedia(@NonNull JsonObject media) {
+        JsonObject wrapper = new JsonObject();
+        wrapper.add("media", media);
+        return wrapper;
     }
 
     /**
@@ -142,52 +354,92 @@ public class LatestViewsManager {
 
     private static void injectLatestViewsToWebViewInternal(@Nullable WebView webView, boolean allowBackgroundEnrich) {
         if (webView == null) return;
+        lastAttachedWebViewRef = new WeakReference<>(webView);
         String currentUrl = webView.getUrl();
-        if (currentUrl != null && !currentUrl.isEmpty() && !currentUrl.toLowerCase(Locale.ROOT).contains("animelib")) {
+        if (!isAnimeLibUrl(currentUrl)) {
             safeLogDebug("Skipping latest-views injection for non-animelib domain page: " + currentUrl);
             return;
         }
         final Context appContext = webView.getContext().getApplicationContext();
 
-        // Быстро применяем кэш AnimeInfo, если он уже есть в памяти, чтобы не отправлять в WebView пустышку
+        // Быстро применяем кэш AnimeInfo и постоянный кэш обложек, чтобы не отправлять в WebView пустышку
         enrichFromCacheOnly(appContext);
 
         final String latestViewsJson = getLatestViewsJson(appContext);
         if (latestViewsJson != null && !latestViewsJson.isEmpty()
                 && !"[]".equals(latestViewsJson) && !"null".equals(latestViewsJson)) {
-            webView.post(() -> {
-                try {
-                    String jsScript = buildWebViewMergeScript(latestViewsJson);
-                    webView.evaluateJavascript(jsScript, null);
-                } catch (Exception e) {
-                    safeLogError("Error injecting latest-views into WebView", e);
-                }
-            });
+            postLatestViewsToWebView(webView, latestViewsJson);
         }
 
-        if (allowBackgroundEnrich && hasIncompleteEntries(appContext)) {
-            enrichIncompleteLatestViewsAsync(appContext, webView);
+        if (allowBackgroundEnrich && (hasIncompleteEntries(appContext) || IS_ENRICHING.get())) {
+            enrichIncompleteLatestViewsAsync(appContext, webView, latestViewsJson);
+        }
+    }
+
+    private static boolean isAnimeLibUrl(@Nullable String url) {
+        if (url == null || url.isEmpty()) return true;
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.contains("animelib") || lower.contains("anilib");
+    }
+
+    private static void postLatestViewsToWebView(@NonNull WebView webView, @NonNull String latestViewsJson) {
+        webView.post(() -> {
+            try {
+                if (!webView.isAttachedToWindow()) return;
+                String liveUrl = webView.getUrl();
+                if (!isAnimeLibUrl(liveUrl)) return;
+                String jsScript = buildWebViewMergeScript(latestViewsJson);
+                webView.evaluateJavascript(jsScript, null);
+            } catch (Exception e) {
+                safeLogError("Error injecting latest-views into WebView", e);
+            }
+        });
+    }
+
+    private static void pushToLastAttachedWebViewIfPossible(@Nullable String latestViewsJson) {
+        if (latestViewsJson == null || latestViewsJson.isEmpty()
+                || "[]".equals(latestViewsJson) || "null".equals(latestViewsJson)) {
+            return;
+        }
+        WeakReference<WebView> ref = lastAttachedWebViewRef;
+        WebView target = ref != null ? ref.get() : null;
+        if (target != null && target.isAttachedToWindow()) {
+            postLatestViewsToWebView(target, latestViewsJson);
         }
     }
 
     public static void enrichIncompleteLatestViewsAsync(@Nullable Context context, @Nullable WebView webViewToRefresh) {
+        enrichIncompleteLatestViewsAsync(context, webViewToRefresh, null);
+    }
+
+    private static void enrichIncompleteLatestViewsAsync(@Nullable Context context,
+                                                         @Nullable WebView webViewToRefresh,
+                                                         @Nullable String previouslyInjectedJson) {
         if (context == null) return;
         final Context appContext = context.getApplicationContext();
-        final WeakReference<WebView> webViewRef = webViewToRefresh != null
+        if (webViewToRefresh != null) {
+            lastAttachedWebViewRef = new WeakReference<>(webViewToRefresh);
+        }
+        final WeakReference<WebView> explicitWebViewRef = webViewToRefresh != null
                 ? new WeakReference<>(webViewToRefresh)
                 : null;
         ENRICH_EXECUTOR.execute(() -> {
             boolean updated = enrichIncompleteLatestViewsSync(appContext);
-            if (updated && webViewRef != null) {
-                WebView target = webViewRef.get();
-                if (target != null && target.isAttachedToWindow()) {
-                    target.post(() -> {
-                        WebView attached = webViewRef.get();
-                        if (attached != null && attached.isAttachedToWindow()) {
-                            injectLatestViewsToWebViewInternal(attached, false);
-                        }
-                    });
-                }
+            String latestNow = getLatestViewsJson(appContext);
+            boolean changedSinceInject = previouslyInjectedJson != null
+                    && latestNow != null
+                    && !latestNow.equals(previouslyInjectedJson);
+            if (!updated && !changedSinceInject) {
+                return;
+            }
+            WebView target = explicitWebViewRef != null ? explicitWebViewRef.get() : null;
+            if (target == null) {
+                WeakReference<WebView> fallbackRef = lastAttachedWebViewRef;
+                target = fallbackRef != null ? fallbackRef.get() : null;
+            }
+            if (target != null && target.isAttachedToWindow() && latestNow != null
+                    && !latestNow.isEmpty() && !"[]".equals(latestNow) && !"null".equals(latestNow)) {
+                postLatestViewsToWebView(target, latestNow);
             }
         });
     }
@@ -242,11 +494,13 @@ public class LatestViewsManager {
             JsonObject media = getMediaObject(entry);
             if (!isIncompleteMedia(media)) continue;
 
-            AnimeInfoResponse.Data cachedData = findCachedAnimeInfoData(media);
-            if (cachedData != null) {
-                JsonObject richMedia = buildMediaObjectFromAnimeInfo(cachedData);
-                entry.add("media", mergeMediaObjects(richMedia, media));
-                changed = true;
+            JsonObject richMedia = findCachedMediaInternal(appContext, media);
+            if (richMedia != null) {
+                JsonObject merged = mergeMediaObjects(richMedia, media);
+                if (!merged.equals(media)) {
+                    entry.add("media", merged);
+                    changed = true;
+                }
             }
         }
 
@@ -255,7 +509,7 @@ public class LatestViewsManager {
             SharedPreferences prefs = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
             prefs.edit().putString(KEY_LATEST_VIEWS, updatedJson).apply();
             cachedJson = updatedJson;
-            safeLogDebug("Enriched incomplete latest-views entry from in-memory AnimeInfo cache");
+            safeLogDebug("Enriched incomplete latest-views entry from cached media metadata");
         }
         return changed;
     }
@@ -288,6 +542,9 @@ public class LatestViewsManager {
                 if (data != null) {
                     JsonObject richMedia = buildMediaObjectFromAnimeInfo(data);
                     synchronized (LatestViewsManager.class) {
+                        if (hasValidCover(richMedia)) {
+                            cacheMediaObjectInternal(appContext, richMedia);
+                        }
                         SharedPreferences prefs = appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
                         JsonArray current = parseJsonArraySafe(prefs.getString(KEY_LATEST_VIEWS, "[]"));
                         boolean patched = applyEnrichedMediaToArray(current, media, richMedia);
@@ -474,28 +731,8 @@ public class LatestViewsManager {
         boolean incHasCover = hasValidCover(inc);
         boolean exHasCover = hasValidCover(ex);
         JsonObject mergedCover = new JsonObject();
-        if (exHasCover) {
-            JsonObject exCover = getChildObject(ex, "cover");
-            if (exCover != null) {
-                for (String k : exCover.keySet()) {
-                    String v = getString(exCover, k);
-                    if (!v.isEmpty() && isValidRemoteCoverValue(v)) {
-                        mergedCover.addProperty(k, v);
-                    }
-                }
-            }
-        }
-        if (incHasCover) {
-            JsonObject incCover = getChildObject(inc, "cover");
-            if (incCover != null) {
-                for (String k : incCover.keySet()) {
-                    String v = getString(incCover, k);
-                    if (!v.isEmpty() && isValidRemoteCoverValue(v)) {
-                        mergedCover.addProperty(k, v);
-                    }
-                }
-            }
-        }
+        mergeCoverFieldsInto(mergedCover, getChildObject(ex, "cover"));
+        mergeCoverFieldsInto(mergedCover, getChildObject(inc, "cover"));
         out.add("cover", mergedCover);
 
         // 3. slug_url и slug
@@ -574,14 +811,133 @@ public class LatestViewsManager {
         if (data.getCover() != null) {
             AnimeInfoResponse.Cover c = data.getCover();
             if (isValidRemoteCoverValue(c.getFilename())) coverObj.addProperty("filename", c.getFilename().trim());
-            if (isValidRemoteCoverValue(c.getThumbnail())) coverObj.addProperty("thumbnail", c.getThumbnail().trim());
-            if (isValidRemoteCoverValue(c.getDefaultUrl())) coverObj.addProperty("default", c.getDefaultUrl().trim());
-            if (isValidRemoteCoverValue(c.getMd())) coverObj.addProperty("md", c.getMd().trim());
+            String thumb = normalizeRemoteCoverUrl(c.getThumbnail());
+            String def = normalizeRemoteCoverUrl(c.getDefaultUrl());
+            String md = normalizeRemoteCoverUrl(c.getMd());
+            if (thumb != null) coverObj.addProperty("thumbnail", thumb);
+            if (def != null) coverObj.addProperty("default", def);
+            if (md != null) coverObj.addProperty("md", md);
         }
         mediaObj.add("cover", coverObj);
         mediaObj.addProperty("site", 5);
         mediaObj.addProperty("model", "anime");
         return mediaObj;
+    }
+
+    @Nullable
+    public static JsonObject buildMediaObjectFromAnimeJson(@Nullable String fallbackIdOrSlug,
+                                                           @Nullable JsonObject rawData) {
+        if (rawData == null) return null;
+        JsonObject mediaObj = new JsonObject();
+        int id = getInt(rawData, "id");
+        String slugUrl = getString(rawData, "slug_url");
+        if (slugUrl.isEmpty() && fallbackIdOrSlug != null) {
+            slugUrl = fallbackIdOrSlug.trim();
+        }
+        if (id <= 0) {
+            String extracted = OfflineSyncManager.extractNumericAnimeId(
+                    !slugUrl.isEmpty() ? slugUrl : fallbackIdOrSlug
+            );
+            if (extracted != null) {
+                try { id = Integer.parseInt(extracted); } catch (NumberFormatException ignored) {}
+            }
+        }
+        if (slugUrl.isEmpty() && id > 0) {
+            slugUrl = String.valueOf(id);
+        }
+        mediaObj.addProperty("id", id);
+
+        String name = getString(rawData, "name");
+        String rusName = getString(rawData, "rus_name");
+        String engName = getString(rawData, "eng_name");
+        if (name.isEmpty() && !rusName.isEmpty()) {
+            name = rusName;
+        }
+        mediaObj.addProperty("name", name);
+        mediaObj.addProperty("rus_name", rusName);
+        mediaObj.addProperty("eng_name", engName);
+        mediaObj.addProperty("slug_url", slugUrl);
+        mediaObj.addProperty("slug", extractSlugSuffix(slugUrl));
+
+        JsonObject coverObj = new JsonObject();
+        JsonObject rawCover = getChildObject(rawData, "cover");
+        if (rawCover == null) rawCover = getChildObject(rawData, "poster");
+        if (rawCover != null) {
+            mergeCoverFieldsInto(coverObj, rawCover);
+        }
+        mediaObj.add("cover", coverObj);
+        mediaObj.addProperty("site", 5);
+        mediaObj.addProperty("model", "anime");
+        return mediaObj;
+    }
+
+    @Nullable
+    public static JsonObject buildMediaObjectFromPosterUrl(@Nullable String animeIdOrSlug,
+                                                           @Nullable String title,
+                                                           @Nullable String remotePosterUrl) {
+        String normalized = normalizeRemoteCoverUrl(remotePosterUrl);
+        if (normalized == null) return null;
+        JsonObject mediaObj = new JsonObject();
+        String safeSlugUrl = animeIdOrSlug != null ? animeIdOrSlug.trim() : "";
+        int id = 0;
+        String extracted = OfflineSyncManager.extractNumericAnimeId(safeSlugUrl);
+        if (extracted != null) {
+            try { id = Integer.parseInt(extracted); } catch (NumberFormatException ignored) {}
+        }
+        if (id <= 0 && isGenericOrEmptySlug(safeSlugUrl)) {
+            return null;
+        }
+        mediaObj.addProperty("id", id);
+        String cleanTitle = !isPlaceholderTitle(title) ? title.trim() : "";
+        mediaObj.addProperty("name", cleanTitle);
+        mediaObj.addProperty("rus_name", cleanTitle);
+        mediaObj.addProperty("eng_name", "");
+        mediaObj.addProperty("slug_url", safeSlugUrl);
+        mediaObj.addProperty("slug", extractSlugSuffix(safeSlugUrl));
+
+        JsonObject coverObj = new JsonObject();
+        coverObj.addProperty("default", normalized);
+        coverObj.addProperty("md", normalized);
+        coverObj.addProperty("thumbnail", normalized);
+        mediaObj.add("cover", coverObj);
+        mediaObj.addProperty("site", 5);
+        mediaObj.addProperty("model", "anime");
+        return mediaObj;
+    }
+
+    private static void mergeCoverFieldsInto(@NonNull JsonObject targetCover, @Nullable JsonObject sourceCover) {
+        if (sourceCover == null) return;
+        for (String k : sourceCover.keySet()) {
+            String raw = getString(sourceCover, k);
+            if (raw.isEmpty()) continue;
+            if ("filename".equals(k)) {
+                if (isValidRemoteCoverValue(raw)) {
+                    targetCover.addProperty(k, raw);
+                }
+            } else {
+                String normalized = normalizeRemoteCoverUrl(raw);
+                if (normalized != null) {
+                    targetCover.addProperty(k, normalized);
+                }
+            }
+        }
+        // Если пришли поля url/main (из некоторых ответов), продублируем в default/md/thumbnail
+        String fallbackUrl = normalizeRemoteCoverUrl(getString(targetCover, "default"));
+        if (fallbackUrl == null) fallbackUrl = normalizeRemoteCoverUrl(getString(targetCover, "md"));
+        if (fallbackUrl == null) fallbackUrl = normalizeRemoteCoverUrl(getString(targetCover, "thumbnail"));
+        if (fallbackUrl == null) fallbackUrl = normalizeRemoteCoverUrl(getString(sourceCover, "url"));
+        if (fallbackUrl == null) fallbackUrl = normalizeRemoteCoverUrl(getString(sourceCover, "main"));
+        if (fallbackUrl != null) {
+            if (!isValidRemoteCoverUrl(getString(targetCover, "default"))) {
+                targetCover.addProperty("default", fallbackUrl);
+            }
+            if (!isValidRemoteCoverUrl(getString(targetCover, "md"))) {
+                targetCover.addProperty("md", fallbackUrl);
+            }
+            if (!isValidRemoteCoverUrl(getString(targetCover, "thumbnail"))) {
+                targetCover.addProperty("thumbnail", fallbackUrl);
+            }
+        }
     }
 
     public static boolean isSameMediaEntry(@Nullable JsonObject entryA, @Nullable JsonObject entryB) {
@@ -628,10 +984,32 @@ public class LatestViewsManager {
         if (media == null) return false;
         JsonObject cover = getChildObject(media, "cover");
         if (cover == null) return false;
-        return isValidRemoteCoverValue(getString(cover, "default"))
-                || isValidRemoteCoverValue(getString(cover, "md"))
-                || isValidRemoteCoverValue(getString(cover, "thumbnail"))
-                || isValidRemoteCoverValue(getString(cover, "filename"));
+        return isValidRemoteCoverUrl(getString(cover, "default"))
+                || isValidRemoteCoverUrl(getString(cover, "md"))
+                || isValidRemoteCoverUrl(getString(cover, "thumbnail"));
+    }
+
+    public static boolean isValidRemoteCoverUrl(@Nullable String value) {
+        if (!isValidRemoteCoverValue(value)) return false;
+        String v = value.trim();
+        String lower = v.toLowerCase(Locale.ROOT);
+        return lower.startsWith("http://")
+                || lower.startsWith("https://")
+                || lower.startsWith("//")
+                || lower.startsWith("/uploads/");
+    }
+
+    @Nullable
+    public static String normalizeRemoteCoverUrl(@Nullable String value) {
+        if (!isValidRemoteCoverUrl(value)) return null;
+        String v = value.trim();
+        if (v.startsWith("//")) {
+            return "https:" + v;
+        }
+        if (v.startsWith("/uploads/")) {
+            return "https://cover.imglib.info" + v;
+        }
+        return v;
     }
 
     public static boolean isValidRemoteCoverValue(@Nullable String value) {
@@ -717,20 +1095,34 @@ public class LatestViewsManager {
             "      if (!t || t === '-' || t === '—') return true;" +
             "      return /^(anime|аниме|загрузка\\.{0,3}|аниме\\s*#\\d+|anime\\s*#\\d+)$/i.test(t);" +
             "    }" +
+            "    function isValidRemoteCoverUrl(v) {" +
+            "      if (typeof v !== 'string') return false;" +
+            "      v = v.trim();" +
+            "      if (!v) return false;" +
+            "      var low = v.toLowerCase();" +
+            "      if (low.indexOf('file://') === 0 || low.indexOf('content://') === 0 ||" +
+            "          low.indexOf('/data/') === 0 || low.indexOf('/storage/') === 0 ||" +
+            "          low.indexOf('/sdcard/') === 0 || low.indexOf('placeholder') !== -1) return false;" +
+            "      return low.indexOf('http://') === 0 || low.indexOf('https://') === 0 || low.indexOf('//') === 0 || low.indexOf('/uploads/') === 0;" +
+            "    }" +
             "    function hasValidCover(c) {" +
             "      if (!c || typeof c !== 'object') return false;" +
-            "      var vals = [c.default, c.md, c.thumbnail, c.filename];" +
-            "      for (var i = 0; i < vals.length; i++) {" +
-            "        var v = vals[i];" +
-            "        if (typeof v === 'string') {" +
+            "      return isValidRemoteCoverUrl(c.default) || isValidRemoteCoverUrl(c.md) || isValidRemoteCoverUrl(c.thumbnail);" +
+            "    }" +
+            "    function mergeCovers(incCover, exCover) {" +
+            "      var out = {};" +
+            "      [exCover, incCover].forEach(function(src) {" +
+            "        if (!src || typeof src !== 'object') return;" +
+            "        Object.keys(src).forEach(function(k) {" +
+            "          var v = src[k];" +
+            "          if (typeof v !== 'string') return;" +
             "          v = v.trim();" +
-            "          var low = v.toLowerCase();" +
-            "          if (v && low.indexOf('file://') !== 0 && low.indexOf('content://') !== 0 &&" +
-            "              low.indexOf('/data/') !== 0 && low.indexOf('/storage/') !== 0 &&" +
-            "              low.indexOf('/sdcard/') !== 0 && low.indexOf('placeholder') === -1) return true;" +
-            "        }" +
-            "      }" +
-            "      return false;" +
+            "          if (!v) return;" +
+            "          if (k === 'filename') { if (v.toLowerCase().indexOf('placeholder') === -1) out[k] = v; }" +
+            "          else if (isValidRemoteCoverUrl(v)) { out[k] = v.indexOf('//') === 0 ? ('https:' + v) : (v.indexOf('/uploads/') === 0 ? ('https://cover.imglib.info' + v) : v); }" +
+            "        });" +
+            "      });" +
+            "      return out;" +
             "    }" +
             "    function extractNumericId(m) {" +
             "      if (!m) return 0;" +
@@ -750,12 +1142,15 @@ public class LatestViewsManager {
             "      return false;" +
             "    }" +
             "    function mergeMedia(incoming, existing) {" +
-            "      if (!existing) return incoming;" +
+            "      if (!existing) {" +
+            "        var single = Object.assign({}, incoming);" +
+            "        single.cover = mergeCovers(incoming.cover, null);" +
+            "        return single;" +
+            "      }" +
             "      var out = Object.assign({}, existing, incoming);" +
             "      var incCov = hasValidCover(incoming.cover);" +
             "      var exCov = hasValidCover(existing.cover);" +
-            "      if (!incCov && exCov) { out.cover = existing.cover; }" +
-            "      else if (incCov && exCov) { out.cover = Object.assign({}, existing.cover, incoming.cover); }" +
+            "      out.cover = mergeCovers(incCov ? incoming.cover : null, exCov ? existing.cover : null);" +
             "      var incId = (incoming.id && parseInt(incoming.id, 10) > 0) ? parseInt(incoming.id, 10) : 0;" +
             "      var exId = (existing.id && parseInt(existing.id, 10) > 0) ? parseInt(existing.id, 10) : 0;" +
             "      out.id = incId > 0 ? incId : (exId > 0 ? exId : extractNumericId(out));" +
@@ -806,8 +1201,14 @@ public class LatestViewsManager {
             "    }" +
             "    if (updated) {" +
             "      if (list.length > 50) list = list.slice(0, 50);" +
-            "      localStorage.setItem('latest-views', JSON.stringify(list));" +
-            "      console.log('[LatestViewsManager] Synced latest-views into localStorage');" +
+            "      var serialized = JSON.stringify(list);" +
+            "      if (serialized !== existingStr) {" +
+            "        localStorage.setItem('latest-views', serialized);" +
+            "        try {" +
+            "          window.dispatchEvent(new StorageEvent('storage', { key: 'latest-views', oldValue: existingStr, newValue: serialized, storageArea: localStorage }));" +
+            "        } catch(_se) {}" +
+            "        console.log('[LatestViewsManager] Synced latest-views into localStorage');" +
+            "      }" +
             "    }" +
             "  } catch(e) {" +
             "    console.error('[LatestViewsManager] Error injecting latest-views:', e);" +

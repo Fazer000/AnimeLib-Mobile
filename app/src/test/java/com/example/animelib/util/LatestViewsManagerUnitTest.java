@@ -243,9 +243,63 @@ public class LatestViewsManagerUnitTest {
     public void testWebViewMergeScriptContainsSafeMergeHelpers() {
         String script = LatestViewsManager.buildWebViewMergeScript("[{\"media\":{\"id\":25673}}]");
         assertTrue(script.contains("mergeMedia"));
+        assertTrue(script.contains("mergeCovers"));
         assertTrue(script.contains("hasValidCover"));
         assertTrue(script.contains("isPlaceholderTitle"));
         assertTrue(script.contains("extractNumericId"));
+        assertTrue(script.contains("StorageEvent"));
         assertNotNull(JsonParser.parseString("[{\"media\":{\"id\":25673}}]"));
+    }
+
+    @Test
+    public void testBareFilenameAloneDoesNotCountAsValidCover() {
+        JsonObject media = new JsonObject();
+        JsonObject cover = new JsonObject();
+        cover.addProperty("filename", "cover.jpg");
+        media.add("cover", cover);
+
+        assertFalse(LatestViewsManager.hasValidCover(media));
+        assertTrue(LatestViewsManager.isIncompleteMedia(media));
+    }
+
+    @Test
+    public void testBuildMediaFromPosterUrlNormalizesRelativeUrlsAndRejectsLocalPaths() {
+        assertNull(LatestViewsManager.buildMediaObjectFromPosterUrl(
+                "25673", "Кайдзю", "/data/user/0/com.example.animelib/files/cached_posters/25673.jpg"));
+        assertNull(LatestViewsManager.buildMediaObjectFromPosterUrl(
+                "25673", "Кайдзю", "file:///storage/emulated/0/25673.jpg"));
+
+        JsonObject fromRelative = LatestViewsManager.buildMediaObjectFromPosterUrl(
+                "25673--kaijuu-8", "Кайдзю", "/uploads/cover/kaijuu8/cover/default.jpg");
+        assertNotNull(fromRelative);
+        assertTrue(LatestViewsManager.hasValidCover(fromRelative));
+        assertEquals(25673, fromRelative.get("id").getAsInt());
+        assertEquals("https://cover.imglib.info/uploads/cover/kaijuu8/cover/default.jpg",
+                fromRelative.getAsJsonObject("cover").get("default").getAsString());
+
+        JsonObject fromProtocolRelative = LatestViewsManager.buildMediaObjectFromPosterUrl(
+                "25673", "Кайдзю", "//cover.imglib.info/uploads/cover/kaijuu8/cover/md.jpg");
+        assertNotNull(fromProtocolRelative);
+        assertEquals("https://cover.imglib.info/uploads/cover/kaijuu8/cover/md.jpg",
+                fromProtocolRelative.getAsJsonObject("cover").get("md").getAsString());
+    }
+
+    @Test
+    public void testBuildMediaFromAnimeJsonPreservesFullCoverAndCanonicalSlug() {
+        JsonObject rawData = JsonParser.parseString(
+                "{\"id\":25673,\"name\":\"Kaijuu 8-gou\",\"rus_name\":\"Кайдзю номер восемь\","
+                        + "\"eng_name\":\"Kaiju No. 8\",\"slug_url\":\"25673--kaijuu-8\","
+                        + "\"cover\":{\"filename\":\"k8.jpg\",\"default\":\"https://cover.imglib.info/k8/default.jpg\","
+                        + "\"md\":\"https://cover.imglib.info/k8/md.jpg\",\"thumbnail\":\"https://cover.imglib.info/k8/thumb.jpg\"}}"
+        ).getAsJsonObject();
+
+        JsonObject media = LatestViewsManager.buildMediaObjectFromAnimeJson("25673", rawData);
+        assertNotNull(media);
+        assertTrue(LatestViewsManager.hasValidCover(media));
+        assertFalse(LatestViewsManager.isIncompleteMedia(media));
+        assertEquals("25673--kaijuu-8", media.get("slug_url").getAsString());
+        assertEquals("https://cover.imglib.info/k8/default.jpg",
+                media.getAsJsonObject("cover").get("default").getAsString());
+        assertEquals("k8.jpg", media.getAsJsonObject("cover").get("filename").getAsString());
     }
 }

@@ -914,11 +914,24 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         if (externalDir != null && !externalDir.exists()) externalDir.mkdirs();
         File externalPosterFile = externalDir != null ? new File(externalDir, animeId + ".jpg") : null;
 
+        String existingPoster = anime.getPosterUrl();
+        if (com.example.animelib.util.LatestViewsManager.isValidRemoteCoverUrl(existingPoster)) {
+            com.example.animelib.util.LatestViewsManager.cacheMediaFromPosterUrl(
+                    this, animeId, anime.getTitle(), existingPoster
+            );
+        }
+
         if (internalPosterFile.exists() && internalPosterFile.length() > 0) {
             String path = internalPosterFile.getAbsolutePath();
             if (!path.equals(anime.getPosterUrl())) {
                 anime.setPosterUrl(path);
                 databaseManager.saveDownloadedAnime(anime);
+            }
+            if (com.example.animelib.managers.OfflineSyncManager.isNetworkAvailable(DownloadsActivity.this)
+                    && !com.example.animelib.util.LatestViewsManager.hasCachedRemoteCover(this, animeId)) {
+                try {
+                    getOrCreateApiService().fetchAnimeInfoSync(animeId);
+                } catch (Exception ignored) {}
             }
             return;
         }
@@ -928,6 +941,12 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             if (!path.equals(anime.getPosterUrl())) {
                 anime.setPosterUrl(path);
                 databaseManager.saveDownloadedAnime(anime);
+            }
+            if (com.example.animelib.managers.OfflineSyncManager.isNetworkAvailable(DownloadsActivity.this)
+                    && !com.example.animelib.util.LatestViewsManager.hasCachedRemoteCover(this, animeId)) {
+                try {
+                    getOrCreateApiService().fetchAnimeInfoSync(animeId);
+                } catch (Exception ignored) {}
             }
             return;
         }

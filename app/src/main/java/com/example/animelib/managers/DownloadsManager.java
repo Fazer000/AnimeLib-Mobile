@@ -443,11 +443,16 @@ public class DownloadsManager {
 
                     long now = System.currentTimeMillis();
                     String posterSource = !isPlaceholderUrl(task.getPosterUrl()) ? task.getPosterUrl() : animeMeta.posterUrl;
-                    String localPosterPath = downloadAndSavePoster(task.getAnimeId(), posterSource, taskCancelFlag);
-
                     String finalAnimeTitle = !isPlaceholderTitle(task.getAnimeTitle())
                             ? task.getAnimeTitle()
                             : (!isPlaceholderTitle(animeMeta.title) ? animeMeta.title : "Аниме #" + task.getAnimeId());
+
+                    if (com.example.animelib.util.LatestViewsManager.isValidRemoteCoverUrl(posterSource)) {
+                        com.example.animelib.util.LatestViewsManager.cacheMediaFromPosterUrl(
+                                context, task.getAnimeId(), finalAnimeTitle, posterSource
+                        );
+                    }
+                    String localPosterPath = downloadAndSavePoster(task.getAnimeId(), posterSource, taskCancelFlag);
 
                     DownloadedAnimeEntity animeEntity = new DownloadedAnimeEntity(
                             task.getAnimeId(),
@@ -1733,6 +1738,7 @@ public class DownloadsManager {
                     JsonObject json = ApiClientCore.getSharedGson().fromJson(jsonStr, JsonObject.class);
                     if (json != null && json.has("data") && json.get("data").isJsonObject()) {
                         JsonObject data = json.getAsJsonObject("data");
+                        com.example.animelib.util.LatestViewsManager.cacheMediaFromAnimeJson(context, task.getAnimeId(), data);
                         if (titleIsPlaceholder) {
                             String realTitle = readJsonString(data, "rus_name");
                             if (realTitle == null) realTitle = readJsonString(data, "name");

@@ -191,20 +191,37 @@
                                 if (!t || t === '-' || t === '—') return true;
                                 return /^(anime|аниме|загрузка\.{0,3}|аниме\s*#\d+|anime\s*#\d+)$/i.test(t);
                             }
+                            function isValidRemoteCoverUrl(v) {
+                                if (typeof v !== 'string') return false;
+                                v = v.trim();
+                                if (!v) return false;
+                                var low = v.toLowerCase();
+                                if (low.indexOf('file://') === 0 || low.indexOf('content://') === 0 ||
+                                    low.indexOf('/data/') === 0 || low.indexOf('/storage/') === 0 ||
+                                    low.indexOf('/sdcard/') === 0 || low.indexOf('placeholder') !== -1) return false;
+                                return low.indexOf('http://') === 0 || low.indexOf('https://') === 0 || low.indexOf('//') === 0 || low.indexOf('/uploads/') === 0;
+                            }
                             function hasValidCover(c) {
                                 if (!c || typeof c !== 'object') return false;
-                                var vals = [c.default, c.md, c.thumbnail, c.filename];
-                                for (var i = 0; i < vals.length; i++) {
-                                    var v = vals[i];
-                                    if (typeof v === 'string') {
+                                return isValidRemoteCoverUrl(c.default) || isValidRemoteCoverUrl(c.md) || isValidRemoteCoverUrl(c.thumbnail);
+                            }
+                            function mergeCovers(incCover, exCover) {
+                                var out = {};
+                                [exCover, incCover].forEach(function(src) {
+                                    if (!src || typeof src !== 'object') return;
+                                    Object.keys(src).forEach(function(k) {
+                                        var v = src[k];
+                                        if (typeof v !== 'string') return;
                                         v = v.trim();
-                                        var low = v.toLowerCase();
-                                        if (v && low.indexOf('file://') !== 0 && low.indexOf('content://') !== 0 &&
-                                            low.indexOf('/data/') !== 0 && low.indexOf('/storage/') !== 0 &&
-                                            low.indexOf('/sdcard/') !== 0 && low.indexOf('placeholder') === -1) return true;
-                                    }
-                                }
-                                return false;
+                                        if (!v) return;
+                                        if (k === 'filename') {
+                                            if (v.toLowerCase().indexOf('placeholder') === -1) out[k] = v;
+                                        } else if (isValidRemoteCoverUrl(v)) {
+                                            out[k] = v.indexOf('//') === 0 ? ('https:' + v) : (v.indexOf('/uploads/') === 0 ? ('https://cover.imglib.info' + v) : v);
+                                        }
+                                    });
+                                });
+                                return out;
                             }
                             function extractNumericId(m) {
                                 if (!m) return 0;
@@ -224,15 +241,15 @@
                                 return false;
                             }
                             function mergeMedia(incoming, existing) {
-                                if (!existing) return incoming;
+                                if (!existing) {
+                                    var single = Object.assign({}, incoming);
+                                    single.cover = mergeCovers(incoming.cover, null);
+                                    return single;
+                                }
                                 var out = Object.assign({}, existing, incoming);
                                 var incCov = hasValidCover(incoming.cover);
                                 var exCov = hasValidCover(existing.cover);
-                                if (!incCov && exCov) {
-                                    out.cover = existing.cover;
-                                } else if (incCov && exCov) {
-                                    out.cover = Object.assign({}, existing.cover, incoming.cover);
-                                }
+                                out.cover = mergeCovers(incCov ? incoming.cover : null, exCov ? existing.cover : null);
                                 var incId = (incoming.id && parseInt(incoming.id, 10) > 0) ? parseInt(incoming.id, 10) : 0;
                                 var exId = (existing.id && parseInt(existing.id, 10) > 0) ? parseInt(existing.id, 10) : 0;
                                 out.id = incId > 0 ? incId : (exId > 0 ? exId : extractNumericId(out));
@@ -297,8 +314,14 @@
                             }
                             if (updated) {
                                 if (list.length > 50) list = list.slice(0, 50);
-                                localStorage.setItem('latest-views', JSON.stringify(list));
-                                console.log('[auth-handler] Restored/updated latest-views in localStorage');
+                                var serialized = JSON.stringify(list);
+                                if (serialized !== existingStr) {
+                                    localStorage.setItem('latest-views', serialized);
+                                    try {
+                                        window.dispatchEvent(new StorageEvent('storage', { key: 'latest-views', oldValue: existingStr, newValue: serialized, storageArea: localStorage }));
+                                    } catch(_se) {}
+                                    console.log('[auth-handler] Restored/updated latest-views in localStorage');
+                                }
                             }
                         } catch(e) {
                             console.error('[auth-handler] Error syncing latest-views:', e);

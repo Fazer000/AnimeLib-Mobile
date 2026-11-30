@@ -111,6 +111,7 @@ public class AnimeCatalogApi {
                         if (extractedId != null && !extractedId.isEmpty()) {
                             ApiCacheManager.ANIME_INFO.put(extractedId, info);
                         }
+                        com.example.animelib.util.LatestViewsManager.cacheMediaFromAnimeInfo(core.getContext(), info.getData());
                     }
                     return info;
                 }
@@ -157,6 +158,7 @@ public class AnimeCatalogApi {
                         if (extractedId != null && !extractedId.isEmpty()) {
                             ApiCacheManager.ANIME_INFO.put(extractedId, info);
                         }
+                        com.example.animelib.util.LatestViewsManager.cacheMediaFromAnimeInfo(core.getContext(), info.getData());
                         return new ApiService.AnimeInfoSyncResult(true, false, code, info, null);
                     }
                     return new ApiService.AnimeInfoSyncResult(false, false, code, null, "Пустой ответ anime info");

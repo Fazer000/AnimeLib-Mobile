@@ -1002,6 +1002,7 @@ public class PlayerProgressController {
 
                     if (resolvedAnimeData != null) {
                         mediaObj = LatestViewsManager.buildMediaObjectFromAnimeInfo(resolvedAnimeData);
+                        LatestViewsManager.cacheMediaFromAnimeInfo(targetCtx, resolvedAnimeData);
                     } else {
                         mediaObj = new JsonObject();
                         mediaObj.addProperty("id", animeIdInt);
@@ -1033,15 +1034,23 @@ public class PlayerProgressController {
 
                         JsonObject coverObj = new JsonObject();
                         String downloadedPoster = downloadedAnime != null ? downloadedAnime.getPosterUrl() : null;
-                        if (LatestViewsManager.isValidRemoteCoverValue(downloadedPoster)) {
-                            String cleanPoster = downloadedPoster.trim();
-                            coverObj.addProperty("default", cleanPoster);
-                            coverObj.addProperty("md", cleanPoster);
-                            coverObj.addProperty("thumbnail", cleanPoster);
+                        String normalizedPoster = LatestViewsManager.normalizeRemoteCoverUrl(downloadedPoster);
+                        if (normalizedPoster != null) {
+                            coverObj.addProperty("default", normalizedPoster);
+                            coverObj.addProperty("md", normalizedPoster);
+                            coverObj.addProperty("thumbnail", normalizedPoster);
+                            LatestViewsManager.cacheMediaFromPosterUrl(targetCtx, safeSlugUrl, bestTitle, normalizedPoster);
                         }
                         mediaObj.add("cover", coverObj);
                         mediaObj.addProperty("site", 5);
                         mediaObj.addProperty("model", "anime");
+
+                        JsonObject cachedMedia = LatestViewsManager.findCachedMedia(
+                                targetCtx, rawSlug, effectiveAnimeId, numericIdStr
+                        );
+                        if (cachedMedia != null) {
+                            mediaObj = LatestViewsManager.mergeMediaObjects(mediaObj, cachedMedia);
+                        }
                     }
                     viewObj.add("media", mediaObj);
 
