@@ -34,7 +34,8 @@ public class SurroundSoundManager {
     private Equalizer equalizer;
     private int activeAudioSessionId = C.AUDIO_SESSION_ID_UNSET;
 
-    private final Surround51AudioProcessor surroundAudioProcessor;
+    private Surround51AudioProcessor surroundAudioProcessor;
+    private Surround51AudioProcessor pendingAudioProcessor;
 
     public SurroundSoundManager(Context context) {
         this.context = context.getApplicationContext();
@@ -45,6 +46,33 @@ public class SurroundSoundManager {
         return surroundAudioProcessor;
     }
 
+    /**
+     * Creates a dedicated Surround51AudioProcessor initialized with all current 3D audio settings.
+     * Prevents concurrent AudioSink buffer corruption when two ExoPlayer instances run simultaneously
+     * during seamless quality/voiceover switching.
+     */
+    public Surround51AudioProcessor createDedicatedAudioProcessor() {
+        Surround51AudioProcessor processor = new Surround51AudioProcessor();
+        copySettingsToProcessor(processor);
+        this.pendingAudioProcessor = processor;
+        return processor;
+    }
+
+    public void clearPendingAudioProcessor() {
+        this.pendingAudioProcessor = null;
+    }
+
+    private void copySettingsToProcessor(Surround51AudioProcessor target) {
+        if (target == null) return;
+        target.setEnabled(isEnabled);
+        target.setSpatialMode(surroundAudioProcessor.getSpatialMode());
+        target.setSpatialWidth(surroundAudioProcessor.getSpatialWidth());
+        target.setDialogueBoost(surroundAudioProcessor.getDialogueBoost());
+        target.setBassBoostLevel(surroundAudioProcessor.getBassBoostLevel());
+        target.setMidBoostLevel(surroundAudioProcessor.getMidBoostLevel());
+        target.setTrebleBoostLevel(surroundAudioProcessor.getTrebleBoostLevel());
+    }
+
     public boolean isEnabled() {
         return isEnabled;
     }
@@ -52,6 +80,9 @@ public class SurroundSoundManager {
     public void setEnabled(boolean enabled) {
         this.isEnabled = enabled;
         surroundAudioProcessor.setEnabled(enabled);
+        if (pendingAudioProcessor != null) {
+            pendingAudioProcessor.setEnabled(enabled);
+        }
 
         if (activeAudioSessionId != C.AUDIO_SESSION_ID_UNSET) {
             updateAudioEffectsState(enabled);
@@ -66,6 +97,9 @@ public class SurroundSoundManager {
 
     public void setSpatialMode(int mode) {
         surroundAudioProcessor.setSpatialMode(mode);
+        if (pendingAudioProcessor != null) {
+            pendingAudioProcessor.setSpatialMode(mode);
+        }
         if (activeAudioSessionId != C.AUDIO_SESSION_ID_UNSET && isEnabled) {
             updateAudioEffectsState(true);
         }
@@ -77,6 +111,9 @@ public class SurroundSoundManager {
 
     public void setSpatialWidth(float width) {
         surroundAudioProcessor.setSpatialWidth(width);
+        if (pendingAudioProcessor != null) {
+            pendingAudioProcessor.setSpatialWidth(width);
+        }
         if (activeAudioSessionId != C.AUDIO_SESSION_ID_UNSET && isEnabled) {
             updateAudioEffectsState(true);
         }
@@ -88,6 +125,9 @@ public class SurroundSoundManager {
 
     public void setDialogueBoost(float boost) {
         surroundAudioProcessor.setDialogueBoost(boost);
+        if (pendingAudioProcessor != null) {
+            pendingAudioProcessor.setDialogueBoost(boost);
+        }
         if (activeAudioSessionId != C.AUDIO_SESSION_ID_UNSET && isEnabled) {
             updateAudioEffectsState(true);
         }
@@ -99,6 +139,9 @@ public class SurroundSoundManager {
 
     public void setBassBoostLevel(float bass) {
         surroundAudioProcessor.setBassBoostLevel(bass);
+        if (pendingAudioProcessor != null) {
+            pendingAudioProcessor.setBassBoostLevel(bass);
+        }
         if (activeAudioSessionId != C.AUDIO_SESSION_ID_UNSET && isEnabled) {
             updateAudioEffectsState(true);
         }
@@ -110,6 +153,9 @@ public class SurroundSoundManager {
 
     public void setMidBoostLevel(float mid) {
         surroundAudioProcessor.setMidBoostLevel(mid);
+        if (pendingAudioProcessor != null) {
+            pendingAudioProcessor.setMidBoostLevel(mid);
+        }
         if (activeAudioSessionId != C.AUDIO_SESSION_ID_UNSET && isEnabled) {
             updateAudioEffectsState(true);
         }
@@ -121,6 +167,9 @@ public class SurroundSoundManager {
 
     public void setTrebleBoostLevel(float treble) {
         surroundAudioProcessor.setTrebleBoostLevel(treble);
+        if (pendingAudioProcessor != null) {
+            pendingAudioProcessor.setTrebleBoostLevel(treble);
+        }
         if (activeAudioSessionId != C.AUDIO_SESSION_ID_UNSET && isEnabled) {
             updateAudioEffectsState(true);
         }
@@ -131,6 +180,17 @@ public class SurroundSoundManager {
     }
 
     public void attachPlayer(ExoPlayer newPlayer) {
+        attachPlayer(newPlayer, null);
+    }
+
+    public void attachPlayer(ExoPlayer newPlayer, Surround51AudioProcessor dedicatedProcessor) {
+        if (dedicatedProcessor != null) {
+            copySettingsToProcessor(dedicatedProcessor);
+            this.surroundAudioProcessor = dedicatedProcessor;
+            if (this.pendingAudioProcessor == dedicatedProcessor) {
+                this.pendingAudioProcessor = null;
+            }
+        }
         if (this.player == newPlayer) {
             return;
         }

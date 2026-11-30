@@ -3074,6 +3074,13 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onBeforeSeamlessSwap() {
+                if (playerControlsOverlayManager != null) {
+                    playerControlsOverlayManager.notifySeamlessSwitchCompleted();
+                }
+            }
+
+            @Override
             public void onPlayerAttached(ExoPlayer attachedPlayer) {
                 if (playerSubtitlesController != null) {
                     playerSubtitlesController.setupSubtitlePlayerListener(attachedPlayer);
@@ -3212,17 +3219,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
                     playerQualityController.refreshQualityUiState();
                 }
                 if (playerControlsOverlayManager != null) {
-                    playerControlsOverlayManager.setVideoLoading(false);
-                    playerControlsOverlayManager.setHasRenderedFirstFrame(true);
-                    playerControlsOverlayManager.hideLoading();
-                    playerControlsOverlayManager.updatePlayPauseAndLoadingState(true);
-                }
-                if (openingAudioDetectorController != null) {
-                    openingAudioDetectorController.onEpisodeAttached();
-                }
-                updateOpeningAnalysisIndicatorVisibility();
-                if (playerSubtitlesController != null) {
-                    playerSubtitlesController.applySubtitlesStateToPlayer();
+                    playerControlsOverlayManager.notifySeamlessSwitchCompleted();
                 }
                 if (playerPortraitController != null) {
                     playerPortraitController.updateEpisodeHeaderQuick();

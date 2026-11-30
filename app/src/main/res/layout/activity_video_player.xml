@@ -92,11 +92,24 @@
             android:layout_height="match_parent"
             android:layout_gravity="top|start">
 
+            <!-- Offscreen warm-up TextureView for hardware MediaCodec pre-warming during seamless switches -->
+            <TextureView
+                android:id="@+id/seamlessWarmupTextureView"
+                android:layout_width="4dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center"
+                android:alpha="0.01"
+                android:clickable="false"
+                android:focusable="false"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
             <androidx.media3.ui.PlayerView
                 android:id="@+id/playerView"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@android:color/transparent"
+                app:keep_content_on_player_reset="true"
                 app:shutter_background_color="@android:color/transparent"
                 app:surface_type="texture_view"
                 app:animation_enabled="false"

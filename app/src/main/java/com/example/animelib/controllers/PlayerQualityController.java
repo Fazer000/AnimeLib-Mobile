@@ -32,6 +32,7 @@ import com.example.animelib.util.CustomToast;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Контроллер выбора, разрешения и переключения качества видеопотока (AnimeLib, Kodik HLS, скачанные файлы),
@@ -89,6 +90,7 @@ public class PlayerQualityController {
     private KodikResponse currentKodikResponse;
 
     private final Handler bufferingMonitorHandler = new Handler(Looper.getMainLooper());
+    private final AtomicInteger qualitySwitchToken = new AtomicInteger(0);
     private long bufferingStartTimeMs = 0;
     private boolean isAutoQualityDowngrading = false;
 
@@ -226,6 +228,7 @@ public class PlayerQualityController {
     }
 
     public void resetForNewEpisode() {
+        qualitySwitchToken.incrementAndGet();
         currentVideoUrl = null;
         isUsingDownloadedSource = false;
         activePlayingQuality = null;
@@ -702,9 +705,9 @@ public class PlayerQualityController {
                 final EpisodeResponse.PlayerData targetPd = currentPlayer;
                 final long posToRestore = resolvePositionForSwitch();
                 final boolean wasPlaying = player == null || player.getPlayWhenReady();
-                final boolean isSeamless = playback != null && playback.isSeamlessSwitching();
-                final boolean shouldBeSeamless = player != null && (player.isPlaying() || player.getPlaybackState() == Player.STATE_READY) && !isSeamless;
+                final boolean shouldBeSeamless = player != null && (player.isPlaying() || player.getPlaybackState() == Player.STATE_READY);
                 final int switchGen = resolver != null ? resolver.getPlaybackRestartGeneration() : 0;
+                final int qToken = qualitySwitchToken.incrementAndGet();
                 if (!shouldBeSeamless) {
                     host.showLoading("Загрузка онлайн-качества...");
                 }
@@ -713,7 +716,7 @@ public class PlayerQualityController {
                     public void onKodikVideoReceived(KodikResponse response) {
                         runOnUi(() -> {
                             int currentGen = resolver != null ? resolver.getPlaybackRestartGeneration() : 0;
-                            if (switchGen != currentGen || host.isPlayingDownloadedVideo()) {
+                            if (qToken != qualitySwitchToken.get() || switchGen != currentGen || host.isPlayingDownloadedVideo()) {
                                 return;
                             }
                             if (!shouldBeSeamless) {
@@ -728,9 +731,17 @@ public class PlayerQualityController {
                             String newVideoUrl = resolveKodikHlsUrlWithContext(response, preferredQuality);
                             refreshQualityUiState();
                             ExoPlayer livePlayer = playback != null ? playback.getPlayer() : null;
-                            if (newVideoUrl != null && !newVideoUrl.equals(currentVideoUrl)) {
+                            if (newVideoUrl != null && newVideoUrl.equals(currentVideoUrl)) {
+                                if (playback != null) {
+                                    playback.cleanupBackgroundPlayer();
+                                }
+                                return;
+                            }
+                            if (newVideoUrl != null) {
+                                String resolvedLabel = (activePlayingQuality != null && !activePlayingQuality.isEmpty())
+                                        ? activePlayingQuality : preferredQuality;
                                 if (shouldBeSeamless && livePlayer != null && (livePlayer.isPlaying() || livePlayer.getPlaybackState() == Player.STATE_READY)) {
-                                    switchQualitySeamlesslyInternal(preferredQuality, oldQuality, newVideoUrl);
+                                    switchQualitySeamlesslyInternal(resolvedLabel, oldQuality, newVideoUrl);
                                 } else {
                                     currentVideoUrl = newVideoUrl;
                                     if (timecodeManager != null) {
@@ -749,7 +760,7 @@ public class PlayerQualityController {
                     public void onError(String error) {
                         runOnUi(() -> {
                             int currentGen = resolver != null ? resolver.getPlaybackRestartGeneration() : 0;
-                            if (switchGen != currentGen) {
+                            if (qToken != qualitySwitchToken.get() || switchGen != currentGen) {
                                 return;
                             }
                             host.hideLoading();
@@ -781,19 +792,26 @@ public class PlayerQualityController {
             restartPlayerWithNewQuality();
             return;
         }
+        qualitySwitchToken.incrementAndGet();
         PlayerPlaybackController playback = host != null ? host.getPlaybackController() : null;
         ExoPlayer player = playback != null ? playback.getPlayer() : null;
-        boolean isSeamless = playback != null && playback.isSeamlessSwitching();
-        boolean isCurrentlyPlaying = player != null && (player.isPlaying() || player.getPlaybackState() == Player.STATE_READY) && !isSeamless;
-        if (isCurrentlyPlaying && !newVideoUrl.equals(currentVideoUrl)) {
-            switchQualitySeamlesslyInternal(targetLabel, preferredQuality, newVideoUrl);
-        } else if (!newVideoUrl.equals(currentVideoUrl)) {
+        if (newVideoUrl.equals(currentVideoUrl)) {
+            if (playback != null) {
+                playback.cleanupBackgroundPlayer();
+            }
+            refreshQualityUiState();
+            return;
+        }
+        boolean canSwitchSeamlessly = player != null && (player.isPlaying() || player.getPlaybackState() == Player.STATE_READY);
+        if (canSwitchSeamlessly) {
+            String effectiveLabel = (AutoQualityHelper.isDownloadedQuality(targetLabel) || activePlayingQuality == null || activePlayingQuality.isEmpty())
+                    ? targetLabel : activePlayingQuality;
+            switchQualitySeamlesslyInternal(effectiveLabel, preferredQuality, newVideoUrl);
+        } else {
             long currentPos = resolvePositionForSwitch();
             boolean wasPlaying = player == null || player.getPlayWhenReady();
             currentVideoUrl = newVideoUrl;
             switchMediaSourceInternal(newVideoUrl, currentPos, wasPlaying);
-            refreshQualityUiState();
-        } else {
             refreshQualityUiState();
         }
     }

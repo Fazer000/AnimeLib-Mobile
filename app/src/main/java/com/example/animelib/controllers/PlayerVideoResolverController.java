@@ -103,10 +103,12 @@ public class PlayerVideoResolverController {
     private final ResolverProvider provider;
     private final Handler retryHandler = new Handler(Looper.getMainLooper());
     private final AtomicInteger activeRequestToken = new AtomicInteger(0);
+    private final AtomicInteger voiceoverSwitchToken = new AtomicInteger(0);
 
     private ResolverHost host;
     private ExecutorService executor;
     private int playbackRestartGeneration = 0;
+    private EpisodeResponse.PlayerData lastSelectedPlayerData = null;
 
     // Состояние авто-восстановления для текущего выбранного источника Kodik
     private String activeKodikSrc = null;
@@ -136,6 +138,7 @@ public class PlayerVideoResolverController {
 
     public void cancelPendingResolutions() {
         activeRequestToken.incrementAndGet();
+        voiceoverSwitchToken.incrementAndGet();
         retryHandler.removeCallbacksAndMessages(null);
     }
 
@@ -201,8 +204,13 @@ public class PlayerVideoResolverController {
             apiService.savePlayerPreferences(playerData.getPlayer(), playerData.getTeam().getId());
         }
 
-        boolean isSeamless = playbackCtrl != null && playbackCtrl.isSeamlessSwitching();
-        boolean isCurrentlyPlaying = player != null && (player.isPlaying() || player.getPlaybackState() == Player.STATE_READY) && !isSeamless;
+        final int switchToken = voiceoverSwitchToken.incrementAndGet();
+        boolean canSwitchSeamlessly = player != null && (player.isPlaying() || player.getPlaybackState() == Player.STATE_READY);
+        if (isNew) {
+            lastSelectedPlayerData = null;
+        }
+        boolean sameVoiceoverSelection = isSamePlayerData(lastSelectedPlayerData, playerData);
+        lastSelectedPlayerData = playerData;
 
         long currentPos = 0;
         boolean wasPlaying = player != null ? player.getPlayWhenReady() : host.isAutoPlayEnabled();
@@ -233,7 +241,8 @@ public class PlayerVideoResolverController {
                     if (localFile.exists() && localFile.length() > 0) {
                         String localUrl = Uri.fromFile(localFile).toString();
                         String downloadedLabel = PlayerDownloadController.formatDownloadedOptionLabel(downloadedEp);
-                        if (localUrl.equals(currentVideoUrl)) {
+                        if (localUrl.equals(currentVideoUrl) && sameVoiceoverSelection && canSwitchSeamlessly) {
+                            if (playbackCtrl != null) playbackCtrl.cleanupBackgroundPlayer();
                             if (timecodeManager != null) timecodeManager.setTimecodes(playerData);
                             qualityCtrl.refreshQualityUiState();
                             host.onAnimeInfoHeaderFull();
@@ -243,7 +252,7 @@ public class PlayerVideoResolverController {
                         qualityCtrl.refreshQualityUiState();
                         if (timecodeManager != null) timecodeManager.setTimecodes(playerData);
                         host.onAnimeInfoHeaderFull();
-                        if (isCurrentlyPlaying) {
+                        if (canSwitchSeamlessly) {
                             qualityCtrl.switchQualitySeamlesslyInternal(downloadedLabel, prefQuality, localUrl);
                         } else {
                             qualityCtrl.setCurrentVideoUrl(localUrl);
@@ -257,13 +266,22 @@ public class PlayerVideoResolverController {
             if (!isNew && !provider.shouldPlayDownloadedFile() && qualityCtrl != null) {
                 if ("animelib".equalsIgnoreCase(playerData.getPlayer())) {
                     String newVideoUrl = qualityCtrl.resolveAnimelibUrl(playerData, prefQuality);
-                    if (newVideoUrl != null && !newVideoUrl.equals(currentVideoUrl)) {
+                    if (newVideoUrl != null) {
+                        if (newVideoUrl.equals(currentVideoUrl) && sameVoiceoverSelection && canSwitchSeamlessly) {
+                            if (playbackCtrl != null) playbackCtrl.cleanupBackgroundPlayer();
+                            qualityCtrl.refreshQualityUiState();
+                            if (timecodeManager != null) timecodeManager.setTimecodes(playerData);
+                            host.onAnimeInfoHeaderFull();
+                            return;
+                        }
                         Log.d(TAG, "Seamlessly switching voiceover (Animelib)");
                         qualityCtrl.refreshQualityUiState();
                         if (timecodeManager != null) timecodeManager.setTimecodes(playerData);
                         host.onAnimeInfoHeaderFull();
-                        if (isCurrentlyPlaying) {
-                            qualityCtrl.switchQualitySeamlesslyInternal(prefQuality, prefQuality, newVideoUrl);
+                        String resolvedLabel = (qualityCtrl.getActivePlayingQuality() != null && !qualityCtrl.getActivePlayingQuality().isEmpty())
+                                ? qualityCtrl.getActivePlayingQuality() : prefQuality;
+                        if (canSwitchSeamlessly) {
+                            qualityCtrl.switchQualitySeamlesslyInternal(resolvedLabel, prefQuality, newVideoUrl);
                         } else {
                             qualityCtrl.setCurrentVideoUrl(newVideoUrl);
                             host.switchMediaSource(newVideoUrl, currentPos, wasPlaying);
@@ -277,7 +295,7 @@ public class PlayerVideoResolverController {
                         final String finalKodikSrc = kodikSrc;
                         final long posToRestore = currentPos;
                         final boolean playState = wasPlaying;
-                        final boolean shouldBeSeamless = isCurrentlyPlaying;
+                        final boolean shouldBeSeamless = canSwitchSeamlessly;
                         final int switchGen = playbackRestartGeneration;
                         if (!shouldBeSeamless) {
                             provider.showLoading("Загрузка озвучки...");
@@ -286,7 +304,7 @@ public class PlayerVideoResolverController {
                             @Override
                             public void onKodikVideoReceived(KodikResponse response) {
                                 provider.safeRunOnUiThread(() -> {
-                                    if (switchGen != playbackRestartGeneration) {
+                                    if (switchToken != voiceoverSwitchToken.get() || switchGen != playbackRestartGeneration) {
                                         return;
                                     }
                                     if (!shouldBeSeamless) {
@@ -300,11 +318,18 @@ public class PlayerVideoResolverController {
                                     qualityCtrl.refreshQualityUiState();
                                     String latestUrl = qualityCtrl.getCurrentVideoUrl();
                                     ExoPlayer livePlayer = playbackCtrl != null ? playbackCtrl.getPlayer() : null;
-                                    if (newVideoUrl != null && !newVideoUrl.equals(latestUrl)) {
+                                    boolean liveReady = livePlayer != null && (livePlayer.isPlaying() || livePlayer.getPlaybackState() == Player.STATE_READY);
+                                    if (newVideoUrl != null) {
                                         if (timecodeManager != null) timecodeManager.setTimecodes(playerData);
                                         host.onAnimeInfoHeaderFull();
-                                        if (shouldBeSeamless && livePlayer != null && (livePlayer.isPlaying() || livePlayer.getPlaybackState() == Player.STATE_READY)) {
-                                            qualityCtrl.switchQualitySeamlesslyInternal(prefQuality, prefQuality, newVideoUrl);
+                                        if (newVideoUrl.equals(latestUrl) && sameVoiceoverSelection && liveReady) {
+                                            if (playbackCtrl != null) playbackCtrl.cleanupBackgroundPlayer();
+                                            return;
+                                        }
+                                        String resolvedLabel = (qualityCtrl.getActivePlayingQuality() != null && !qualityCtrl.getActivePlayingQuality().isEmpty())
+                                                ? qualityCtrl.getActivePlayingQuality() : prefQuality;
+                                        if (shouldBeSeamless && liveReady) {
+                                            qualityCtrl.switchQualitySeamlesslyInternal(resolvedLabel, prefQuality, newVideoUrl);
                                         } else {
                                             qualityCtrl.setCurrentVideoUrl(newVideoUrl);
                                             host.switchMediaSource(newVideoUrl, posToRestore, playState);
@@ -319,7 +344,7 @@ public class PlayerVideoResolverController {
                             @Override
                             public void onError(String error) {
                                 provider.safeRunOnUiThread(() -> {
-                                    if (switchGen != playbackRestartGeneration) {
+                                    if (switchToken != voiceoverSwitchToken.get() || switchGen != playbackRestartGeneration) {
                                         return;
                                     }
                                     provider.hideLoading();
@@ -335,6 +360,20 @@ public class PlayerVideoResolverController {
         }
 
         stopCurrentPlaybackAndRestartVoiceover(playerData);
+    }
+
+    private static boolean isSamePlayerData(@Nullable EpisodeResponse.PlayerData a, @Nullable EpisodeResponse.PlayerData b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        if (a.getId() > 0 && b.getId() > 0) {
+            return a.getId() == b.getId();
+        }
+        boolean samePlayer = a.getPlayer() != null && a.getPlayer().equalsIgnoreCase(b.getPlayer());
+        int teamA = a.getTeam() != null ? a.getTeam().getId() : -1;
+        int teamB = b.getTeam() != null ? b.getTeam().getId() : -1;
+        String srcA = a.getSrc() != null ? a.getSrc() : "";
+        String srcB = b.getSrc() != null ? b.getSrc() : "";
+        return samePlayer && teamA == teamB && srcA.equals(srcB);
     }
 
     private long resolvePositionForVoiceoverSwitch(@Nullable ExoPlayer player,

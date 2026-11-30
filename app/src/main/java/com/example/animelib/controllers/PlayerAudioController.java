@@ -80,8 +80,24 @@ public class PlayerAudioController {
         }
     }
 
+    public void attachPlayer(ExoPlayer player, Surround51AudioProcessor processor) {
+        if (surroundSoundManager != null && player != null) {
+            surroundSoundManager.attachPlayer(player, processor);
+        }
+    }
+
     public Surround51AudioProcessor getSurroundAudioProcessor() {
         return surroundSoundManager != null ? surroundSoundManager.getSurroundAudioProcessor() : null;
+    }
+
+    public Surround51AudioProcessor createDedicatedAudioProcessor() {
+        return surroundSoundManager != null ? surroundSoundManager.createDedicatedAudioProcessor() : null;
+    }
+
+    public void clearPendingAudioProcessor() {
+        if (surroundSoundManager != null) {
+            surroundSoundManager.clearPendingAudioProcessor();
+        }
     }
 
     public SurroundSoundManager getSurroundSoundManager() {

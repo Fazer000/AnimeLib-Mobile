@@ -1,10 +1,13 @@
 package com.example.animelib.controllers;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.TextureView;
 import android.view.View;
+import android.view.ViewParent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
@@ -46,14 +49,17 @@ import com.example.animelib.managers.GesturesManager;
 import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.util.AutoQualityHelper;
 import com.example.animelib.util.MediaCacheManager;
+import com.example.animelib.util.Surround51AudioProcessor;
 import com.example.animelib.util.VpnNetworkHelper;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.ConnectionPool;
@@ -89,35 +95,169 @@ public class PlayerPlaybackController {
         default void onEvents() {}
         default void onPlayerAttached(ExoPlayer player) {}
         default void onPrepareBackgroundPlayer(@NonNull ExoPlayer backgroundPlayer) {}
+        default void onBeforeSeamlessSwap() {}
         default void onSeamlessSwitchTimedOutOrFailed() {}
         default void onSeamlessSwitchCompleted(String newQuality, String newVideoUrl) {}
         default boolean isActivityFinishingOrDestroyed() { return false; }
     }
 
+    private static final long AUDIO_FADE_IN_DURATION_MS = 45L;
+    private static final long OLD_PLAYER_RELEASE_DELAY_MS = 80L;
+
     private final Context context;
     private final PlayerView playerView;
     private final HttpDataSource.Factory httpDataSourceFactory;
     private final Handler watchdogHandler = new Handler(Looper.getMainLooper());
+    private final Set<ExoPlayer> pendingReleasePlayers = new LinkedHashSet<>();
+    private final SeamlessPlayerSwitcher seamlessSwitcher;
     private Runnable bufferingWatchdogRunnable = null;
+    private ValueAnimator audioFadeAnimator = null;
     private OkHttpClient streamingOkHttpClient;
     private OkHttpClient directNonVpnStreamingClient;
     private ExoPlayer player;
-    private ExoPlayer backgroundPlayer;
-    private boolean isSeamlessSwitching = false;
-    private Handler seamlessTimeoutHandler = null;
-    private Runnable seamlessTimeoutRunnable = null;
     private int currentResizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT;
     private float lastValidAspectRatio = 16f / 9f;
     private PlaybackCallback callback;
     private boolean isFirstFrameRendered = false;
     private long lastKnownValidPositionMs = 0L;
-    private long pendingSeamlessStartPositionMs = 0L;
 
     public PlayerPlaybackController(Context context, PlayerView playerView, HttpDataSource.Factory httpDataSourceFactory) {
         this.context = context;
         this.playerView = playerView;
         this.httpDataSourceFactory = httpDataSourceFactory;
+        this.seamlessSwitcher = new SeamlessPlayerSwitcher(createSeamlessSwitcherHost());
         MediaCacheManager.warmUpAsync(context);
+    }
+
+    private SeamlessPlayerSwitcher.Host createSeamlessSwitcherHost() {
+        return new SeamlessPlayerSwitcher.Host() {
+            @Override
+            public Context getPlayerContext() {
+                Context playerContext = callback != null ? callback.getPlayerContext() : context;
+                return playerContext != null ? playerContext : context;
+            }
+
+            @Override
+            public ExoPlayer getActivePlayer() {
+                return player;
+            }
+
+            @Override
+            public TextureView getWarmupTextureView() {
+                return findWarmupTextureView();
+            }
+
+            @Override
+            public long resolveCurrentPlaybackPositionMs() {
+                return PlayerPlaybackController.this.resolveCurrentPlaybackPositionMs();
+            }
+
+            @Override
+            public boolean isActivityFinishingOrDestroyed() {
+                return callback != null && callback.isActivityFinishingOrDestroyed();
+            }
+
+            @Override
+            public boolean isLocalOrContentUri(String videoUrl) {
+                return PlayerPlaybackController.isLocalOrContentUri(videoUrl);
+            }
+
+            @Override
+            public Surround51AudioProcessor createDedicatedAudioProcessor() {
+                PlayerAudioController audioController = callback != null ? callback.getPlayerAudioController() : null;
+                return audioController != null ? audioController.createDedicatedAudioProcessor() : null;
+            }
+
+            @Override
+            public void onBackgroundSwitchCancelled() {
+                PlayerAudioController audioController = callback != null ? callback.getPlayerAudioController() : null;
+                if (audioController != null) {
+                    audioController.clearPendingAudioProcessor();
+                }
+            }
+
+            @Override
+            public ExoPlayer buildBackgroundExoPlayer(@NonNull Context ctx, Surround51AudioProcessor audioProcessor) {
+                return buildConfiguredExoPlayer(ctx, audioProcessor);
+            }
+
+            @Override
+            public MediaSource buildMediaSourceForUrl(@NonNull Context ctx, @NonNull String videoUrl, @NonNull MediaItem item) {
+                return PlayerPlaybackController.this.buildMediaSourceForUrl(ctx, videoUrl, item);
+            }
+
+            @Override
+            public void onPrepareBackgroundPlayer(@NonNull ExoPlayer backgroundPlayer) {
+                if (callback != null) {
+                    callback.onPrepareBackgroundPlayer(backgroundPlayer);
+                }
+            }
+
+            @Override
+            public void onBackgroundVideoSizeChanged(@NonNull VideoSize videoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    lastValidAspectRatio = (float) (videoSize.width * videoSize.pixelWidthHeightRatio) / (float) videoSize.height;
+                }
+            }
+
+            @Override
+            public void commitSeamlessSwap(
+                    @NonNull ExoPlayer promotedPlayer,
+                    Surround51AudioProcessor promotedAudioProcessor,
+                    @NonNull MediaItem promotedMediaItem,
+                    @NonNull String newQuality,
+                    @NonNull String newVideoUrl,
+                    float targetVolume,
+                    boolean livePlayWhenReady
+            ) {
+                PlayerPlaybackController.this.commitSeamlessSwap(
+                        promotedPlayer,
+                        promotedAudioProcessor,
+                        promotedMediaItem,
+                        newQuality,
+                        newVideoUrl,
+                        targetVolume,
+                        livePlayWhenReady
+                );
+            }
+
+            @Override
+            public void onSeamlessSwitchFailed() {
+                if (callback != null) {
+                    callback.onSeamlessSwitchTimedOutOrFailed();
+                }
+            }
+        };
+    }
+
+    private TextureView findWarmupTextureView() {
+        if (playerView == null) return null;
+        ViewParent parent = playerView.getParent();
+        if (parent instanceof View) {
+            View found = ((View) parent).findViewById(R.id.seamlessWarmupTextureView);
+            if (found instanceof TextureView) {
+                return (TextureView) found;
+            }
+        }
+        return null;
+    }
+
+    private ExoPlayer buildConfiguredExoPlayer(@NonNull Context playerContext, Surround51AudioProcessor audioProcessor) {
+        SurroundRenderersFactory rf = new SurroundRenderersFactory(playerContext, audioProcessor);
+
+        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15_000, 50_000, 500, 1_000)
+                .setBackBuffer(25_000, true)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build();
+
+        return new ExoPlayer.Builder(playerContext, rf)
+                .setLoadControl(loadControl)
+                .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(playerContext))
+                .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
+                .setSeekBackIncrementMs(10000)
+                .setSeekForwardIncrementMs(10000)
+                .build();
     }
 
     public void setCallback(PlaybackCallback callback) {
@@ -129,7 +269,7 @@ public class PlayerPlaybackController {
     }
 
     public boolean isSeamlessSwitching() {
-        return isSeamlessSwitching;
+        return seamlessSwitcher.isSwitching();
     }
 
     public long getLastKnownValidPositionMs() {
@@ -144,7 +284,7 @@ public class PlayerPlaybackController {
                 return live;
             }
         }
-        return Math.max(pendingSeamlessStartPositionMs, lastKnownValidPositionMs);
+        return Math.max(seamlessSwitcher.getPendingStartPositionMs(), lastKnownValidPositionMs);
     }
 
     public void recordValidPositionMs(long positionMs) {
@@ -155,7 +295,6 @@ public class PlayerPlaybackController {
 
     public void resetLastKnownValidPosition() {
         lastKnownValidPositionMs = 0L;
-        pendingSeamlessStartPositionMs = 0L;
     }
 
     private void captureValidPositionFromPlayer() {
@@ -376,24 +515,10 @@ public class PlayerPlaybackController {
         PlayerAudioController audioController = callback != null ? callback.getPlayerAudioController() : null;
 
         if (player == null) {
-            SurroundRenderersFactory rf = new SurroundRenderersFactory(
-                    playerContext,
-                    audioController != null ? audioController.getSurroundAudioProcessor() : null);
-
-            DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(15_000, 50_000, 500, 1_000)
-                    .setBackBuffer(25_000, true)
-                    .setPrioritizeTimeOverSizeThresholds(true)
-                    .build();
-
-            ExoPlayer.Builder builder = new ExoPlayer.Builder(playerContext, rf)
-                    .setLoadControl(loadControl)
-                    .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(playerContext))
-                    .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
-                    .setSeekBackIncrementMs(10000)
-                    .setSeekForwardIncrementMs(10000);
-
-            player = builder.build();
+            Surround51AudioProcessor audioProcessor = audioController != null
+                    ? audioController.getSurroundAudioProcessor()
+                    : null;
+            player = buildConfiguredExoPlayer(playerContext, audioProcessor);
             if (playerView != null) {
                 playerView.setPlayer(player);
             }
@@ -587,184 +712,164 @@ public class PlayerPlaybackController {
     }
 
     public void cleanupBackgroundPlayer() {
-        if (seamlessTimeoutHandler != null && seamlessTimeoutRunnable != null) {
-            seamlessTimeoutHandler.removeCallbacks(seamlessTimeoutRunnable);
-            seamlessTimeoutHandler = null;
-            seamlessTimeoutRunnable = null;
-        }
-        isSeamlessSwitching = false;
-        if (backgroundPlayer != null) {
-            try {
-                backgroundPlayer.stop();
-                backgroundPlayer.release();
-            } catch (Exception ignored) {}
-            backgroundPlayer = null;
-        }
+        seamlessSwitcher.cancel();
     }
 
     public void switchQualitySeamlessly(String newQuality, String oldQuality, String newVideoUrl, MediaItem mediaItem) {
         long currentPosition = resolveCurrentPlaybackPositionMs();
-        float currentSpeed = player != null ? player.getPlaybackParameters().speed : 1.0f;
-        boolean wasPlaying = player == null || player.getPlayWhenReady();
-
-        cleanupBackgroundPlayer();
-        isSeamlessSwitching = true;
-        pendingSeamlessStartPositionMs = currentPosition;
         if (currentPosition > 0) {
             lastKnownValidPositionMs = currentPosition;
         }
-
-        Context playerContext = callback != null ? callback.getPlayerContext() : context;
-        if (playerContext == null) playerContext = context;
-
-        PlayerAudioController audioController = callback != null ? callback.getPlayerAudioController() : null;
-        SurroundRenderersFactory rf = new SurroundRenderersFactory(
-                playerContext,
-                audioController != null ? audioController.getSurroundAudioProcessor() : null);
-        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(2_500, 10_000, 500, 1_000)
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .build();
-
-        ExoPlayer.Builder builder = new ExoPlayer.Builder(playerContext, rf)
-                .setLoadControl(loadControl)
-                .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(playerContext))
-                .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
-                .setSeekBackIncrementMs(10000)
-                .setSeekForwardIncrementMs(10000);
-
-        backgroundPlayer = builder.build();
-        backgroundPlayer.setVolume(0f);
-
-        if (callback != null) {
-            callback.onPrepareBackgroundPlayer(backgroundPlayer);
-        }
-
-        MediaItem itemToPlay = mediaItem != null ? mediaItem : MediaItem.fromUri(newVideoUrl);
-        MediaSource mediaSource = buildMediaSourceForUrl(playerContext, newVideoUrl, itemToPlay);
-        backgroundPlayer.setMediaSource(mediaSource, Math.max(0L, currentPosition));
-
-        backgroundPlayer.setPlaybackSpeed(currentSpeed);
-        backgroundPlayer.setPlayWhenReady(true);
-        backgroundPlayer.prepare();
-
-        seamlessTimeoutHandler = new Handler(Looper.getMainLooper());
-        seamlessTimeoutRunnable = () -> {
-            if (isSeamlessSwitching && backgroundPlayer != null) {
-                Log.w(TAG, "Seamless quality switch timed out, falling back to restart");
-                cleanupBackgroundPlayer();
-                if (callback != null) {
-                    callback.onSeamlessSwitchTimedOutOrFailed();
-                }
-            }
-        };
-        seamlessTimeoutHandler.postDelayed(seamlessTimeoutRunnable, 10000);
-
-        backgroundPlayer.addListener(new Player.Listener() {
-            private boolean switched = false;
-
-            @Override
-            public void onVideoSizeChanged(@NonNull VideoSize videoSize) {
-                if (videoSize.width > 0 && videoSize.height > 0) {
-                    lastValidAspectRatio = (float) (videoSize.width * videoSize.pixelWidthHeightRatio) / (float) videoSize.height;
-                    preservePlayerAspectRatio();
-                    if (callback != null) {
-                        callback.onVideoSizeChanged(videoSize);
-                    }
-                }
-            }
-
-            @Override
-            public void onPlaybackStateChanged(int playbackState) {
-                if (playbackState == Player.STATE_READY && !switched) {
-                    switched = true;
-                    if (seamlessTimeoutHandler != null && seamlessTimeoutRunnable != null) {
-                        seamlessTimeoutHandler.removeCallbacks(seamlessTimeoutRunnable);
-                    }
-                    Runnable performAction = () -> performSeamlessSwitch(newQuality, oldQuality, newVideoUrl, wasPlaying);
-                    if (callback != null) {
-                        callback.safeRunOnUiThread(performAction);
-                    } else {
-                        performAction.run();
-                    }
-                }
-            }
-
-            @Override
-            public void onPlayerError(@NonNull PlaybackException error) {
-                if (seamlessTimeoutHandler != null && seamlessTimeoutRunnable != null) {
-                    seamlessTimeoutHandler.removeCallbacks(seamlessTimeoutRunnable);
-                }
-                Runnable errorAction = () -> {
-                    Log.e(TAG, "Failed background load for quality " + newQuality + ", falling back to restart", error);
-                    cleanupBackgroundPlayer();
-                    if (callback != null) {
-                        callback.onSeamlessSwitchTimedOutOrFailed();
-                    }
-                };
-                if (callback != null) {
-                    callback.safeRunOnUiThread(errorAction);
-                } else {
-                    errorAction.run();
-                }
-            }
-        });
+        seamlessSwitcher.startSwitch(
+                newQuality != null ? newQuality : "",
+                newVideoUrl != null ? newVideoUrl : "",
+                mediaItem
+        );
     }
 
-    private void performSeamlessSwitch(String newQuality, String oldQuality, String newVideoUrl, boolean wasPlaying) {
-        if (backgroundPlayer == null) return;
-        if (callback != null && callback.isActivityFinishingOrDestroyed()) return;
-
-        Log.d(TAG, "Background player READY! Performing seamless switch to " + newQuality);
-
-        ExoPlayer oldPlayer = player;
-        long oldPos = oldPlayer != null ? oldPlayer.getCurrentPosition() : 0L;
-        long bgPos = backgroundPlayer.getCurrentPosition();
-        long fallbackPos = Math.max(pendingSeamlessStartPositionMs, lastKnownValidPositionMs);
-        long livePosition = oldPos > 0 ? oldPos : (bgPos > 0 ? bgPos : fallbackPos);
-        if (livePosition > 0) {
-            lastKnownValidPositionMs = livePosition;
+    private void commitSeamlessSwap(
+            @NonNull ExoPlayer promotedPlayer,
+            Surround51AudioProcessor promotedAudioProcessor,
+            @NonNull MediaItem promotedMediaItem,
+            @NonNull String newQuality,
+            @NonNull String newVideoUrl,
+            float targetVolume,
+            boolean livePlayWhenReady
+    ) {
+        if (callback != null && callback.isActivityFinishingOrDestroyed()) {
+            try {
+                promotedPlayer.stop();
+                promotedPlayer.release();
+            } catch (Exception ignored) {}
+            return;
         }
 
+        cancelBufferingWatchdog();
+        cancelAudioFadeAnimator();
+
+        ExoPlayer oldPlayer = this.player;
+        if (oldPlayer != null && oldPlayer != promotedPlayer) {
+            try {
+                if (playerListener != null) {
+                    oldPlayer.removeListener(playerListener);
+                }
+                long oldPos = oldPlayer.getCurrentPosition();
+                if (oldPos > 0) {
+                    lastKnownValidPositionMs = oldPos;
+                }
+                // Instant mute + pause prevents any double-audio echo during surface handoff
+                oldPlayer.setVolume(0f);
+                oldPlayer.pause();
+            } catch (Exception ignored) {}
+        }
+
+        long promotedPos = promotedPlayer.getCurrentPosition();
+        if (promotedPos > 0) {
+            lastKnownValidPositionMs = promotedPos;
+        }
+
+        // Activate seamless UI grace window BEFORE touching playerView or attaching listeners
+        if (callback != null) {
+            callback.onBeforeSeamlessSwap();
+        }
+
+        this.player = promotedPlayer;
+        this.isFirstFrameRendered = true;
+
+        // Atomic single-pass surface handoff (MediaCodec.setOutputSurface from warm-up TextureView -> playerView)
         if (playerView != null) {
-            playerView.setPlayer(backgroundPlayer);
+            playerView.setPlayer(this.player);
             preservePlayerAspectRatio();
             setVideoResizeMode(currentResizeMode);
         }
 
-        if (livePosition > 0 && Math.abs(livePosition - bgPos) > 1000) {
-            backgroundPlayer.seekTo(livePosition);
+        TextureView warmupView = findWarmupTextureView();
+        if (warmupView != null) {
+            warmupView.setVisibility(View.GONE);
         }
-        backgroundPlayer.setVolume(1.0f);
-        backgroundPlayer.setPlayWhenReady(wasPlaying);
 
-        attachNewPlayer(backgroundPlayer);
-        backgroundPlayer = null;
-        isSeamlessSwitching = false;
-        pendingSeamlessStartPositionMs = 0L;
+        // Micro fade-in eliminates audible DC click/pop when switching between voiceover encodings
+        applyAudioHandoffVolume(this.player, targetVolume, livePlayWhenReady);
+
+        setupPlayerListener();
 
         PlayerAudioController audioController = callback != null ? callback.getPlayerAudioController() : null;
         if (audioController != null) {
-            audioController.attachPlayer(player);
+            audioController.attachPlayer(this.player, promotedAudioProcessor);
         }
         GesturesManager gesturesManager = callback != null ? callback.getGesturesManager() : null;
         if (gesturesManager != null) {
-            gesturesManager.updatePlayer(player);
+            gesturesManager.updatePlayer(this.player);
+        }
+        TimecodeManager timecodeManager = callback != null ? callback.getTimecodeManager() : null;
+        if (timecodeManager != null) {
+            timecodeManager.updatePlayer(this.player);
         }
         AmbientLightManager ambientLightManager = callback != null ? callback.getAmbientLightManager() : null;
         if (ambientLightManager != null) {
-            ambientLightManager.setPlayer(player, MediaItem.fromUri(newVideoUrl), newVideoUrl);
-        }
-
-        if (oldPlayer != null && oldPlayer != player) {
-            try {
-                oldPlayer.stop();
-                oldPlayer.release();
-            } catch (Exception ignored) {}
+            ambientLightManager.setPlayer(this.player, promotedMediaItem, newVideoUrl);
         }
 
         if (callback != null) {
+            callback.onPlayerAttached(this.player);
             callback.onSeamlessSwitchCompleted(newQuality, newVideoUrl);
+        }
+
+        // Release old ExoPlayer asynchronously after the swap frame so UI thread never stalls
+        if (oldPlayer != null && oldPlayer != this.player) {
+            scheduleDeferredPlayerRelease(oldPlayer);
+        }
+    }
+
+    private void applyAudioHandoffVolume(@NonNull ExoPlayer targetPlayer, float targetVolume, boolean playing) {
+        float clampedTarget = Math.max(0f, Math.min(1f, targetVolume));
+        if (!playing || clampedTarget <= 0.01f) {
+            targetPlayer.setVolume(clampedTarget);
+            return;
+        }
+        audioFadeAnimator = ValueAnimator.ofFloat(0f, clampedTarget);
+        audioFadeAnimator.setDuration(AUDIO_FADE_IN_DURATION_MS);
+        audioFadeAnimator.addUpdateListener(anim -> {
+            if (this.player == targetPlayer) {
+                try {
+                    targetPlayer.setVolume((float) anim.getAnimatedValue());
+                } catch (Exception ignored) {}
+            }
+        });
+        audioFadeAnimator.start();
+    }
+
+    private void cancelAudioFadeAnimator() {
+        if (audioFadeAnimator != null) {
+            audioFadeAnimator.cancel();
+            audioFadeAnimator = null;
+        }
+    }
+
+    private void scheduleDeferredPlayerRelease(@NonNull ExoPlayer oldPlayer) {
+        pendingReleasePlayers.add(oldPlayer);
+        watchdogHandler.postDelayed(() -> releaseDeferredPlayer(oldPlayer), OLD_PLAYER_RELEASE_DELAY_MS);
+    }
+
+    private void releaseDeferredPlayer(@NonNull ExoPlayer oldPlayer) {
+        if (!pendingReleasePlayers.remove(oldPlayer)) {
+            return;
+        }
+        try {
+            oldPlayer.stop();
+            oldPlayer.release();
+        } catch (Exception ignored) {}
+    }
+
+    private void flushPendingReleasedPlayers() {
+        if (pendingReleasePlayers.isEmpty()) return;
+        List<ExoPlayer> snapshot = new ArrayList<>(pendingReleasePlayers);
+        pendingReleasePlayers.clear();
+        for (ExoPlayer stale : snapshot) {
+            try {
+                stale.stop();
+                stale.release();
+            } catch (Exception ignored) {}
         }
     }
 
@@ -920,7 +1025,9 @@ public class PlayerPlaybackController {
 
     public void release() {
         cancelBufferingWatchdog();
+        cancelAudioFadeAnimator();
         cleanupBackgroundPlayer();
+        flushPendingReleasedPlayers();
         if (player != null) {
             player.release();
             player = null;

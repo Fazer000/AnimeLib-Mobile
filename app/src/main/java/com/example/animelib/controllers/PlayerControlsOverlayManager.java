@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
@@ -83,10 +84,13 @@ public class PlayerControlsOverlayManager {
     private PlayerUIBinder ui;
     private ControlsCallback callback;
 
+    private static final long SEAMLESS_BUFFER_GRACE_MS = 750L;
+
     private volatile boolean isVideoLoading = false;
     private volatile boolean hasRenderedFirstFrame = false;
     private volatile boolean isSeeking = false;
     private volatile boolean isScrubbingTimeBar = false;
+    private volatile long seamlessGraceUntilElapsedMs = 0L;
     private boolean isControllerVisible = false;
     private int currentControlState = -1; // -1 = uninitialized, 0 = play, 1 = pause, 2 = loading
     private PlayPauseDrawable playPauseDrawable;
@@ -580,6 +584,31 @@ public class PlayerControlsOverlayManager {
         });
     }
 
+    /**
+     * Suppresses transient loading/buffering UI flicker right across an atomic seamless player swap.
+     * If the promoted player genuinely stalls beyond SEAMLESS_BUFFER_GRACE_MS, the follow-up check
+     * automatically restores normal buffering indication.
+     */
+    public void notifySeamlessSwitchCompleted() {
+        seamlessGraceUntilElapsedMs = SystemClock.elapsedRealtime() + SEAMLESS_BUFFER_GRACE_MS;
+        isVideoLoading = false;
+        hasRenderedFirstFrame = true;
+        if (!isScrubbingTimeBar) {
+            isSeeking = false;
+        }
+        seekResetHandler.removeCallbacksAndMessages(null);
+        seekResetHandler.postDelayed(
+                () -> updatePlayPauseAndLoadingState(true),
+                SEAMLESS_BUFFER_GRACE_MS + 40L
+        );
+        runOnUi(() -> {
+            if (ui != null && ui.loadingOverlay != null) {
+                ui.loadingOverlay.setVisibility(View.GONE);
+            }
+            updatePlayPauseAndLoadingState(false);
+        });
+    }
+
     public void onPlaybackStateChanged(int playbackState) {
         Player p = callback != null ? callback.getPlayer() : null;
         if (playbackState == Player.STATE_READY) {
@@ -692,7 +721,8 @@ public class PlayerControlsOverlayManager {
             long currentPos = p != null ? p.getCurrentPosition() : 0;
             long duration = p != null ? p.getDuration() : 0;
             boolean isNearEnd = duration > 0 && currentPos >= (duration - 2000);
-            boolean isNetworkBuffering = isPlayWhenReady && !isNearEnd && playbackState == Player.STATE_BUFFERING;
+            boolean inSeamlessGrace = SystemClock.elapsedRealtime() < seamlessGraceUntilElapsedMs;
+            boolean isNetworkBuffering = isPlayWhenReady && !isNearEnd && playbackState == Player.STATE_BUFFERING && !inSeamlessGrace;
 
             boolean isBuffering = !isEnded && (
                     (isVideoLoading && !hasRenderedFirstFrame && playbackState != Player.STATE_READY)
@@ -761,7 +791,7 @@ public class PlayerControlsOverlayManager {
             int targetState;
             if (showBuffering) {
                 targetState = 2; // LOADING
-            } else if (!isEnded && (realIsPlaying || (isPlayWhenReady && playbackState == Player.STATE_READY))) {
+            } else if (!isEnded && (realIsPlaying || (isPlayWhenReady && (playbackState == Player.STATE_READY || inSeamlessGrace)))) {
                 targetState = 1; // PAUSE
             } else {
                 targetState = 0; // PLAY
