@@ -53,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
     private FrameLayout fullscreenContainer;
 
     private long lastBackPressTime = 0;
+    private boolean isHandlingHeaderBack = false;
     private static final int BACK_PRESS_INTERVAL = 2000;
     private static final int REQUEST_URL_INPUT = 1001;
 
@@ -622,20 +623,40 @@ public class MainActivity extends AppCompatActivity {
             public void handleOnBackPressed() {
                 if (webViewController != null && webViewController.isCustomViewShowing()) {
                     webViewController.hideCustomView();
-                } else if (webView != null && webView.canGoBack()) {
-                    webView.goBack();
-                } else {
-                    long currentTime = System.currentTimeMillis();
-                    if (currentTime - lastBackPressTime < BACK_PRESS_INTERVAL) {
-                        setEnabled(false);
-                        getOnBackPressedDispatcher().onBackPressed();
-                    } else {
-                        lastBackPressTime = currentTime;
-                        CustomToast.showInfo(MainActivity.this, "Нажмите еще раз для выхода");
+                } else if (webView != null && jsInjectionsHandler != null) {
+                    if (isHandlingHeaderBack) {
+                        return;
                     }
+                    isHandlingHeaderBack = true;
+                    jsInjectionsHandler.tryClickHeaderBackButton(webView, handled -> {
+                        isHandlingHeaderBack = false;
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (!handled) {
+                            performDefaultWebViewBack(this);
+                        }
+                    });
+                } else {
+                    performDefaultWebViewBack(this);
                 }
             }
         });
+    }
+
+    private void performDefaultWebViewBack(OnBackPressedCallback callback) {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            long currentTime = System.currentTimeMillis();
+            if (currentTime - lastBackPressTime < BACK_PRESS_INTERVAL) {
+                callback.setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+            } else {
+                lastBackPressTime = currentTime;
+                CustomToast.showInfo(MainActivity.this, "Нажмите еще раз для выхода");
+            }
+        }
     }
 
     public void showThemeDialog() {

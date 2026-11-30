@@ -48,7 +48,8 @@ public class JSInjectionsHandler {
             "js/anixart-import-button-listener.js",
             "js/carousel-fix.js",
             "js/site-logo-long-press.js",
-            "js/remove-slider-block.js"
+            "js/remove-slider-block.js",
+            "js/header-back-button-handler.js"
     };
 
     private static final String[] FINISH_SCRIPTS = new String[] {
@@ -61,7 +62,8 @@ public class JSInjectionsHandler {
             "js/carousel-fix.js",
             "js/auth-handler.js",
             "js/site-logo-long-press.js",
-            "js/remove-slider-block.js"
+            "js/remove-slider-block.js",
+            "js/header-back-button-handler.js"
     };
 
     private final Context appContext;
@@ -217,6 +219,62 @@ public class JSInjectionsHandler {
      */
     public void setupBottomSheetInjections(WebView webView) {
         loadAndExecuteJS(webView, "js/remove-bottom-menu.js");
+    }
+
+    public interface OnHeaderBackHandledListener {
+        void onResult(boolean handled);
+    }
+
+    /**
+     * Проверяет наличие видимой кнопки возврата в шапке страницы и имитирует её нажатие,
+     * не перехватывая и не блокируя обычные нажатия на сайте.
+     */
+    public void tryClickHeaderBackButton(WebView webView, OnHeaderBackHandledListener listener) {
+        if (listener == null) return;
+        if (webView == null) {
+            listener.onResult(false);
+            return;
+        }
+        String url = webView.getUrl();
+        if (url == null || url.isEmpty() || "about:blank".equals(url)) {
+            listener.onResult(false);
+            return;
+        }
+
+        final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final Runnable timeoutFallback = () -> {
+            if (finished.compareAndSet(false, true)) {
+                listener.onResult(false);
+            }
+        };
+        webView.postDelayed(timeoutFallback, 350L);
+
+        String helperScript = readAssetStatic(appContext, "js/header-back-button-handler.js");
+        StringBuilder evalJs = new StringBuilder();
+        evalJs.append("(function(){try{");
+        if (helperScript != null && !helperScript.isEmpty()) {
+            evalJs.append("if(typeof window.__animelibClickHeaderBackButton!=='function'){");
+            evalJs.append(helperScript);
+            evalJs.append("}");
+        }
+        evalJs.append("return typeof window.__animelibClickHeaderBackButton==='function' && !!window.__animelibClickHeaderBackButton();");
+        evalJs.append("}catch(_e){return false;}})();");
+
+        try {
+            webView.evaluateJavascript(evalJs.toString(), value -> {
+                webView.removeCallbacks(timeoutFallback);
+                if (finished.compareAndSet(false, true)) {
+                    boolean handled = "true".equalsIgnoreCase(value != null ? value.trim() : "");
+                    listener.onResult(handled);
+                }
+            });
+        } catch (Exception e) {
+            webView.removeCallbacks(timeoutFallback);
+            if (finished.compareAndSet(false, true)) {
+                Log.w(TAG, "Failed to evaluate header back button script", e);
+                listener.onResult(false);
+            }
+        }
     }
 
     private static String readAssetStatic(Context ctx, String assetPath) {

@@ -51,6 +51,8 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
     private Button btnRetryWeb;
     private JSInjectionsHandler jsInjectionsHandler;
     private boolean isNavigatingToPlayer = false;
+    private boolean isCheckingHeaderBack = false;
+    private boolean bypassHeaderBackCheck = false;
 
     public TitleWebViewBottomSheet(@NonNull Context context, String titleName, String targetUrl) {
         super(context);
@@ -215,6 +217,38 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
 
     @Override
     protected boolean onHandleInternalBack() {
+        if (bypassHeaderBackCheck) {
+            bypassHeaderBackCheck = false;
+            return false;
+        }
+        if (webViewTitle != null && jsInjectionsHandler != null) {
+            if (isCheckingHeaderBack) {
+                return true;
+            }
+            isCheckingHeaderBack = true;
+            jsInjectionsHandler.tryClickHeaderBackButton(webViewTitle, handled -> {
+                isCheckingHeaderBack = false;
+                if (!isShowing()) {
+                    return;
+                }
+                if (!handled) {
+                    boolean wentBack = false;
+                    if (webViewTitle != null) {
+                        try {
+                            if (webViewTitle.canGoBack()) {
+                                webViewTitle.goBack();
+                                wentBack = true;
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                    if (!wentBack) {
+                        bypassHeaderBackCheck = true;
+                        TitleWebViewBottomSheet.super.onBackPressed();
+                    }
+                }
+            });
+            return true;
+        }
         if (webViewTitle != null) {
             try {
                 if (webViewTitle.canGoBack()) {
