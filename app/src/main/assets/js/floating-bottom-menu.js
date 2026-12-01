@@ -233,48 +233,7 @@
 
         var isDark = detectDarkTheme(docEl, pageBg);
 
-        // Elevated surface strictly from site variables
-        var surface = readCssVar(rootStyle, [
-            '--background-elevated-1-rgb',
-            '--background-elevated-1',
-            '--background-elevated-2-rgb',
-            '--background-elevated-2',
-            '--foreground-rgb',
-            '--foreground',
-            '--background-dark'
-        ]) || (isDark ? { r: 28, g: 28, b: 30, a: 1 } : { r: 255, g: 255, b: 255, a: 1 });
-
-        // Guarantee subtle M3 tonal separation if site's elevated surface equals page background
-        if (pageBg && Math.abs(luminance(surface) - luminance(pageBg)) < 8) {
-            surface = isDark
-                ? mixColor(surface, { r: 255, g: 255, b: 255 }, 0.08)
-                : mixColor(surface, { r: 255, g: 255, b: 255 }, 0.85);
-        }
-
         var accent = resolveAccentColor(rootStyle, isDark);
-
-        // Ensure crisp foreground contrast for active icon inside the tonal pill
-        var activeFg = accent;
-        var accentLum = luminance(accent);
-        if (isDark && accentLum < 105) {
-            activeFg = mixColor(accent, { r: 255, g: 255, b: 255 }, 0.30);
-        } else if (!isDark && accentLum > 185) {
-            activeFg = mixColor(accent, { r: 0, g: 0, b: 0 }, 0.25);
-        }
-
-        // Inactive icon color derived from site text tokens
-        var textPrimary = readCssVar(rootStyle, ['--text-primary', '--text-color']) ||
-            (bodyStyle ? parseRgbColor(bodyStyle.color) : null) ||
-            (isDark ? { r: 235, g: 235, b: 240, a: 1 } : { r: 28, g: 28, b: 32, a: 1 });
-        var textSecondary = readCssVar(rootStyle, ['--text-secondary', '--text-muted']);
-
-        var inactiveFgCss = textSecondary
-            ? 'rgba(' + textSecondary.r + ', ' + textSecondary.g + ', ' + textSecondary.b + ', ' + (isDark ? '0.88' : '0.84') + ')'
-            : 'rgba(' + textPrimary.r + ', ' + textPrimary.g + ', ' + textPrimary.b + ', ' + (isDark ? '0.68' : '0.64') + ')';
-
-        // Subtle M3 tonal surface tint matching site accent
-        var tintedSurface = mixColor(surface, accent, isDark ? 0.04 : 0.025);
-        var navBgCss = 'rgba(' + tintedSurface.r + ', ' + tintedSurface.g + ', ' + tintedSurface.b + ', ' + (isDark ? '0.88' : '0.92') + ')';
 
         var indicatorBgCss = 'rgba(' + accent.r + ', ' + accent.g + ', ' + accent.b + ', ' + (isDark ? '0.22' : '0.14') + ')';
         var pressBgCss = 'rgba(' + accent.r + ', ' + accent.g + ', ' + accent.b + ', ' + (isDark ? '0.13' : '0.09') + ')';
@@ -283,12 +242,9 @@
             ? '0 10px 30px rgba(0, 0, 0, 0.52), 0 3px 10px rgba(0, 0, 0, 0.34)'
             : '0 10px 28px rgba(15, 23, 42, 0.13), 0 2px 8px rgba(15, 23, 42, 0.07)';
 
-        setRootVarIfChanged(docEl, '--al-m3-nav-bg', navBgCss);
         setRootVarIfChanged(docEl, '--al-m3-nav-shadow', shadowCss);
         setRootVarIfChanged(docEl, '--al-m3-nav-indicator', indicatorBgCss);
         setRootVarIfChanged(docEl, '--al-m3-nav-press-bg', pressBgCss);
-        setRootVarIfChanged(docEl, '--al-m3-nav-active-fg', 'rgb(' + activeFg.r + ', ' + activeFg.g + ', ' + activeFg.b + ')');
-        setRootVarIfChanged(docEl, '--al-m3-nav-inactive-fg', inactiveFgCss);
     }
 
     function buildCss() {
@@ -313,15 +269,12 @@
             '    padding: 6px 12px !important;',
             '    box-sizing: border-box !important;',
             '    border-radius: 28px !important;',
-            '    background: var(--al-m3-nav-bg, var(--background-elevated-1, var(--foreground))) !important;',
             '    border: none !important;',
             '    outline: none !important;',
             '    box-shadow: var(--al-m3-nav-shadow, 0 8px 26px rgba(0, 0, 0, 0.28)) !important;',
-            '    backdrop-filter: blur(22px) saturate(165%) !important;',
-            '    -webkit-backdrop-filter: blur(22px) saturate(165%) !important;',
             '    overflow: hidden !important;',
             '    isolation: isolate !important;',
-            '    transition: transform 280ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms ease, background-color 240ms ease, box-shadow 240ms ease !important;',
+            '    transition: transform 280ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms ease, box-shadow 240ms ease !important;',
             '}',
 
             /* Slide completely off-screen when site unpins/hides bottom menu on scroll */
@@ -335,18 +288,15 @@
             '    pointer-events: none !important;',
             '}',
 
-            /* Pure visual styling on menu items (layout/display/sizing stays 100% controlled by the site) */
+            /* Anchor for decorative active pill without altering site's own item/icon styles */
             g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name] {',
             '    position: relative !important;',
-            '    border-radius: 22px !important;',
             '    background: transparent !important;',
             '    box-shadow: none !important;',
-            '    color: var(--al-m3-nav-inactive-fg, var(--text-secondary, currentColor)) !important;',
             '    -webkit-tap-highlight-color: transparent !important;',
-            '    transition: color 200ms ease !important;',
             '}',
 
-            /* Decorative M3 tonal pill behind active/pressed item with generous inner breathing room */
+            /* Decorative M3 tonal pill behind active/pressed item (never touches icons) */
             g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]::before {',
             '    content: "" !important;',
             '    position: absolute !important;',
@@ -362,50 +312,18 @@
             '    transform: translate(-50%, -50%) scale(0.76) !important;',
             '    opacity: 0 !important;',
             '    pointer-events: none !important;',
-            '    z-index: 0 !important;',
+            '    z-index: -1 !important;',
             '    transition: transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1.15), opacity 200ms ease, background-color 200ms ease !important;',
             '}',
 
-            /* Keep item content above the decorative pill without altering its layout */
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name] > * {',
-            '    position: relative !important;',
-            '    z-index: 1 !important;',
-            '    transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), color 200ms ease !important;',
-            '}',
-
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name] > a,',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name] > div,',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name] > button {',
-            '    background: transparent !important;',
-            '    box-shadow: none !important;',
-            '    color: inherit !important;',
-            '    -webkit-tap-highlight-color: transparent !important;',
-            '}',
-
-            /* Tactile M3 press feedback */
+            /* Tactile M3 press pill feedback */
             g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:active::before {',
             '    background: var(--al-m3-nav-press-bg) !important;',
             '    transform: translate(-50%, -50%) scale(0.94) !important;',
             '    opacity: 1 !important;',
             '}',
 
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:active > * {',
-            '    transform: scale(0.90) !important;',
-            '}',
-
-            /* Pure CSS active state for direct items & wrapper items (avoids prefix false-positive on home) */
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name].is-active,',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name].router-link-exact-active,',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name][aria-current="page"],',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name][aria-expanded="true"],',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:not([data-bottom-menu-name="home"]).router-link-active,',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:has(> .is-active),',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:has(> .router-link-exact-active),',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:has(> [aria-current="page"]),',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:has(> [aria-expanded="true"]),',
-            g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:not([data-bottom-menu-name="home"]):has(> .router-link-active) {',
-            '    color: var(--al-m3-nav-active-fg, var(--primary, var(--input-border-focus, currentColor))) !important;',
-            '}',
+            /* Active pill indicator only (site fully controls all icon colors & states) */
 
             g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name].is-active::before,',
             g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name].router-link-exact-active::before,',
