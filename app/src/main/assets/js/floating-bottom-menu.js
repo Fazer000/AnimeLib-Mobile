@@ -272,34 +272,20 @@
             ? 'rgba(' + textSecondary.r + ', ' + textSecondary.g + ', ' + textSecondary.b + ', ' + (isDark ? '0.88' : '0.84') + ')'
             : 'rgba(' + textPrimary.r + ', ' + textPrimary.g + ', ' + textPrimary.b + ', ' + (isDark ? '0.68' : '0.64') + ')';
 
-        // Hairline border derived from site border tokens
-        var borderParsed = readCssVar(rootStyle, ['--border-darker', '--border-base', '--border-opacity', '--border-light']);
-        var borderCss;
-        if (borderParsed) {
-            borderCss = isDark
-                ? 'rgba(' + Math.min(255, borderParsed.r + 36) + ', ' + Math.min(255, borderParsed.g + 36) + ', ' + Math.min(255, borderParsed.b + 40) + ', 0.42)'
-                : 'rgba(' + borderParsed.r + ', ' + borderParsed.g + ', ' + borderParsed.b + ', 0.52)';
-        } else {
-            borderCss = isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(15, 23, 42, 0.09)';
-        }
-
         // Subtle M3 tonal surface tint matching site accent
         var tintedSurface = mixColor(surface, accent, isDark ? 0.04 : 0.025);
         var navBgCss = 'rgba(' + tintedSurface.r + ', ' + tintedSurface.g + ', ' + tintedSurface.b + ', ' + (isDark ? '0.88' : '0.92') + ')';
 
         var indicatorBgCss = 'rgba(' + accent.r + ', ' + accent.g + ', ' + accent.b + ', ' + (isDark ? '0.22' : '0.14') + ')';
-        var indicatorBorderCss = 'rgba(' + accent.r + ', ' + accent.g + ', ' + accent.b + ', ' + (isDark ? '0.28' : '0.18') + ')';
         var pressBgCss = 'rgba(' + accent.r + ', ' + accent.g + ', ' + accent.b + ', ' + (isDark ? '0.13' : '0.09') + ')';
 
         var shadowCss = isDark
-            ? '0 10px 30px rgba(0, 0, 0, 0.52), 0 3px 10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
-            : '0 10px 28px rgba(15, 23, 42, 0.13), 0 2px 8px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.92)';
+            ? '0 10px 30px rgba(0, 0, 0, 0.52), 0 3px 10px rgba(0, 0, 0, 0.34)'
+            : '0 10px 28px rgba(15, 23, 42, 0.13), 0 2px 8px rgba(15, 23, 42, 0.07)';
 
         setRootVarIfChanged(docEl, '--al-m3-nav-bg', navBgCss);
-        setRootVarIfChanged(docEl, '--al-m3-nav-border', borderCss);
         setRootVarIfChanged(docEl, '--al-m3-nav-shadow', shadowCss);
         setRootVarIfChanged(docEl, '--al-m3-nav-indicator', indicatorBgCss);
-        setRootVarIfChanged(docEl, '--al-m3-nav-indicator-border', indicatorBorderCss);
         setRootVarIfChanged(docEl, '--al-m3-nav-press-bg', pressBgCss);
         setRootVarIfChanged(docEl, '--al-m3-nav-active-fg', 'rgb(' + activeFg.r + ', ' + activeFg.g + ', ' + activeFg.b + ')');
         setRootVarIfChanged(docEl, '--al-m3-nav-inactive-fg', inactiveFgCss);
@@ -328,13 +314,14 @@
             '    box-sizing: border-box !important;',
             '    border-radius: 28px !important;',
             '    background: var(--al-m3-nav-bg, var(--background-elevated-1, var(--foreground))) !important;',
-            '    border: 1px solid var(--al-m3-nav-border, var(--border-base, rgba(128, 128, 128, 0.22))) !important;',
+            '    border: none !important;',
+            '    outline: none !important;',
             '    box-shadow: var(--al-m3-nav-shadow, 0 8px 26px rgba(0, 0, 0, 0.28)) !important;',
             '    backdrop-filter: blur(22px) saturate(165%) !important;',
             '    -webkit-backdrop-filter: blur(22px) saturate(165%) !important;',
             '    overflow: hidden !important;',
             '    isolation: isolate !important;',
-            '    transition: transform 280ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms ease, background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease !important;',
+            '    transition: transform 280ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms ease, background-color 240ms ease, box-shadow 240ms ease !important;',
             '}',
 
             /* Slide completely off-screen when site unpins/hides bottom menu on scroll */
@@ -370,12 +357,13 @@
             '    height: 46px !important;',
             '    border-radius: 999px !important;',
             '    background: transparent !important;',
-            '    border: 1px solid transparent !important;',
+            '    border: none !important;',
+            '    outline: none !important;',
             '    transform: translate(-50%, -50%) scale(0.76) !important;',
             '    opacity: 0 !important;',
             '    pointer-events: none !important;',
             '    z-index: 0 !important;',
-            '    transition: transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1.15), opacity 200ms ease, background-color 200ms ease, border-color 200ms ease !important;',
+            '    transition: transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1.15), opacity 200ms ease, background-color 200ms ease !important;',
             '}',
 
             /* Keep item content above the decorative pill without altering its layout */
@@ -430,7 +418,6 @@
             g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:has(> [aria-expanded="true"])::before,',
             g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name]:not([data-bottom-menu-name="home"]):has(> .router-link-active)::before {',
             '    background: var(--al-m3-nav-indicator) !important;',
-            '    border-color: var(--al-m3-nav-indicator-border) !important;',
             '    transform: translate(-50%, -50%) scale(1) !important;',
             '    opacity: 1 !important;',
             '}',
