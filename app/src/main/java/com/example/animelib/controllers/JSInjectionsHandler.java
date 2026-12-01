@@ -49,7 +49,8 @@ public class JSInjectionsHandler {
             "js/carousel-fix.js",
             "js/site-logo-long-press.js",
             "js/remove-slider-block.js",
-            "js/header-back-button-handler.js"
+            "js/header-back-button-handler.js",
+            "js/floating-bottom-menu.js"
     };
 
     private static final String[] FINISH_SCRIPTS = new String[] {
@@ -63,7 +64,8 @@ public class JSInjectionsHandler {
             "js/auth-handler.js",
             "js/site-logo-long-press.js",
             "js/remove-slider-block.js",
-            "js/header-back-button-handler.js"
+            "js/header-back-button-handler.js",
+            "js/floating-bottom-menu.js"
     };
 
     private final Context appContext;
@@ -212,6 +214,10 @@ public class JSInjectionsHandler {
                 "})();";
         webView.evaluateJavascript(syncJs, null);
         injectThemeColorOverride(webView);
+        webView.evaluateJavascript(
+                "(function(){try{if(typeof window.__animelibSyncFloatingBottomMenuTheme==='function'){window.__animelibSyncFloatingBottomMenuTheme();}}catch(e){}})();",
+                null
+        );
     }
 
     /**
