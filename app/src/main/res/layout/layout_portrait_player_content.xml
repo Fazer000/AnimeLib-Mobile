@@ -239,8 +239,9 @@
             android:id="@+id/portraitExpandedAnimeInfoContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
             android:layout_marginBottom="16dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:orientation="vertical"
             android:visibility="gone">
 
@@ -249,6 +250,7 @@
                 android:id="@+id/btnPortraitCloseExpanded"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
                 android:background="@drawable/card_ripple_effect"
                 android:clickable="true"
                 android:focusable="true"
@@ -287,12 +289,15 @@
                 android:id="@+id/portraitInfoContentLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:orientation="vertical">
 
                 <!-- 1. Главный блок Hero: Постер слева + Названия и бейджи справа -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
                     android:orientation="horizontal"
                     android:baselineAligned="false"
                     android:gravity="top"
@@ -530,6 +535,7 @@
                     android:id="@+id/llPortraitSummarySection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
                     android:orientation="vertical"
                     android:layout_marginBottom="14dp">
 
@@ -568,20 +574,25 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
-                <!-- 4. Создатели / Издатель -->
+                <!-- 4. Создатели / Издатель (безрамочная карусель от края до края) -->
                 <LinearLayout
                     android:id="@+id/llPortraitAuthorsSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:layout_marginBottom="14dp">
+                    android:layout_marginBottom="14dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
 
                     <HorizontalScrollView
                         android:id="@+id/hsvPortraitAuthors"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="8dp"
                         android:scrollbars="none"
                         android:overScrollMode="never"
+                        android:clipChildren="false"
                         android:clipToPadding="false"
                         android:visibility="gone">
 
@@ -598,6 +609,7 @@
                     android:id="@+id/cgPortraitInfoTagsAndGenres"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
                     android:visibility="gone"
                     app:chipSpacingHorizontal="8dp"
                     app:chipSpacingVertical="8dp" />
@@ -609,6 +621,7 @@
                 android:id="@+id/portraitInfoErrorLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:paddingVertical="20dp"

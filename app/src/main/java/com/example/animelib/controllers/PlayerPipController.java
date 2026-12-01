@@ -39,6 +39,7 @@ public class PlayerPipController {
 
     public interface PipCallback {
         ExoPlayer getPlayer();
+        default void onPipPrepareEnter() {}
         void onPipEnterUIState();
         void onPipExitUIState();
         void onPipSeekingStarted();
@@ -190,6 +191,9 @@ public class PlayerPipController {
     public void enterPictureInPictureMode() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
+                if (callback != null) {
+                    callback.onPipPrepareEnter();
+                }
                 ExoPlayer player = callback != null ? callback.getPlayer() : null;
                 boolean isPlaying = player != null && player.isPlaying();
                 PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
@@ -201,9 +205,14 @@ public class PlayerPipController {
                 boolean entered = activity.enterPictureInPictureMode(builder.build());
                 if (entered) {
                     this.isInPictureInPictureMode = true;
+                } else if (callback != null) {
+                    callback.onPipExitUIState();
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Failed to enter Picture-in-Picture mode", e);
+                if (callback != null && !this.isInPictureInPictureMode) {
+                    callback.onPipExitUIState();
+                }
             }
         }
     }

@@ -1512,7 +1512,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             int primaryTextColor = DesignTokens.color(ctx, R.color.ds_text_primary);
             int downloadedBgColor = DesignTokens.color(ctx, R.color.ds_status_success_bg);
             int downloadedFgColor = DesignTokens.color(ctx, R.color.ds_status_success_fg);
-            int blueColor = DesignTokens.color(ctx, R.color.ds_status_info);
+            int blueColor = DesignTokens.color(ctx, R.color.ds_text_link);
             int errorBgColor = DesignTokens.color(ctx, R.color.ds_status_danger_bg);
             int errorColor = DesignTokens.color(ctx, R.color.ds_status_danger_fg);
             int neutralRipple = DesignTokens.color(ctx, R.color.ds_ripple);

@@ -13,7 +13,9 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
@@ -21,6 +23,10 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
@@ -74,6 +80,7 @@ import com.example.animelib.models.AnimeInfoResponse;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
+import com.example.animelib.ui.sheets.FlexibleBottomSheetDialog;
 import com.example.animelib.ui.sheets.settings.SettingsBottomSheet;
 import com.example.animelib.ui.views.RoundedCornerFrameLayout;
 import com.example.animelib.util.AutoQualityHelper;
@@ -163,6 +170,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private volatile boolean autoSkipCompilation = false;
     private volatile int currentTheme = ThemeUtils.THEME_SYSTEM;
     private boolean wasCommentsVisibleBeforePiP = false;
+    private boolean pipUiPreparedForEntry = false;
     private boolean wasPlayingBeforeBackground = false;
     private volatile boolean isClosingOrFinishing = false;
     private boolean suppressUserLeavePip = false;
@@ -546,13 +554,26 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onPipPrepareEnter() {
+                if (!pipUiPreparedForEntry) {
+                    wasCommentsVisibleBeforePiP = playerCommentsController != null && playerCommentsController.isCommentsVisible();
+                    pipUiPreparedForEntry = true;
+                }
+                hideAllUI();
+            }
+
+            @Override
             public void onPipEnterUIState() {
-                wasCommentsVisibleBeforePiP = playerCommentsController != null && playerCommentsController.isCommentsVisible();
+                if (!pipUiPreparedForEntry) {
+                    wasCommentsVisibleBeforePiP = playerCommentsController != null && playerCommentsController.isCommentsVisible();
+                    pipUiPreparedForEntry = true;
+                }
                 hideAllUI();
             }
 
             @Override
             public void onPipExitUIState() {
+                pipUiPreparedForEntry = false;
                 showAllUI();
             }
 
@@ -1931,7 +1952,120 @@ public class VideoPlayerActivity extends AppCompatActivity {
         }
     }
 
+    private void dismissAllDialogFragments(@Nullable FragmentManager fm) {
+        if (fm == null || fm.isDestroyed()) return;
+        try {
+            List<Fragment> fragments = fm.getFragments();
+            for (Fragment fragment : fragments) {
+                if (fragment == null) continue;
+                dismissAllDialogFragments(fragment.getChildFragmentManager());
+                if (fragment instanceof DialogFragment) {
+                    try {
+                        ((DialogFragment) fragment).dismissAllowingStateLoss();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void hideSoftKeyboardForPiP() {
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            View focusView = getCurrentFocus();
+            if (focusView == null && getWindow() != null) {
+                focusView = getWindow().getDecorView();
+            }
+            if (imm != null && focusView != null) {
+                imm.hideSoftInputFromWindow(focusView.getWindowToken(), 0);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void dismissAllOverlaysAndDialogsForPiP() {
+        hideSoftKeyboardForPiP();
+        FlexibleBottomSheetDialog.dismissAllForActivity(this);
+        dismissAllDialogFragments(getSupportFragmentManager());
+        if (playerDialogsController != null) {
+            playerDialogsController.dismissAllDialogs();
+        }
+        if (playerRelatedTitlesController != null) {
+            playerRelatedTitlesController.dismissFilterPopup();
+            RelatedTitlesManager rtm = playerRelatedTitlesController.getRelatedTitlesManager();
+            if (rtm != null) {
+                rtm.hideRelatedTitles();
+            }
+        }
+        if (playerCommentsController != null && playerCommentsController.getCommentsManager() != null) {
+            playerCommentsController.getCommentsManager().dismissPopupsAndDialogs();
+        }
+    }
+
+    private void applyFullBleedPlayerLayoutForPiP() {
+        if (playerUIBinder == null) return;
+        if (playerPanelsController != null) {
+            playerPanelsController.applyPlayerSidePanelTransform(0f);
+        }
+        if (playerUIBinder.mainVideoLayout != null) {
+            playerUIBinder.mainVideoLayout.setPadding(0, 0, 0, 0);
+        }
+        if (playerUIBinder.portraitBottomContainer != null) {
+            playerUIBinder.portraitBottomContainer.setVisibility(View.GONE);
+        }
+        if (playerUIBinder.playerContainer != null) {
+            playerUIBinder.playerContainer.setPivotX(0f);
+            playerUIBinder.playerContainer.setPivotY(0f);
+            playerUIBinder.playerContainer.setScaleX(1f);
+            playerUIBinder.playerContainer.setScaleY(1f);
+            playerUIBinder.playerContainer.setTranslationX(0f);
+            playerUIBinder.playerContainer.setTranslationY(0f);
+            ViewCompat.setElevation(playerUIBinder.playerContainer, 0f);
+            ViewGroup.LayoutParams lp = playerUIBinder.playerContainer.getLayoutParams();
+            if (lp != null && (lp.width != ViewGroup.LayoutParams.MATCH_PARENT
+                    || lp.height != ViewGroup.LayoutParams.MATCH_PARENT)) {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                playerUIBinder.playerContainer.setLayoutParams(lp);
+            }
+            if (playerUIBinder.playerContainer instanceof RoundedCornerFrameLayout) {
+                ((RoundedCornerFrameLayout) playerUIBinder.playerContainer).clearVideoShadowBounds();
+            }
+        }
+        if (playerUIBinder.commentsPanelContainer != null) {
+            playerUIBinder.commentsPanelContainer.forceClose();
+            playerUIBinder.commentsPanelContainer.setVisibility(View.GONE);
+        }
+        if (playerUIBinder.menuOverlay != null) {
+            playerUIBinder.menuOverlay.animate().cancel();
+            playerUIBinder.menuOverlay.setVisibility(View.GONE);
+            playerUIBinder.menuOverlay.setAlpha(0f);
+        }
+        if (playerUIBinder.relatedTitlesOverlay != null) {
+            playerUIBinder.relatedTitlesOverlay.animate().cancel();
+            playerUIBinder.relatedTitlesOverlay.setVisibility(View.GONE);
+        }
+        if (playerUIBinder.relatedTitlesDimOverlay != null) {
+            playerUIBinder.relatedTitlesDimOverlay.animate().cancel();
+            playerUIBinder.relatedTitlesDimOverlay.setVisibility(View.GONE);
+        }
+    }
+
     private void hideAllUI() {
+        dismissAllOverlaysAndDialogsForPiP();
+        if (timecodeManager != null) {
+            timecodeManager.setInPipMode(true);
+        }
+        if (playerLockController != null) {
+            playerLockController.onPipModeChanged(true);
+        }
+        if (playerAnimeInfoController != null) {
+            playerAnimeInfoController.hidePlaceholderImmediately();
+        }
+        if (playerNextEpisodeController != null) {
+            playerNextEpisodeController.hideNextEpisodeOverlayImmediately();
+        }
         if (playerControlsOverlayManager != null && playerUIBinder != null) {
             SettingsBottomSheet sbs = playerDialogsController != null ? playerDialogsController.getCurrentSettingsBottomSheet() : null;
             playerControlsOverlayManager.hideAllUI(
@@ -1945,9 +2079,14 @@ public class VideoPlayerActivity extends AppCompatActivity {
                     sbs
             );
         }
+        applyFullBleedPlayerLayoutForPiP();
     }
 
     private void showAllUI() {
+        checkAndUpdateOrientation();
+        if (timecodeManager != null) {
+            timecodeManager.setInPipMode(false);
+        }
         if (playerControlsOverlayManager != null && playerUIBinder != null) {
             playerControlsOverlayManager.showAllUI(
                     playerUIBinder.playerView,
@@ -1958,6 +2097,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
                     playerCommentsController != null ? playerCommentsController.getCommentsManager() : null,
                     wasCommentsVisibleBeforePiP
             );
+        }
+        if (playerLockController != null && playerLockController.isLocked()) {
+            playerLockController.onPipModeChanged(false);
         }
     }
 

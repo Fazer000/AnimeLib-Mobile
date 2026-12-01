@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="170dp"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="210dp"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_sort_popup"
     android:orientation="vertical"
@@ -47,5 +48,43 @@
         android:background="@drawable/bg_popup_item_ripple"
         android:clickable="true"
         android:focusable="true" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/ds_divider_thickness"
+        android:layout_marginVertical="4dp"
+        android:layout_marginHorizontal="6dp"
+        android:background="@color/ds_divider" />
+
+    <LinearLayout
+        android:id="@+id/item_group_franchises"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:background="@drawable/bg_popup_item_ripple"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <TextView
+            android:id="@+id/tv_group_franchises_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="@font/open_sans_semibold"
+            android:text="По франшизам"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_body" />
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_group_franchises_check"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:contentDescription="Группировка по франшизам"
+            android:src="@drawable/ic_check"
+            app:tint="@color/ds_accent" />
+
+    </LinearLayout>
 
 </LinearLayout>

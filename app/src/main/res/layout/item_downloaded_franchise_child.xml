@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp">
+
+    <LinearLayout
+        android:id="@+id/layoutFranchiseChildRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp">
+
+        <!-- Left Timeline / Chronology Rail -->
+        <LinearLayout
+            android:layout_width="24dp"
+            android:layout_height="72dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <View
+                android:id="@+id/viewRailTop"
+                android:layout_width="2dp"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@color/ds_accent_alpha_25" />
+
+            <TextView
+                android:id="@+id/tvFranchiseChildOrder"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:background="@drawable/bg_m3_tonal_pill_purple"
+                android:fontFamily="@font/open_sans_bold"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="1"
+                android:textColor="@color/ds_accent"
+                android:textSize="10sp" />
+
+            <View
+                android:id="@+id/viewRailBottom"
+                android:layout_width="2dp"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@color/ds_accent_alpha_25" />
+
+        </LinearLayout>
+
+        <!-- Compact Poster Thumbnail -->
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/ivPoster"
+            android:layout_width="48dp"
+            android:layout_height="68dp"
+            android:layout_marginStart="6dp"
+            android:contentDescription="Постер аниме"
+            android:scaleType="centerCrop"
+            android:src="@drawable/skeleton_placeholder"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small" />
+
+        <!-- Info Column -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="68dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvAnimeTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans_semibold"
+                android:maxLines="2"
+                android:text="Название сезона"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body" />
+
+            <TextView
+                android:id="@+id/tvAnimeCategory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans"
+                android:singleLine="true"
+                android:text="TV Сериал • 2020"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_caption" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_download_circle" />
+
+                <TextView
+                    android:id="@+id/tvEpisodeBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="@font/open_sans_semibold"
+                    android:text="0 серий"
+                    android:textColor="@color/ds_status_success_fg"
+                    android:textSize="@dimen/ds_text_caption" />
+
+                <TextView
+                    android:id="@+id/tvSizeBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="@font/open_sans"
+                    android:text="0 MB"
+                    android:textColor="@color/ds_text_secondary"
+                    android:textSize="@dimen/ds_text_micro" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Single Title Options Button -->
+        <ImageButton
+            android:id="@+id/btnAnimeOptions"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Опции"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_more_horiz"
+            app:tint="@color/ds_icon_muted" />
+
+    </LinearLayout>
+
+    <!-- Bottom spacing after last child in franchise -->
+    <View
+        android:id="@+id/viewChildBottomDivider"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/ds_divider_thickness"
+        android:layout_marginStart="40dp"
+        android:background="@color/ds_divider" />
+
+</LinearLayout>

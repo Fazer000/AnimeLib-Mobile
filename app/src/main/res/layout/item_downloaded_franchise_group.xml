@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="2dp">
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardFranchiseGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="@color/ds_bg_surface_elevated"
+        app:cardCornerRadius="@dimen/ds_radius_md"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/ds_border_default"
+        app:strokeWidth="@dimen/ds_stroke_hairline">
+
+        <LinearLayout
+            android:id="@+id/layoutFranchiseHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="12dp">
+
+            <!-- Stacked Dual-Poster Thumbnail -->
+            <FrameLayout
+                android:layout_width="68dp"
+                android:layout_height="84dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <!-- Back Peeking Poster (2nd season / title) -->
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/ivFranchisePosterBack"
+                    android:layout_width="52dp"
+                    android:layout_height="74dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="2dp"
+                    android:alpha="0.58"
+                    android:contentDescription="@null"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/skeleton_placeholder"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small"
+                    app:strokeColor="@color/ds_border_default"
+                    app:strokeWidth="@dimen/ds_stroke_hairline" />
+
+                <!-- Front Main Poster -->
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/ivFranchisePosterFront"
+                    android:layout_width="56dp"
+                    android:layout_height="80dp"
+                    android:layout_gravity="bottom|start"
+                    android:contentDescription="Постер франшизы"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/skeleton_placeholder"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small"
+                    app:strokeColor="@color/ds_bg_surface_elevated"
+                    app:strokeWidth="1.5dp" />
+
+            </FrameLayout>
+
+            <!-- Franchise Info Column -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="84dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <!-- Top Row: Tonal Franchise Pill + Count -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvFranchiseBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_m3_tonal_pill_purple"
+                        android:fontFamily="@font/open_sans_bold"
+                        android:includeFontPadding="false"
+                        android:paddingHorizontal="8dp"
+                        android:paddingVertical="3dp"
+                        android:text="Франшиза • 2"
+                        android:textColor="@color/ds_accent"
+                        android:textSize="@dimen/ds_text_micro" />
+
+                    <TextView
+                        android:id="@+id/tvFranchiseYears"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/open_sans"
+                        android:singleLine="true"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_caption" />
+
+                </LinearLayout>
+
+                <!-- Franchise Display Title -->
+                <TextView
+                    android:id="@+id/tvFranchiseTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:maxLines="2"
+                    android:text="Название франшизы"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_body_lg" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <!-- Bottom Row: Total Downloaded Episodes + Disk Size -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_download_circle" />
+
+                    <TextView
+                        android:id="@+id/tvFranchiseEpisodeBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:fontFamily="@font/open_sans_semibold"
+                        android:text="0 серий"
+                        android:textColor="@color/ds_status_success_fg"
+                        android:textSize="@dimen/ds_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/tvFranchiseSizeBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="@font/open_sans"
+                        android:text="0 MB"
+                        android:textColor="@color/ds_text_secondary"
+                        android:textSize="@dimen/ds_text_caption" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Right Controls: Expand Chevron + More Options -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <ImageButton
+                    android:id="@+id/btnFranchiseOptions"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Опции франшизы"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_more_horiz"
+                    app:tint="@color/ds_icon_muted" />
+
+                <ImageView
+                    android:id="@+id/ivFranchiseExpandChevron"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:contentDescription="Развернуть франшизу"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_chevron_down"
+                    app:tint="@color/ds_text_secondary" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+</LinearLayout>

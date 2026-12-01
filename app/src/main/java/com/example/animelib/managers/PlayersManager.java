@@ -1105,6 +1105,13 @@ public class PlayersManager {
      * Скрытие всех UI элементов плееров (для PiP режима)
      */
     public void hideAllPlayersUI() {
+        if (voiceoverBottomSheet != null && voiceoverBottomSheet.isShowing()) {
+            try {
+                voiceoverBottomSheet.dismiss();
+            } catch (Exception ignored) {
+            }
+        }
+        forceHideMenu();
         if (context instanceof com.example.animelib.VideoPlayerActivity) {
             ((com.example.animelib.VideoPlayerActivity) context).closeMenuPanel();
         }

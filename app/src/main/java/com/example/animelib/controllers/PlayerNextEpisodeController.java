@@ -85,6 +85,14 @@ public class PlayerNextEpisodeController {
             return;
         }
 
+        android.app.Activity hostActivity = com.example.animelib.ui.sheets.FlexibleBottomSheetDialog
+                .resolveHostActivity(nextEpisodeOverlay.getContext());
+        if (com.example.animelib.ui.sheets.FlexibleBottomSheetDialog.isActivityInPip(hostActivity)) {
+            Log.d(TAG, "In PiP mode, auto-playing next episode directly without overlay");
+            playNextEpisodeNow();
+            return;
+        }
+
         Log.d(TAG, "Showing next episode overlay for episode: " + nextEpisode.getNumber());
 
         if (nextEpisodeNumber != null) {
@@ -180,6 +188,14 @@ public class PlayerNextEpisodeController {
                     }
                 })
                 .start();
+    }
+
+    public void hideNextEpisodeOverlayImmediately() {
+        stopCountdown();
+        if (nextEpisodeOverlay == null) return;
+        nextEpisodeOverlay.animate().cancel();
+        nextEpisodeOverlay.setAlpha(0f);
+        nextEpisodeOverlay.setVisibility(View.GONE);
     }
 
     public void stopCountdown() {

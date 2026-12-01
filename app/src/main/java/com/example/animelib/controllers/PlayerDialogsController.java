@@ -15,6 +15,7 @@ import com.example.animelib.R;
 import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.DownloadsActivity;
+import com.example.animelib.ui.sheets.FlexibleBottomSheetDialog;
 import com.example.animelib.ui.sheets.TitleWebViewBottomSheet;
 import com.example.animelib.ui.sheets.settings.BugReportBottomSheet;
 import com.example.animelib.ui.sheets.settings.SettingsBottomSheet;
@@ -102,10 +103,12 @@ public class PlayerDialogsController {
     }
 
     public void showVideoErrorDialog(String title, String message, @Nullable String logDetails, Runnable retryAction, boolean isVoiceoverError) {
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || FlexibleBottomSheetDialog.isActivityInPip(activity)) return;
 
         Runnable action = () -> {
-            if (activity.isFinishing() || activity.isDestroyed()) return;
+            if (activity.isFinishing() || activity.isDestroyed()
+                    || FlexibleBottomSheetDialog.isActivityInPip(activity)) return;
             dismissErrorDialog();
 
             if (callback != null) {
@@ -256,7 +259,8 @@ public class PlayerDialogsController {
     }
 
     public void showTitleWebViewBottomSheet(String titleName, String webUrl) {
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || FlexibleBottomSheetDialog.isActivityInPip(activity)) return;
         try {
             dismissTitleWebViewBottomSheet();
             currentTitleWebViewBottomSheet = new TitleWebViewBottomSheet(activity, titleName, webUrl);
@@ -327,7 +331,8 @@ public class PlayerDialogsController {
     }
 
     public void showSettingsDialog(SettingsDataProvider provider) {
-        if (activity == null || activity.isFinishing() || provider == null) return;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || FlexibleBottomSheetDialog.isActivityInPip(activity) || provider == null) return;
 
         if (!provider.isOfflineMode() && (provider.getPlayersManager() == null || provider.getPlayersManager().getCurrentPlayerData() == null)) {
             return;

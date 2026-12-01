@@ -357,7 +357,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:text="Уже в списке: 0"
-                        android:textColor="@color/ds_status_info"
+                        android:textColor="@color/ds_text_link"
                         android:textSize="@dimen/ds_text_caption"
                         android:fontFamily="@font/open_sans_semibold" />
 

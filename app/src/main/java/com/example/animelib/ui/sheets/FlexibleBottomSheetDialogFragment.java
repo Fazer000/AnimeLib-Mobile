@@ -76,6 +76,13 @@ public class FlexibleBottomSheetDialogFragment extends BottomSheetDialogFragment
     @Override
     public void onStart() {
         super.onStart();
+        if (FlexibleBottomSheetDialog.isActivityInPip(getActivity())) {
+            try {
+                dismissAllowingStateLoss();
+            } catch (Exception ignored) {
+            }
+            return;
+        }
         Dialog dialog = getDialog();
         if (dialog instanceof BottomSheetDialog) {
             FlexibleBottomSheetUtils.applyFlexibleToView((BottomSheetDialog) dialog);

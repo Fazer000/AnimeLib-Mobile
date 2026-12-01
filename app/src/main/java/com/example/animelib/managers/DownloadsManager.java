@@ -136,6 +136,10 @@ public class DownloadsManager {
         String animeType;
         String rating;
         int totalEpisodes;
+        long shikimoriId;
+        String franchiseKey;
+        String franchiseName;
+        long franchiseOrder;
     }
 
     private static final ExecutorService DOWNLOAD_IO_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -463,7 +467,11 @@ public class DownloadsManager {
                             animeMeta.releaseYear,
                             animeMeta.animeType,
                             animeMeta.rating,
-                            animeMeta.totalEpisodes
+                            animeMeta.totalEpisodes,
+                            animeMeta.shikimoriId,
+                            animeMeta.franchiseKey,
+                            animeMeta.franchiseName,
+                            animeMeta.franchiseOrder
                     );
                     databaseManager.saveDownloadedAnime(animeEntity);
 
@@ -1703,6 +1711,10 @@ public class DownloadsManager {
                 meta.animeType = existing.getAnimeType();
                 meta.rating = existing.getRating();
                 meta.totalEpisodes = existing.getTotalEpisodes();
+                meta.shikimoriId = existing.getShikimoriId();
+                meta.franchiseKey = existing.getFranchiseKey();
+                meta.franchiseName = existing.getFranchiseName();
+                meta.franchiseOrder = existing.getFranchiseOrder();
 
                 if (meta.animeType != null && !meta.animeType.trim().isEmpty()
                         && meta.description != null && !meta.description.trim().isEmpty()) {
@@ -1712,10 +1724,10 @@ public class DownloadsManager {
         } catch (Exception ignored) {
         }
 
-        if (!titleIsPlaceholder && !posterIsPlaceholder && !richMetaMissing) {
-            return meta;
-        }
+        boolean needsShikimoriId = meta.shikimoriId <= 0 && meta.franchiseKey == null;
+        boolean needsAnimeApi = titleIsPlaceholder || posterIsPlaceholder || richMetaMissing || needsShikimoriId;
 
+        if (needsAnimeApi) {
         Call metadataCall = null;
         try {
             String rawSiteUrl = databaseManager != null ? databaseManager.getSiteUrl() : null;
@@ -1784,6 +1796,13 @@ public class DownloadsManager {
                                 meta.totalEpisodes = ic.get("uploaded").getAsInt();
                             }
                         }
+                        String shikiHref = readJsonString(data, "shikimori_href");
+                        if (shikiHref != null) {
+                            long parsedShikiId = ApiClientCore.extractShikimoriId(shikiHref);
+                            if (parsedShikiId > 0) {
+                                meta.shikimoriId = parsedShikiId;
+                            }
+                        }
                     }
                 }
             }
@@ -1791,6 +1810,36 @@ public class DownloadsManager {
             Log.w(TAG, "Failed to resolve anime metadata for ID " + task.getAnimeId() + ": " + e.getMessage());
         } finally {
             if (metadataCall != null) activeCalls.remove(metadataCall);
+        }
+        }
+
+        // Разрешаем франшизу с Shikimori, если она ещё не сохранена
+        if ((cancelFlag == null || !cancelFlag.get()) && meta.shikimoriId > 0 && meta.franchiseKey == null) {
+            try {
+                com.example.animelib.api.ShikimoriApi.FranchiseMeta fm =
+                        apiService != null ? apiService.fetchFranchiseMetadataSync(meta.shikimoriId) : null;
+                if (fm != null) {
+                    meta.franchiseKey = fm.franchiseKey;
+                    if (fm.franchiseName != null && !fm.franchiseName.trim().isEmpty()) {
+                        meta.franchiseName = fm.franchiseName.trim();
+                    }
+                    if (fm.franchiseOrder > 0) {
+                        meta.franchiseOrder = fm.franchiseOrder;
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to resolve Shikimori franchise for ID " + meta.shikimoriId + ": " + e.getMessage());
+            }
+        }
+
+        if (meta.franchiseOrder <= 0 && meta.releaseYear != null) {
+            try {
+                int y = Integer.parseInt(meta.releaseYear.trim());
+                if (y >= 1900 && y <= 2200) {
+                    meta.franchiseOrder = y * 10000L;
+                }
+            } catch (Exception ignored) {
+            }
         }
 
         return meta;

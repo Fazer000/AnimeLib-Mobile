@@ -103,9 +103,15 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
 
     private AnimeAdapter animeAdapter;
     private final List<DownloadedAnimeEntity> animeList = new ArrayList<>();
-    private final List<DownloadedAnimeEntity> displayedAnimeList = new ArrayList<>();
+    private final List<DisplayRow> displayedRows = new ArrayList<>();
     private final Map<String, Long> animeSizesMap = new ConcurrentHashMap<>();
     private final Map<String, Integer> animeEpisodeCountsMap = new ConcurrentHashMap<>();
+    private final java.util.Set<String> expandedFranchiseKeys = new java.util.HashSet<>();
+    private final java.util.Set<String> franchiseBackfillAttempted = ConcurrentHashMap.newKeySet();
+
+    private static final String PREFS_DOWNLOADS_UI = "downloads_ui_prefs";
+    private static final String KEY_GROUP_BY_FRANCHISE = "group_by_franchise";
+    private boolean groupByFranchise = true;
 
     private String currentSortType = "date"; // "date", "name", "size"
     private PopupWindow activeSortPopupWindow;
@@ -149,6 +155,8 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         }
 
         databaseManager = DatabaseManager.getInstance(this);
+        groupByFranchise = getSharedPreferences(PREFS_DOWNLOADS_UI, MODE_PRIVATE)
+                .getBoolean(KEY_GROUP_BY_FRANCHISE, true);
 
         View btnBack = findViewById(R.id.btnBack);
         if (btnBack != null) {
@@ -409,6 +417,10 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                             if (isFinishing() || isDestroyed()) return;
                             ensureLocalPoster(anime);
                         }
+                        for (DownloadedAnimeEntity anime : list) {
+                            if (isFinishing() || isDestroyed()) return;
+                            ensureFranchiseMetadata(anime);
+                        }
                     }
                 });
             }
@@ -485,7 +497,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
 
         PopupWindow popupWindow = new PopupWindow(
                 popupView,
-                dpToPx(170),
+                dpToPx(210),
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 true
         );
@@ -499,6 +511,9 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         TextView itemDate = popupView.findViewById(R.id.item_sort_date);
         TextView itemName = popupView.findViewById(R.id.item_sort_name);
         TextView itemSize = popupView.findViewById(R.id.item_sort_size);
+        View itemGroupFranchises = popupView.findViewById(R.id.item_group_franchises);
+        TextView tvGroupFranchisesLabel = popupView.findViewById(R.id.tv_group_franchises_label);
+        ImageView ivGroupFranchisesCheck = popupView.findViewById(R.id.iv_group_franchises_check);
 
         resetSortItemStyle(itemDate);
         resetSortItemStyle(itemName);
@@ -510,6 +525,14 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             setSortItemSelectedStyle(itemSize);
         } else {
             setSortItemSelectedStyle(itemDate);
+        }
+
+        if (ivGroupFranchisesCheck != null) {
+            ivGroupFranchisesCheck.setVisibility(groupByFranchise ? View.VISIBLE : View.INVISIBLE);
+        }
+        if (tvGroupFranchisesLabel != null) {
+            tvGroupFranchisesLabel.setTextColor(ContextCompat.getColor(
+                    this, groupByFranchise ? R.color.ds_text_primary : R.color.ds_text_secondary));
         }
 
         itemDate.setOnClickListener(v -> {
@@ -529,6 +552,18 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             applyFilterAndSort();
             popupWindow.dismiss();
         });
+
+        if (itemGroupFranchises != null) {
+            itemGroupFranchises.setOnClickListener(v -> {
+                groupByFranchise = !groupByFranchise;
+                getSharedPreferences(PREFS_DOWNLOADS_UI, MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_GROUP_BY_FRANCHISE, groupByFranchise)
+                        .apply();
+                applyFilterAndSort();
+                popupWindow.dismiss();
+            });
+        }
 
         popupWindow.showAsDropDown(anchorView, 0, dpToPx(4));
     }
@@ -551,36 +586,281 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         return (int) (dp * getResources().getDisplayMetrics().density);
     }
 
+    private static final class FranchiseGroup {
+        final String franchiseKey;
+        final String displayName;
+        final List<DownloadedAnimeEntity> items;
+        final int totalEpisodes;
+        final long totalBytes;
+        final long latestSavedAt;
+        final String yearSpanText;
+
+        FranchiseGroup(String franchiseKey,
+                       String displayName,
+                       List<DownloadedAnimeEntity> items,
+                       int totalEpisodes,
+                       long totalBytes,
+                       long latestSavedAt,
+                       String yearSpanText) {
+            this.franchiseKey = franchiseKey;
+            this.displayName = displayName;
+            this.items = items;
+            this.totalEpisodes = totalEpisodes;
+            this.totalBytes = totalBytes;
+            this.latestSavedAt = latestSavedAt;
+            this.yearSpanText = yearSpanText;
+        }
+    }
+
+    private static final class TopLevelEntry {
+        final DownloadedAnimeEntity singleAnime;
+        final FranchiseGroup franchiseGroup;
+        final String sortTitle;
+        final long sortSavedAt;
+        final long sortSize;
+
+        TopLevelEntry(DownloadedAnimeEntity singleAnime, long sizeBytes) {
+            this.singleAnime = singleAnime;
+            this.franchiseGroup = null;
+            this.sortTitle = singleAnime.getTitle() != null ? singleAnime.getTitle() : "";
+            this.sortSavedAt = singleAnime.getSavedAt();
+            this.sortSize = sizeBytes;
+        }
+
+        TopLevelEntry(FranchiseGroup franchiseGroup) {
+            this.singleAnime = null;
+            this.franchiseGroup = franchiseGroup;
+            this.sortTitle = franchiseGroup.displayName != null ? franchiseGroup.displayName : "";
+            this.sortSavedAt = franchiseGroup.latestSavedAt;
+            this.sortSize = franchiseGroup.totalBytes;
+        }
+    }
+
+    private static final class DisplayRow {
+        static final int TYPE_SINGLE_ANIME = 0;
+        static final int TYPE_FRANCHISE_HEADER = 1;
+        static final int TYPE_FRANCHISE_CHILD = 2;
+
+        final int viewType;
+        final DownloadedAnimeEntity anime;
+        final FranchiseGroup franchiseGroup;
+        final boolean expanded;
+        final int childIndex;
+        final boolean isLastChild;
+
+        private DisplayRow(int viewType,
+                           DownloadedAnimeEntity anime,
+                           FranchiseGroup franchiseGroup,
+                           boolean expanded,
+                           int childIndex,
+                           boolean isLastChild) {
+            this.viewType = viewType;
+            this.anime = anime;
+            this.franchiseGroup = franchiseGroup;
+            this.expanded = expanded;
+            this.childIndex = childIndex;
+            this.isLastChild = isLastChild;
+        }
+
+        static DisplayRow single(DownloadedAnimeEntity anime) {
+            return new DisplayRow(TYPE_SINGLE_ANIME, anime, null, false, -1, false);
+        }
+
+        static DisplayRow franchiseHeader(FranchiseGroup group, boolean expanded) {
+            return new DisplayRow(TYPE_FRANCHISE_HEADER, null, group, expanded, -1, false);
+        }
+
+        static DisplayRow franchiseChild(FranchiseGroup group, DownloadedAnimeEntity anime, int index, boolean isLast) {
+            return new DisplayRow(TYPE_FRANCHISE_CHILD, anime, group, false, index, isLast);
+        }
+    }
+
+    private static long resolveChronoOrder(DownloadedAnimeEntity anime) {
+        if (anime == null) return Long.MAX_VALUE;
+        if (anime.getFranchiseOrder() > 0) {
+            return anime.getFranchiseOrder();
+        }
+        String yearStr = anime.getReleaseYear();
+        if (yearStr != null && !yearStr.trim().isEmpty()) {
+            try {
+                int y = Integer.parseInt(yearStr.trim());
+                if (y >= 1900 && y <= 2200) {
+                    return y * 10000L;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return Long.MAX_VALUE;
+    }
+
+    private static int parseYearSafe(String yearStr) {
+        if (yearStr == null) return 0;
+        try {
+            int y = Integer.parseInt(yearStr.trim());
+            return (y >= 1900 && y <= 2200) ? y : 0;
+        } catch (Exception ignored) {
+            return 0;
+        }
+    }
+
+    private static String formatRussianTitlesCount(int count) {
+        int mod100 = Math.abs(count) % 100;
+        int mod10 = mod100 % 10;
+        String word;
+        if (mod100 >= 11 && mod100 <= 19) {
+            word = "тайтлов";
+        } else if (mod10 == 1) {
+            word = "тайтл";
+        } else if (mod10 >= 2 && mod10 <= 4) {
+            word = "тайтла";
+        } else {
+            word = "тайтлов";
+        }
+        return count + " " + word;
+    }
+
     private void applyFilterAndSort() {
         synchronized (animeList) {
-            displayedAnimeList.clear();
+            displayedRows.clear();
+
+            List<DownloadedAnimeEntity> filtered = new ArrayList<>();
             if (currentSearchQuery.isEmpty()) {
-                displayedAnimeList.addAll(animeList);
-            } else {
-                String q = currentSearchQuery.toLowerCase();
                 for (DownloadedAnimeEntity a : animeList) {
-                    if (a != null && a.getTitle() != null && a.getTitle().toLowerCase().contains(q)) {
-                        displayedAnimeList.add(a);
+                    if (a != null) filtered.add(a);
+                }
+            } else {
+                String q = currentSearchQuery.toLowerCase(java.util.Locale.ROOT);
+                for (DownloadedAnimeEntity a : animeList) {
+                    if (a == null) continue;
+                    boolean matchesTitle = a.getTitle() != null
+                            && a.getTitle().toLowerCase(java.util.Locale.ROOT).contains(q);
+                    boolean matchesFranchise = a.getFranchiseName() != null
+                            && a.getFranchiseName().toLowerCase(java.util.Locale.ROOT).contains(q);
+                    if (matchesTitle || matchesFranchise) {
+                        filtered.add(a);
                     }
                 }
             }
 
-            // Apply Sorting
-            if ("name".equals(currentSortType)) {
-                Collections.sort(displayedAnimeList, (a1, a2) -> {
-                    String t1 = a1.getTitle() != null ? a1.getTitle() : "";
-                    String t2 = a2.getTitle() != null ? a2.getTitle() : "";
-                    return t1.compareToIgnoreCase(t2);
-                });
-            } else if ("size".equals(currentSortType)) {
-                Collections.sort(displayedAnimeList, (a1, a2) -> {
-                    long s1 = animeSizesMap.containsKey(a1.getAnimeId()) ? animeSizesMap.get(a1.getAnimeId()) : 0L;
-                    long s2 = animeSizesMap.containsKey(a2.getAnimeId()) ? animeSizesMap.get(a2.getAnimeId()) : 0L;
-                    return Long.compare(s2, s1); // descending
-                });
+            List<TopLevelEntry> entries = new ArrayList<>();
+
+            if (groupByFranchise) {
+                Map<String, List<DownloadedAnimeEntity>> byFranchise = new java.util.LinkedHashMap<>();
+                List<DownloadedAnimeEntity> ungrouped = new ArrayList<>();
+
+                for (DownloadedAnimeEntity anime : filtered) {
+                    String fKey = anime.getFranchiseKey();
+                    if (fKey != null && !fKey.trim().isEmpty()) {
+                        String normalizedKey = fKey.trim();
+                        List<DownloadedAnimeEntity> bucket = byFranchise.get(normalizedKey);
+                        if (bucket == null) {
+                            bucket = new ArrayList<>();
+                            byFranchise.put(normalizedKey, bucket);
+                        }
+                        bucket.add(anime);
+                    } else {
+                        ungrouped.add(anime);
+                    }
+                }
+
+                for (Map.Entry<String, List<DownloadedAnimeEntity>> mapEntry : byFranchise.entrySet()) {
+                    List<DownloadedAnimeEntity> groupItems = mapEntry.getValue();
+                    if (groupItems.size() < 2) {
+                        ungrouped.addAll(groupItems);
+                        continue;
+                    }
+
+                    // Внутри франшизы сортируем строго в хронологическом порядке Shikimori
+                    Collections.sort(groupItems, (a1, a2) -> {
+                        int c = Long.compare(resolveChronoOrder(a1), resolveChronoOrder(a2));
+                        if (c != 0) return c;
+                        String t1 = a1.getTitle() != null ? a1.getTitle() : "";
+                        String t2 = a2.getTitle() != null ? a2.getTitle() : "";
+                        return t1.compareToIgnoreCase(t2);
+                    });
+
+                    int totalEpisodes = 0;
+                    long totalBytes = 0L;
+                    long latestSavedAt = 0L;
+                    int minYear = Integer.MAX_VALUE;
+                    int maxYear = 0;
+                    String resolvedName = null;
+
+                    for (DownloadedAnimeEntity item : groupItems) {
+                        totalEpisodes += animeEpisodeCountsMap.getOrDefault(item.getAnimeId(), 0);
+                        totalBytes += animeSizesMap.getOrDefault(item.getAnimeId(), 0L);
+                        if (item.getSavedAt() > latestSavedAt) {
+                            latestSavedAt = item.getSavedAt();
+                        }
+                        int y = parseYearSafe(item.getReleaseYear());
+                        if (y > 0) {
+                            if (y < minYear) minYear = y;
+                            if (y > maxYear) maxYear = y;
+                        }
+                        if ((resolvedName == null || resolvedName.isEmpty())
+                                && item.getFranchiseName() != null
+                                && !item.getFranchiseName().trim().isEmpty()) {
+                            resolvedName = item.getFranchiseName().trim();
+                        }
+                    }
+
+                    if (resolvedName == null || resolvedName.isEmpty()) {
+                        DownloadedAnimeEntity first = groupItems.get(0);
+                        resolvedName = first.getTitle() != null ? first.getTitle() : "Франшиза";
+                    }
+
+                    String yearSpanText = "";
+                    if (minYear != Integer.MAX_VALUE && maxYear > 0) {
+                        yearSpanText = (minYear == maxYear) ? String.valueOf(minYear) : (minYear + "–" + maxYear);
+                    }
+
+                    FranchiseGroup group = new FranchiseGroup(
+                            mapEntry.getKey(),
+                            resolvedName,
+                            groupItems,
+                            totalEpisodes,
+                            totalBytes,
+                            latestSavedAt,
+                            yearSpanText
+                    );
+                    entries.add(new TopLevelEntry(group));
+                }
+
+                for (DownloadedAnimeEntity single : ungrouped) {
+                    long sizeBytes = animeSizesMap.getOrDefault(single.getAnimeId(), 0L);
+                    entries.add(new TopLevelEntry(single, sizeBytes));
+                }
             } else {
-                // "date" - newest saved first
-                Collections.sort(displayedAnimeList, (a1, a2) -> Long.compare(a2.getSavedAt(), a1.getSavedAt()));
+                for (DownloadedAnimeEntity single : filtered) {
+                    long sizeBytes = animeSizesMap.getOrDefault(single.getAnimeId(), 0L);
+                    entries.add(new TopLevelEntry(single, sizeBytes));
+                }
+            }
+
+            // Единая сортировка верхнего уровня (одиночные тайтлы + группы франшиз)
+            if ("name".equals(currentSortType)) {
+                Collections.sort(entries, (e1, e2) -> e1.sortTitle.compareToIgnoreCase(e2.sortTitle));
+            } else if ("size".equals(currentSortType)) {
+                Collections.sort(entries, (e1, e2) -> Long.compare(e2.sortSize, e1.sortSize));
+            } else {
+                Collections.sort(entries, (e1, e2) -> Long.compare(e2.sortSavedAt, e1.sortSavedAt));
+            }
+
+            boolean forceExpandForSearch = !currentSearchQuery.isEmpty();
+            for (TopLevelEntry entry : entries) {
+                if (entry.franchiseGroup != null) {
+                    FranchiseGroup group = entry.franchiseGroup;
+                    boolean expanded = forceExpandForSearch || expandedFranchiseKeys.contains(group.franchiseKey);
+                    displayedRows.add(DisplayRow.franchiseHeader(group, expanded));
+                    if (expanded) {
+                        int count = group.items.size();
+                        for (int i = 0; i < count; i++) {
+                            displayedRows.add(DisplayRow.franchiseChild(group, group.items.get(i), i, i == count - 1));
+                        }
+                    }
+                } else if (entry.singleAnime != null) {
+                    displayedRows.add(DisplayRow.single(entry.singleAnime));
+                }
             }
         }
 
@@ -656,7 +936,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
     private void updateEmptyState() {
         boolean hasDownloaded;
         synchronized (animeList) {
-            hasDownloaded = !displayedAnimeList.isEmpty();
+            hasDownloaded = !displayedRows.isEmpty();
         }
         boolean hasQueue = !queueList.isEmpty();
 
@@ -1031,6 +1311,100 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         }
     }
 
+    /**
+     * Фоновое дозаполнение данных о франшизе с Shikimori для ранее скачанных тайтлов.
+     */
+    private void ensureFranchiseMetadata(DownloadedAnimeEntity anime) {
+        if (anime == null || isFinishing() || isDestroyed()) return;
+        String animeId = anime.getAnimeId();
+        if (animeId == null || animeId.isEmpty()) return;
+        if (anime.getFranchiseKey() != null) return; // Уже определена (франшиза или подтверждённо одиночный "")
+        if (!franchiseBackfillAttempted.add(animeId)) return;
+        if (!com.example.animelib.managers.OfflineSyncManager.isNetworkAvailable(DownloadsActivity.this)) {
+            franchiseBackfillAttempted.remove(animeId);
+            return;
+        }
+
+        try {
+            long shikimoriId = anime.getShikimoriId();
+            if (shikimoriId <= 0) {
+                ApiService.AnimeInfoSyncResult syncRes = getOrCreateApiService().fetchAnimeInfoSync(animeId);
+                if (syncRes != null && syncRes.success && syncRes.response != null && syncRes.response.getData() != null) {
+                    AnimeInfoResponse.Data data = syncRes.response.getData();
+                    shikimoriId = ApiService.extractShikimoriId(data.getShikimori_href());
+                    if (shikimoriId <= 0) {
+                        // У тайтла на AnimeLib нет привязки к Shikimori — помечаем проверенным
+                        anime.setFranchiseKey("");
+                        databaseManager.saveDownloadedAnime(anime);
+                        return;
+                    }
+                    anime.setShikimoriId(shikimoriId);
+                } else {
+                    franchiseBackfillAttempted.remove(animeId);
+                    return;
+                }
+            }
+
+            if (isFinishing() || isDestroyed()) return;
+            com.example.animelib.api.ShikimoriApi.FranchiseMeta fm =
+                    getOrCreateApiService().fetchFranchiseMetadataSync(shikimoriId);
+            if (fm != null) {
+                anime.setShikimoriId(shikimoriId);
+                anime.setFranchiseKey(fm.franchiseKey);
+                if (fm.franchiseName != null && !fm.franchiseName.trim().isEmpty()) {
+                    anime.setFranchiseName(fm.franchiseName.trim());
+                }
+                if (fm.franchiseOrder > 0) {
+                    anime.setFranchiseOrder(fm.franchiseOrder);
+                }
+                databaseManager.saveDownloadedAnime(anime);
+            } else {
+                // Shikimori временно недоступен — разрешим повторную попытку при следующем заходе
+                franchiseBackfillAttempted.remove(animeId);
+            }
+
+            // Небольшая пауза между запросами к Shikimori, чтобы не упираться в rate limit
+            try {
+                Thread.sleep(280L);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to backfill Shikimori franchise for " + animeId + ": " + e.getMessage());
+            franchiseBackfillAttempted.remove(animeId);
+        }
+    }
+
+    private String resolveLocalPosterPath(DownloadedAnimeEntity anime) {
+        if (anime == null) return null;
+        String posterPath = anime.getPosterUrl();
+        if (posterPath == null || posterPath.isEmpty() || (!posterPath.startsWith("/") && !new File(posterPath).exists())) {
+            File internalFile = new File(new File(getFilesDir(), "cached_posters"), anime.getAnimeId() + ".jpg");
+            if (internalFile.exists() && internalFile.length() > 0) {
+                posterPath = internalFile.getAbsolutePath();
+            } else {
+                File externalDir = getExternalFilesDir("cached_posters");
+                if (externalDir != null) {
+                    File externalFile = new File(externalDir, anime.getAnimeId() + ".jpg");
+                    if (externalFile.exists() && externalFile.length() > 0) {
+                        posterPath = externalFile.getAbsolutePath();
+                    }
+                }
+            }
+        }
+        return posterPath;
+    }
+
+    private void loadPosterInto(ImageView target, DownloadedAnimeEntity anime) {
+        if (target == null) return;
+        String posterPath = resolveLocalPosterPath(anime);
+        if (posterPath != null && !posterPath.isEmpty()) {
+            ImageLoader.getInstance().loadInto(target, posterPath, R.drawable.skeleton_placeholder);
+        } else {
+            target.setImageResource(R.drawable.skeleton_placeholder);
+        }
+    }
+
     private static String formatFileSize(long bytes) {
         if (bytes <= 0) return "0 MB";
         double mb = bytes / (1024.0 * 1024.0);
@@ -1066,56 +1440,72 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         return com.example.animelib.models.OfflineEpisodeMetadata.formatRussianEpisodesCount(count);
     }
 
-    private class AnimeAdapter extends RecyclerView.Adapter<AnimeAdapter.ViewHolder> {
+    private void toggleFranchiseExpanded(String franchiseKey) {
+        if (franchiseKey == null || franchiseKey.isEmpty()) return;
+        if (!currentSearchQuery.isEmpty()) {
+            // При активном поиске группы раскрыты автоматически
+            return;
+        }
+        if (expandedFranchiseKeys.contains(franchiseKey)) {
+            expandedFranchiseKeys.remove(franchiseKey);
+        } else {
+            expandedFranchiseKeys.add(franchiseKey);
+        }
+        applyFilterAndSort();
+    }
+
+    private class AnimeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+
+        @Override
+        public int getItemViewType(int position) {
+            synchronized (animeList) {
+                if (position < 0 || position >= displayedRows.size()) return DisplayRow.TYPE_SINGLE_ANIME;
+                return displayedRows.get(position).viewType;
+            }
+        }
 
         @NonNull
         @Override
-        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_downloaded_anime, parent, false);
-            return new ViewHolder(view);
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+            if (viewType == DisplayRow.TYPE_FRANCHISE_HEADER) {
+                View view = inflater.inflate(R.layout.item_downloaded_franchise_group, parent, false);
+                return new FranchiseHeaderViewHolder(view);
+            } else if (viewType == DisplayRow.TYPE_FRANCHISE_CHILD) {
+                View view = inflater.inflate(R.layout.item_downloaded_franchise_child, parent, false);
+                return new FranchiseChildViewHolder(view);
+            } else {
+                View view = inflater.inflate(R.layout.item_downloaded_anime, parent, false);
+                return new SingleAnimeViewHolder(view);
+            }
         }
 
         @Override
-        public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-            DownloadedAnimeEntity anime;
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder rawHolder, int position) {
+            DisplayRow row;
             synchronized (animeList) {
-                if (position < 0 || position >= displayedAnimeList.size()) return;
-                anime = displayedAnimeList.get(position);
+                if (position < 0 || position >= displayedRows.size()) return;
+                row = displayedRows.get(position);
             }
-            if (anime == null) return;
+            if (row == null) return;
 
+            if (rawHolder instanceof FranchiseHeaderViewHolder && row.franchiseGroup != null) {
+                bindFranchiseHeader((FranchiseHeaderViewHolder) rawHolder, row);
+            } else if (rawHolder instanceof FranchiseChildViewHolder && row.anime != null) {
+                bindFranchiseChild((FranchiseChildViewHolder) rawHolder, row);
+            } else if (rawHolder instanceof SingleAnimeViewHolder && row.anime != null) {
+                bindSingleAnime((SingleAnimeViewHolder) rawHolder, row.anime);
+            }
+        }
+
+        private void bindSingleAnime(@NonNull SingleAnimeViewHolder holder, @NonNull DownloadedAnimeEntity anime) {
             holder.tvAnimeTitle.setText(anime.getTitle() != null ? anime.getTitle() : "Аниме");
             if (holder.tvAnimeCategory != null) {
                 String summary = animeMetaSummaryMap.get(anime.getAnimeId());
                 holder.tvAnimeCategory.setText(summary != null && !summary.isEmpty() ? summary : "Аниме");
             }
 
-            // Load Poster from local file or disk cache or HTTP
-            String posterPath = anime.getPosterUrl();
-            if (posterPath == null || posterPath.isEmpty() || (!posterPath.startsWith("/") && !new File(posterPath).exists())) {
-                File internalFile = new File(new File(getFilesDir(), "cached_posters"), anime.getAnimeId() + ".jpg");
-                if (internalFile.exists() && internalFile.length() > 0) {
-                    posterPath = internalFile.getAbsolutePath();
-                } else {
-                    File externalDir = getExternalFilesDir("cached_posters");
-                    if (externalDir != null) {
-                        File externalFile = new File(externalDir, anime.getAnimeId() + ".jpg");
-                        if (externalFile.exists() && externalFile.length() > 0) {
-                            posterPath = externalFile.getAbsolutePath();
-                        }
-                    }
-                }
-            }
-
-            if (posterPath != null && !posterPath.isEmpty()) {
-                ImageLoader.getInstance().loadInto(
-                        holder.ivPoster,
-                        posterPath,
-                        R.drawable.skeleton_placeholder
-                );
-            } else {
-                holder.ivPoster.setImageResource(R.drawable.skeleton_placeholder);
-            }
+            loadPosterInto(holder.ivPoster, anime);
 
             long totalBytes = animeSizesMap.getOrDefault(anime.getAnimeId(), 0L);
             int epCount = animeEpisodeCountsMap.getOrDefault(anime.getAnimeId(), 0);
@@ -1126,12 +1516,199 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                 holder.tvSizeBadge.setVisibility(View.VISIBLE);
             }
 
-            View.OnClickListener playListener = v -> playFirstEpisode(anime);
-
-            holder.layoutHeader.setOnClickListener(playListener);
+            holder.layoutHeader.setOnClickListener(v -> playFirstEpisode(anime));
 
             if (holder.btnAnimeOptions != null) {
                 holder.btnAnimeOptions.setOnClickListener(v -> showAnimeOptionsMenu(holder.btnAnimeOptions, anime));
+            }
+        }
+
+        private void bindFranchiseHeader(@NonNull FranchiseHeaderViewHolder holder, @NonNull DisplayRow row) {
+            FranchiseGroup group = row.franchiseGroup;
+            holder.tvFranchiseTitle.setText(group.displayName);
+            holder.tvFranchiseBadge.setText("Франшиза • " + formatRussianTitlesCount(group.items.size()));
+
+            if (holder.tvFranchiseYears != null) {
+                if (group.yearSpanText != null && !group.yearSpanText.isEmpty()) {
+                    holder.tvFranchiseYears.setText(group.yearSpanText);
+                    holder.tvFranchiseYears.setVisibility(View.VISIBLE);
+                } else {
+                    holder.tvFranchiseYears.setVisibility(View.GONE);
+                }
+            }
+
+            // Передний постер — первый тайтл по хронологии, задний — второй
+            if (!group.items.isEmpty()) {
+                loadPosterInto(holder.ivPosterFront, group.items.get(0));
+            }
+            if (group.items.size() > 1) {
+                holder.ivPosterBack.setVisibility(View.VISIBLE);
+                loadPosterInto(holder.ivPosterBack, group.items.get(1));
+            } else {
+                holder.ivPosterBack.setVisibility(View.GONE);
+            }
+
+            holder.tvEpisodeBadge.setText(getEpisodeBadgeText(group.totalEpisodes));
+            holder.tvSizeBadge.setText(formatFileSize(group.totalBytes));
+
+            if (holder.ivExpandChevron != null) {
+                holder.ivExpandChevron.setRotation(row.expanded ? 180f : 0f);
+            }
+
+            if (holder.cardFranchiseGroup != null) {
+                int strokeColor = ContextCompat.getColor(
+                        DownloadsActivity.this,
+                        row.expanded ? R.color.ds_accent : R.color.ds_border_default
+                );
+                holder.cardFranchiseGroup.setStrokeColor(strokeColor);
+            }
+
+            holder.layoutFranchiseHeader.setOnClickListener(v -> toggleFranchiseExpanded(group.franchiseKey));
+
+            if (holder.btnFranchiseOptions != null) {
+                holder.btnFranchiseOptions.setOnClickListener(v -> showFranchiseOptionsMenu(holder.btnFranchiseOptions, group, row.expanded));
+            }
+        }
+
+        private void bindFranchiseChild(@NonNull FranchiseChildViewHolder holder, @NonNull DisplayRow row) {
+            DownloadedAnimeEntity anime = row.anime;
+            holder.tvOrderIndex.setText(String.valueOf(row.childIndex + 1));
+            holder.viewRailTop.setVisibility(View.VISIBLE);
+            holder.viewRailBottom.setVisibility(row.isLastChild ? View.INVISIBLE : View.VISIBLE);
+            holder.viewChildBottomDivider.setVisibility(row.isLastChild ? View.GONE : View.VISIBLE);
+
+            holder.tvAnimeTitle.setText(anime.getTitle() != null ? anime.getTitle() : "Аниме");
+            if (holder.tvAnimeCategory != null) {
+                String summary = animeMetaSummaryMap.get(anime.getAnimeId());
+                holder.tvAnimeCategory.setText(summary != null && !summary.isEmpty() ? summary : "Аниме");
+            }
+
+            loadPosterInto(holder.ivPoster, anime);
+
+            long totalBytes = animeSizesMap.getOrDefault(anime.getAnimeId(), 0L);
+            int epCount = animeEpisodeCountsMap.getOrDefault(anime.getAnimeId(), 0);
+
+            holder.tvEpisodeBadge.setText(getEpisodeBadgeText(epCount));
+            if (holder.tvSizeBadge != null) {
+                holder.tvSizeBadge.setText(formatFileSize(totalBytes));
+            }
+
+            holder.layoutChildRow.setOnClickListener(v -> playFirstEpisode(anime));
+
+            if (holder.btnAnimeOptions != null) {
+                holder.btnAnimeOptions.setOnClickListener(v -> showAnimeOptionsMenu(holder.btnAnimeOptions, anime));
+            }
+        }
+
+        private void showFranchiseOptionsMenu(View anchorView, FranchiseGroup group, boolean isExpanded) {
+            if (isFinishing() || isDestroyed() || anchorView == null || !anchorView.isAttachedToWindow()) return;
+            if (activeItemOptionsPopupWindow != null) {
+                try {
+                    if (activeItemOptionsPopupWindow.isShowing()) activeItemOptionsPopupWindow.dismiss();
+                } catch (Exception ignored) {}
+                activeItemOptionsPopupWindow = null;
+            }
+            View popupView = LayoutInflater.from(DownloadsActivity.this).inflate(R.layout.popup_franchise_options, null);
+
+            PopupWindow popupWindow = new PopupWindow(
+                    popupView,
+                    dpToPx(210),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    true
+            );
+            activeItemOptionsPopupWindow = popupWindow;
+
+            popupWindow.setOutsideTouchable(true);
+            popupWindow.setFocusable(true);
+            popupWindow.setElevation(dpToPx(12));
+            popupWindow.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+
+            View itemToggle = popupView.findViewById(R.id.item_franchise_toggle);
+            ImageView ivToggleIcon = popupView.findViewById(R.id.iv_franchise_toggle_icon);
+            TextView tvToggleText = popupView.findViewById(R.id.tv_franchise_toggle_text);
+            View itemDeleteAll = popupView.findViewById(R.id.item_franchise_delete_all);
+
+            if (tvToggleText != null) {
+                tvToggleText.setText(isExpanded ? "Свернуть" : "Развернуть");
+            }
+            if (ivToggleIcon != null) {
+                ivToggleIcon.setRotation(isExpanded ? 180f : 0f);
+            }
+            if (itemToggle != null) {
+                itemToggle.setVisibility(currentSearchQuery.isEmpty() ? View.VISIBLE : View.GONE);
+                itemToggle.setOnClickListener(v -> {
+                    popupWindow.dismiss();
+                    toggleFranchiseExpanded(group.franchiseKey);
+                });
+            }
+            if (itemDeleteAll != null) {
+                itemDeleteAll.setOnClickListener(v -> {
+                    popupWindow.dismiss();
+                    confirmDeleteFranchise(group);
+                });
+            }
+
+            popupWindow.showAsDropDown(anchorView, 0, dpToPx(4));
+        }
+
+        private void confirmDeleteFranchise(FranchiseGroup group) {
+            if (group == null || isFinishing() || isDestroyed()) return;
+            try {
+                if (activeDeleteDialog != null) {
+                    try {
+                        if (activeDeleteDialog.isShowing()) activeDeleteDialog.dismiss();
+                    } catch (Exception ignored) {}
+                    activeDeleteDialog = null;
+                }
+                View dialogView = LayoutInflater.from(DownloadsActivity.this).inflate(R.layout.dialog_delete_anime, null);
+                TextView tvTitle = dialogView.findViewById(R.id.dialogTitle);
+                TextView tvMessage = dialogView.findViewById(R.id.dialogMessage);
+                ImageButton btnClose = dialogView.findViewById(R.id.btnClose);
+                MaterialButton btnCancel = dialogView.findViewById(R.id.btnCancel);
+                MaterialButton btnDelete = dialogView.findViewById(R.id.btnDelete);
+
+                if (tvTitle != null) {
+                    tvTitle.setText("Удалить франшизу?");
+                }
+                if (tvMessage != null) {
+                    tvMessage.setText("Вы уверены, что хотите удалить всю франшизу «" + group.displayName
+                            + "» (" + formatRussianTitlesCount(group.items.size()) + ", "
+                            + formatFileSize(group.totalBytes) + ") из памяти устройства?");
+                }
+
+                AlertDialog dialog = new AlertDialog.Builder(DownloadsActivity.this)
+                        .setView(dialogView)
+                        .create();
+                activeDeleteDialog = dialog;
+
+                if (dialog.getWindow() != null) {
+                    dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+                }
+
+                if (btnClose != null) btnClose.setOnClickListener(v -> dialog.dismiss());
+                if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
+                if (btnDelete != null) {
+                    btnDelete.setOnClickListener(v -> {
+                        dialog.dismiss();
+                        expandedFranchiseKeys.remove(group.franchiseKey);
+                        for (DownloadedAnimeEntity item : group.items) {
+                            if (item != null && item.getAnimeId() != null) {
+                                databaseManager.deleteDownloadedAnime(item.getAnimeId());
+                            }
+                        }
+                        CustomToast.showSuccess(DownloadsActivity.this, "Франшиза удалена");
+                    });
+                }
+
+                dialog.show();
+            } catch (Exception e) {
+                Log.e(TAG, "Error showing delete franchise dialog", e);
+                for (DownloadedAnimeEntity item : group.items) {
+                    if (item != null && item.getAnimeId() != null) {
+                        databaseManager.deleteDownloadedAnime(item.getAnimeId());
+                    }
+                }
+                CustomToast.showSuccess(DownloadsActivity.this, "Франшиза удалена");
             }
         }
 
@@ -1322,11 +1899,11 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         @Override
         public int getItemCount() {
             synchronized (animeList) {
-                return displayedAnimeList.size();
+                return displayedRows.size();
             }
         }
 
-        class ViewHolder extends RecyclerView.ViewHolder {
+        class SingleAnimeViewHolder extends RecyclerView.ViewHolder {
             View layoutHeader;
             ImageView ivPoster;
             TextView tvAnimeTitle;
@@ -1335,9 +1912,67 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             TextView tvSizeBadge;
             ImageView btnAnimeOptions;
 
-            ViewHolder(@NonNull View itemView) {
+            SingleAnimeViewHolder(@NonNull View itemView) {
                 super(itemView);
                 layoutHeader = itemView.findViewById(R.id.layoutHeader);
+                ivPoster = itemView.findViewById(R.id.ivPoster);
+                tvAnimeTitle = itemView.findViewById(R.id.tvAnimeTitle);
+                tvAnimeCategory = itemView.findViewById(R.id.tvAnimeCategory);
+                tvEpisodeBadge = itemView.findViewById(R.id.tvEpisodeBadge);
+                tvSizeBadge = itemView.findViewById(R.id.tvSizeBadge);
+                btnAnimeOptions = itemView.findViewById(R.id.btnAnimeOptions);
+            }
+        }
+
+        class FranchiseHeaderViewHolder extends RecyclerView.ViewHolder {
+            MaterialCardView cardFranchiseGroup;
+            View layoutFranchiseHeader;
+            ImageView ivPosterFront;
+            ImageView ivPosterBack;
+            TextView tvFranchiseBadge;
+            TextView tvFranchiseYears;
+            TextView tvFranchiseTitle;
+            TextView tvEpisodeBadge;
+            TextView tvSizeBadge;
+            ImageView ivExpandChevron;
+            ImageButton btnFranchiseOptions;
+
+            FranchiseHeaderViewHolder(@NonNull View itemView) {
+                super(itemView);
+                cardFranchiseGroup = itemView.findViewById(R.id.cardFranchiseGroup);
+                layoutFranchiseHeader = itemView.findViewById(R.id.layoutFranchiseHeader);
+                ivPosterFront = itemView.findViewById(R.id.ivFranchisePosterFront);
+                ivPosterBack = itemView.findViewById(R.id.ivFranchisePosterBack);
+                tvFranchiseBadge = itemView.findViewById(R.id.tvFranchiseBadge);
+                tvFranchiseYears = itemView.findViewById(R.id.tvFranchiseYears);
+                tvFranchiseTitle = itemView.findViewById(R.id.tvFranchiseTitle);
+                tvEpisodeBadge = itemView.findViewById(R.id.tvFranchiseEpisodeBadge);
+                tvSizeBadge = itemView.findViewById(R.id.tvFranchiseSizeBadge);
+                ivExpandChevron = itemView.findViewById(R.id.ivFranchiseExpandChevron);
+                btnFranchiseOptions = itemView.findViewById(R.id.btnFranchiseOptions);
+            }
+        }
+
+        class FranchiseChildViewHolder extends RecyclerView.ViewHolder {
+            View layoutChildRow;
+            View viewRailTop;
+            View viewRailBottom;
+            View viewChildBottomDivider;
+            TextView tvOrderIndex;
+            ImageView ivPoster;
+            TextView tvAnimeTitle;
+            TextView tvAnimeCategory;
+            TextView tvEpisodeBadge;
+            TextView tvSizeBadge;
+            ImageButton btnAnimeOptions;
+
+            FranchiseChildViewHolder(@NonNull View itemView) {
+                super(itemView);
+                layoutChildRow = itemView.findViewById(R.id.layoutFranchiseChildRow);
+                viewRailTop = itemView.findViewById(R.id.viewRailTop);
+                viewRailBottom = itemView.findViewById(R.id.viewRailBottom);
+                viewChildBottomDivider = itemView.findViewById(R.id.viewChildBottomDivider);
+                tvOrderIndex = itemView.findViewById(R.id.tvFranchiseChildOrder);
                 ivPoster = itemView.findViewById(R.id.ivPoster);
                 tvAnimeTitle = itemView.findViewById(R.id.tvAnimeTitle);
                 tvAnimeCategory = itemView.findViewById(R.id.tvAnimeCategory);

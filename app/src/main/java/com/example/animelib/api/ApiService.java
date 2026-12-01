@@ -502,6 +502,11 @@ public class ApiService {
         shikimoriApi.fetchShikimoriAnimeDetails(animeId, callback);
     }
 
+    @androidx.annotation.Nullable
+    public ShikimoriApi.FranchiseMeta fetchFranchiseMetadataSync(long shikimoriId) {
+        return shikimoriApi.fetchFranchiseMetadataSync(shikimoriId);
+    }
+
     // ======================== URL & Timecode Helpers ========================
 
     public String extractAnimeId(String url) {

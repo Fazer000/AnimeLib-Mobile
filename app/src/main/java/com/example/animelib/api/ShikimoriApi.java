@@ -172,4 +172,194 @@ public class ShikimoriApi {
             }
         });
     }
+
+    /**
+     * Нормализованные метаданные франшизы с Shikimori для офлайн-группировки.
+     */
+    public static final class FranchiseMeta {
+        public final long shikimoriId;
+        /** Непустой ключ — принадлежит франшизе; "" — подтверждённо одиночный тайтл. */
+        public final String franchiseKey;
+        public final String franchiseName;
+        public final long franchiseOrder;
+
+        public FranchiseMeta(long shikimoriId, String franchiseKey, String franchiseName, long franchiseOrder) {
+            this.shikimoriId = shikimoriId;
+            this.franchiseKey = franchiseKey;
+            this.franchiseName = franchiseName;
+            this.franchiseOrder = franchiseOrder;
+        }
+    }
+
+    /**
+     * Синхронно получает канонический ключ франшизы, её русское название и хронологический порядок тайтла с Shikimori.
+     * Возвращает {@code null}, если Shikimori недоступен (чтобы можно было повторить попытку позже).
+     */
+    @androidx.annotation.Nullable
+    public FranchiseMeta fetchFranchiseMetadataSync(long shikimoriId) {
+        if (shikimoriId <= 0) return null;
+
+        boolean anyNetworkSuccess = false;
+        String franchiseSlug = null;
+        String fallbackRussianTitle = null;
+
+        // 1. Запрашиваем /api/animes/{id} для получения официального slug-а "franchise"
+        try {
+            Request detailsReq = buildShikimoriRequest(SHIKIMORI_BASE_URL + shikimoriId);
+            try (Response resp = core.getShikimoriHttpClient().newCall(detailsReq).execute()) {
+                if (resp.isSuccessful() && resp.body() != null) {
+                    anyNetworkSuccess = true;
+                    String body = resp.body().string();
+                    JSONObject json = new JSONObject(body);
+                    if (!json.isNull("franchise")) {
+                        String rawSlug = json.optString("franchise", "").trim();
+                        if (!rawSlug.isEmpty() && !"null".equalsIgnoreCase(rawSlug)) {
+                            franchiseSlug = rawSlug;
+                        }
+                    }
+                    String rus = json.optString("russian", "").trim();
+                    String eng = json.optString("name", "").trim();
+                    if (!rus.isEmpty() && !"null".equalsIgnoreCase(rus)) {
+                        fallbackRussianTitle = rus;
+                    } else if (!eng.isEmpty() && !"null".equalsIgnoreCase(eng)) {
+                        fallbackRussianTitle = eng;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "fetchFranchiseMetadataSync details failed for " + shikimoriId + ": " + e.getMessage());
+        }
+
+        // 2. Получаем граф /api/animes/{id}/franchise (сначала из in-memory кэша)
+        FranchiseResponse franchiseGraph = getCachedFranchise(shikimoriId);
+        if (franchiseGraph != null && franchiseGraph.getNodes() != null && !franchiseGraph.getNodes().isEmpty()) {
+            anyNetworkSuccess = true;
+        } else {
+            try {
+                Request graphReq = buildShikimoriRequest(SHIKIMORI_BASE_URL + shikimoriId + "/franchise");
+                try (Response resp = core.getShikimoriHttpClient().newCall(graphReq).execute()) {
+                    if (resp.isSuccessful() && resp.body() != null) {
+                        anyNetworkSuccess = true;
+                        String body = resp.body().string();
+                        FranchiseResponse parsed = core.getGson().fromJson(body, FranchiseResponse.class);
+                        if (parsed != null && parsed.getNodes() != null && !parsed.getNodes().isEmpty()) {
+                            cacheFranchise(shikimoriId, parsed);
+                            franchiseGraph = parsed;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "fetchFranchiseMetadataSync graph failed for " + shikimoriId + ": " + e.getMessage());
+            }
+        }
+
+        if (!anyNetworkSuccess) {
+            return null;
+        }
+
+        java.util.List<FranchiseResponse.NodeItem> nodes =
+                (franchiseGraph != null && franchiseGraph.getNodes() != null)
+                        ? franchiseGraph.getNodes()
+                        : java.util.Collections.emptyList();
+
+        // 3. Определяем канонический ключ франшизы
+        String franchiseKey = "";
+        if (franchiseSlug != null && !franchiseSlug.isEmpty()) {
+            franchiseKey = "shiki:" + franchiseSlug.toLowerCase(java.util.Locale.ROOT);
+        } else if (nodes.size() >= 2) {
+            long minNodeId = Long.MAX_VALUE;
+            for (FranchiseResponse.NodeItem node : nodes) {
+                if (node != null && node.getId() > 0 && node.getId() < minNodeId) {
+                    minNodeId = node.getId();
+                }
+            }
+            if (minNodeId != Long.MAX_VALUE) {
+                franchiseKey = "shiki_graph:" + minNodeId;
+            }
+        }
+
+        // 4. Определяем хронологический порядок текущего тайтла и человекочитаемое имя франшизы
+        long franchiseOrder = 0L;
+        String franchiseName = null;
+
+        if (!nodes.isEmpty()) {
+            FranchiseResponse.NodeItem rootNode = pickCanonicalRootNode(nodes);
+            if (rootNode != null && !rootNode.getName().trim().isEmpty()) {
+                franchiseName = rootNode.getName().trim();
+            }
+
+            for (FranchiseResponse.NodeItem node : nodes) {
+                if (node != null && node.getId() == shikimoriId) {
+                    if (node.getDate() > 0) {
+                        franchiseOrder = node.getDate();
+                    } else if (node.getYear() > 0) {
+                        franchiseOrder = node.getYear() * 10000L;
+                    }
+                    break;
+                }
+            }
+        }
+
+        if ((franchiseName == null || franchiseName.isEmpty()) && !franchiseKey.isEmpty()) {
+            if (fallbackRussianTitle != null && !fallbackRussianTitle.isEmpty()) {
+                franchiseName = fallbackRussianTitle;
+            } else if (franchiseSlug != null && !franchiseSlug.isEmpty()) {
+                franchiseName = prettifyFranchiseSlug(franchiseSlug);
+            }
+        }
+
+        return new FranchiseMeta(shikimoriId, franchiseKey, franchiseName, franchiseOrder);
+    }
+
+    @androidx.annotation.Nullable
+    private static FranchiseResponse.NodeItem pickCanonicalRootNode(java.util.List<FranchiseResponse.NodeItem> nodes) {
+        FranchiseResponse.NodeItem bestTv = null;
+        FranchiseResponse.NodeItem bestAny = null;
+
+        for (FranchiseResponse.NodeItem node : nodes) {
+            if (node == null || node.getName().trim().isEmpty()) continue;
+            if (isBetterRootCandidate(node, bestAny)) {
+                bestAny = node;
+            }
+            String kind = node.getKind().toLowerCase(java.util.Locale.ROOT).trim();
+            if ("tv".equals(kind) || "tv сериал".equals(kind)) {
+                if (isBetterRootCandidate(node, bestTv)) {
+                    bestTv = node;
+                }
+            }
+        }
+
+        return bestTv != null ? bestTv : bestAny;
+    }
+
+    private static boolean isBetterRootCandidate(FranchiseResponse.NodeItem candidate,
+                                                 @androidx.annotation.Nullable FranchiseResponse.NodeItem current) {
+        if (current == null) return true;
+        long candKey = resolveNodeChronoKey(candidate);
+        long currKey = resolveNodeChronoKey(current);
+        if (candKey != currKey) {
+            return candKey < currKey;
+        }
+        return candidate.getId() < current.getId();
+    }
+
+    private static long resolveNodeChronoKey(FranchiseResponse.NodeItem node) {
+        if (node.getDate() > 0) return node.getDate();
+        if (node.getYear() > 0) return node.getYear() * 31536000L;
+        return Long.MAX_VALUE;
+    }
+
+    private static String prettifyFranchiseSlug(String slug) {
+        String[] words = slug.replace('_', ' ').replace('-', ' ').trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String w : words) {
+            if (w.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(w.charAt(0)));
+            if (w.length() > 1) {
+                sb.append(w.substring(1));
+            }
+        }
+        return sb.toString();
+    }
 }

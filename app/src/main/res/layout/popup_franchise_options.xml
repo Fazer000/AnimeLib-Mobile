@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="210dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_sort_popup"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <!-- Развернуть / Свернуть -->
+    <LinearLayout
+        android:id="@+id/item_franchise_toggle"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:layout_marginBottom="2dp"
+        android:background="@drawable/bg_popup_item_ripple"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_franchise_toggle_icon"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="Развернуть или свернуть"
+            android:src="@drawable/ic_chevron_down"
+            app:tint="@color/ds_text_primary" />
+
+        <TextView
+            android:id="@+id/tv_franchise_toggle_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/open_sans_semibold"
+            android:text="Развернуть"
+            android:textColor="@color/ds_text_primary"
+            android:textSize="@dimen/ds_text_body" />
+    </LinearLayout>
+
+    <!-- Удалить всю франшизу -->
+    <LinearLayout
+        android:id="@+id/item_franchise_delete_all"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:background="@drawable/bg_popup_item_ripple"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="Удалить всю франшизу"
+            android:src="@drawable/ic_trash_delete"
+            app:tint="@color/ds_status_danger_accent" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/open_sans_semibold"
+            android:text="Удалить франшизу"
+            android:textColor="@color/ds_status_danger_accent"
+            android:textSize="@dimen/ds_text_body" />
+    </LinearLayout>
+
+</LinearLayout>

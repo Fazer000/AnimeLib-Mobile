@@ -366,6 +366,34 @@ public class PlayerLockController {
         }
     }
 
+    public void onPipModeChanged(boolean inPip) {
+        if (!isLocked) return;
+        if (inPip) {
+            mainHandler.removeCallbacks(autoDimRunnable);
+            if (layoutLockedOverlay != null) {
+                layoutLockedOverlay.animate().cancel();
+                layoutLockedOverlay.setVisibility(View.GONE);
+            }
+            if (lockedStatusBadge != null) {
+                lockedStatusBadge.animate().cancel();
+                lockedStatusBadge.setVisibility(View.GONE);
+            }
+            if (swipeUnlockPill != null) {
+                swipeUnlockPill.animate().cancel();
+            }
+        } else {
+            if (playerView != null) {
+                playerView.hideController();
+                playerView.setUseController(false);
+            }
+            if (layoutLockedOverlay != null) {
+                layoutLockedOverlay.setAlpha(1f);
+                layoutLockedOverlay.setVisibility(View.VISIBLE);
+            }
+            wakeUpLockUI();
+        }
+    }
+
     public boolean isLocked() {
         return isLocked;
     }

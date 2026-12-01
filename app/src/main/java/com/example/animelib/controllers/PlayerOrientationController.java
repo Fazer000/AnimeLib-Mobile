@@ -274,7 +274,8 @@ public class PlayerOrientationController {
         try {
             PlayerCommentsController commentsCtrl = host.getCommentsController();
             setupFullscreen(commentsCtrl);
-            boolean isPortrait = activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+            boolean isInPip = com.example.animelib.ui.sheets.FlexibleBottomSheetDialog.isActivityInPip(activity);
+            boolean isPortrait = !isInPip && (activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
             boolean isOfflineMode = host.isOfflineMode();
 
             if (ui.menuPanelContainer != null) {
@@ -409,6 +410,17 @@ public class PlayerOrientationController {
             if (ui.playerView != null) {
                 ui.playerView.setClipChildren(false);
                 ui.playerView.setClipToPadding(false);
+            }
+
+            if (isInPip) {
+                if (ui.playerView != null) {
+                    ui.playerView.hideController();
+                    ui.playerView.setUseController(false);
+                }
+                if (ui.pipButton != null) {
+                    ui.pipButton.setVisibility(View.GONE);
+                }
+                return;
             }
 
             View controllerView = ui.controllerView;

@@ -25,7 +25,7 @@ import com.example.animelib.data.entity.PendingSyncTaskEntity;
 import com.example.animelib.data.entity.OpeningFingerprintEntity;
 import com.example.animelib.data.entity.DetectedOpeningEntity;
 
-@Database(entities = {AppSettings.class, TokenEntity.class, PlayerPreferences.class, DownloadedAnimeEntity.class, DownloadedEpisodeEntity.class, OfflineBookmarkEntity.class, PendingSyncTaskEntity.class, OpeningFingerprintEntity.class, DetectedOpeningEntity.class}, version = 33, exportSchema = false)
+@Database(entities = {AppSettings.class, TokenEntity.class, PlayerPreferences.class, DownloadedAnimeEntity.class, DownloadedEpisodeEntity.class, OfflineBookmarkEntity.class, PendingSyncTaskEntity.class, OpeningFingerprintEntity.class, DetectedOpeningEntity.class}, version = 34, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
     private static volatile AppDatabase INSTANCE;
 
@@ -102,6 +102,16 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    public static final Migration MIGRATION_33_34 = new Migration(33, 34) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE downloaded_anime ADD COLUMN shikimoriId INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE downloaded_anime ADD COLUMN franchiseKey TEXT");
+            db.execSQL("ALTER TABLE downloaded_anime ADD COLUMN franchiseName TEXT");
+            db.execSQL("ALTER TABLE downloaded_anime ADD COLUMN franchiseOrder INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+
     public abstract AppSettingsDao appSettingsDao();
     public abstract TokenDao tokenDao();
     public abstract PlayerPreferencesDao playerPreferencesDao();
@@ -116,7 +126,7 @@ public abstract class AppDatabase extends RoomDatabase {
                 if (INSTANCE == null) {
                     INSTANCE = Room.databaseBuilder(context.getApplicationContext(),
                                     AppDatabase.class, "animelib_database")
-                            .addMigrations(MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33)
+                            .addMigrations(MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34)
                             .fallbackToDestructiveMigration()
                             .allowMainThreadQueries()
                             .build();

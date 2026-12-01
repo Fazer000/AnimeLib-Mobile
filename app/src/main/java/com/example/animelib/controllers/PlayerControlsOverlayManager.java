@@ -923,13 +923,18 @@ public class PlayerControlsOverlayManager {
                          ImageButton pipButton,
                          SettingsBottomSheet settingsBottomSheet) {
         if (playerView != null) {
+            playerView.hideController();
             playerView.setUseController(false);
         }
         if (menuPanelContainer != null) {
-            menuPanelContainer.closePanel();
+            menuPanelContainer.forceClose();
+            menuPanelContainer.setVisibility(View.GONE);
         }
-        if (commentsManager != null && commentsManager.isCommentsVisible()) {
-            commentsManager.hideCommentsPanel();
+        if (commentsManager != null) {
+            commentsManager.dismissPopupsAndDialogs();
+            if (commentsManager.isCommentsVisible()) {
+                commentsManager.hideCommentsPanel();
+            }
         }
         if (episodesManager != null) {
             episodesManager.hideEpisodesUIForPiP();

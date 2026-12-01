@@ -430,6 +430,18 @@ public class TimecodeManager {
         }
     }
 
+    private boolean isInPipMode = false;
+
+    public void setInPipMode(boolean inPip) {
+        this.isInPipMode = inPip;
+        if (inPip) {
+            hideSkipButtonImmediately();
+            setVisibilityIfChanged(currentSegmentBadge, View.GONE);
+        } else {
+            updateTimecodeButtonsVisibility();
+        }
+    }
+
     private void hideSkipButtonImmediately() {
         if (skipSegmentButton == null) return;
         if (isSkipButtonFadingOut) {
@@ -452,6 +464,12 @@ public class TimecodeManager {
         if (isScrubbing) return;
 
         if (checkAndPerformAutoSkip()) {
+            hideSkipButtonImmediately();
+            setVisibilityIfChanged(currentSegmentBadge, View.GONE);
+            return;
+        }
+
+        if (isInPipMode) {
             hideSkipButtonImmediately();
             setVisibilityIfChanged(currentSegmentBadge, View.GONE);
             return;

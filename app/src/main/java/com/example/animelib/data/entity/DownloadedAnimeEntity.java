@@ -17,10 +17,15 @@ public class DownloadedAnimeEntity {
     private String animeType;
     private String rating;
     private int totalEpisodes;
+    private long shikimoriId;
+    private String franchiseKey;
+    private String franchiseName;
+    private long franchiseOrder;
 
     public DownloadedAnimeEntity(@NonNull String animeId, String title, String posterUrl, long savedAt,
                                  String description, String releaseYear, String animeType,
-                                 String rating, int totalEpisodes) {
+                                 String rating, int totalEpisodes,
+                                 long shikimoriId, String franchiseKey, String franchiseName, long franchiseOrder) {
         this.animeId = animeId;
         this.title = title;
         this.posterUrl = posterUrl;
@@ -30,11 +35,24 @@ public class DownloadedAnimeEntity {
         this.animeType = animeType;
         this.rating = rating;
         this.totalEpisodes = totalEpisodes;
+        this.shikimoriId = shikimoriId;
+        this.franchiseKey = franchiseKey;
+        this.franchiseName = franchiseName;
+        this.franchiseOrder = franchiseOrder;
+    }
+
+    @androidx.room.Ignore
+    public DownloadedAnimeEntity(@NonNull String animeId, String title, String posterUrl, long savedAt,
+                                 String description, String releaseYear, String animeType,
+                                 String rating, int totalEpisodes) {
+        this(animeId, title, posterUrl, savedAt, description, releaseYear, animeType, rating, totalEpisodes,
+                0L, null, null, 0L);
     }
 
     @androidx.room.Ignore
     public DownloadedAnimeEntity(@NonNull String animeId, String title, String posterUrl, long savedAt) {
-        this(animeId, title, posterUrl, savedAt, null, null, null, null, 0);
+        this(animeId, title, posterUrl, savedAt, null, null, null, null, 0,
+                0L, null, null, 0L);
     }
 
     @NonNull
@@ -64,4 +82,16 @@ public class DownloadedAnimeEntity {
 
     public int getTotalEpisodes() { return totalEpisodes; }
     public void setTotalEpisodes(int totalEpisodes) { this.totalEpisodes = totalEpisodes; }
+
+    public long getShikimoriId() { return shikimoriId; }
+    public void setShikimoriId(long shikimoriId) { this.shikimoriId = shikimoriId; }
+
+    public String getFranchiseKey() { return franchiseKey; }
+    public void setFranchiseKey(String franchiseKey) { this.franchiseKey = franchiseKey; }
+
+    public String getFranchiseName() { return franchiseName; }
+    public void setFranchiseName(String franchiseName) { this.franchiseName = franchiseName; }
+
+    public long getFranchiseOrder() { return franchiseOrder; }
+    public void setFranchiseOrder(long franchiseOrder) { this.franchiseOrder = franchiseOrder; }
 }

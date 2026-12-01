@@ -91,7 +91,7 @@ public class PlayerRelatedTitlesController {
         isLoading = false;
     }
 
-    private void dismissFilterPopup() {
+    public void dismissFilterPopup() {
         if (activeFilterPopupWindow != null) {
             try {
                 if (activeFilterPopupWindow.isShowing()) {
@@ -581,7 +581,10 @@ public class PlayerRelatedTitlesController {
         if (!anchor.isAttachedToWindow()) return;
         if (context instanceof android.app.Activity) {
             android.app.Activity act = (android.app.Activity) context;
-            if (act.isFinishing() || act.isDestroyed()) return;
+            if (act.isFinishing() || act.isDestroyed()
+                    || com.example.animelib.ui.sheets.FlexibleBottomSheetDialog.isActivityInPip(act)) {
+                return;
+            }
         }
 
         try {

@@ -840,7 +840,14 @@ public class CommentsManager {
         }
     }
 
+    public void dismissPopupsAndDialogs() {
+        if (moderationHelper != null) {
+            moderationHelper.dismissAllPopupsAndDialogs();
+        }
+    }
+
     public void hideCommentsPanel() {
+        dismissPopupsAndDialogs();
         if (!isCommentsVisible) return;
         mainHandler.removeCallbacks(panelOpenFallbackRunnable);
         isPanelAnimatingOpen = false;

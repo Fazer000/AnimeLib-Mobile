@@ -765,7 +765,11 @@ public class DatabaseManager {
                 src.getReleaseYear(),
                 src.getAnimeType(),
                 src.getRating(),
-                src.getTotalEpisodes()
+                src.getTotalEpisodes(),
+                src.getShikimoriId(),
+                src.getFranchiseKey(),
+                src.getFranchiseName(),
+                src.getFranchiseOrder()
         );
     }
 
@@ -811,6 +815,26 @@ public class DatabaseManager {
         String rating = !isBlank(incoming.getRating()) ? incoming.getRating() : existing.getRating();
         int totalEpisodes = incoming.getTotalEpisodes() > 0 ? incoming.getTotalEpisodes() : existing.getTotalEpisodes();
         long savedAt = Math.max(incoming.getSavedAt(), existing.getSavedAt());
+        long shikimoriId = incoming.getShikimoriId() > 0 ? incoming.getShikimoriId() : existing.getShikimoriId();
+
+        String franchiseKey;
+        if (!isBlank(incoming.getFranchiseKey())) {
+            franchiseKey = incoming.getFranchiseKey().trim();
+        } else if (!isBlank(existing.getFranchiseKey())) {
+            franchiseKey = existing.getFranchiseKey().trim();
+        } else if (incoming.getFranchiseKey() != null) {
+            franchiseKey = incoming.getFranchiseKey();
+        } else {
+            franchiseKey = existing.getFranchiseKey();
+        }
+
+        String franchiseName = !isBlank(incoming.getFranchiseName())
+                ? incoming.getFranchiseName().trim()
+                : existing.getFranchiseName();
+        long franchiseOrder = incoming.getFranchiseOrder() > 0
+                ? incoming.getFranchiseOrder()
+                : existing.getFranchiseOrder();
+
         return new DownloadedAnimeEntity(
                 incoming.getAnimeId(),
                 title,
@@ -820,7 +844,11 @@ public class DatabaseManager {
                 releaseYear,
                 animeType,
                 rating,
-                totalEpisodes
+                totalEpisodes,
+                shikimoriId,
+                franchiseKey,
+                franchiseName,
+                franchiseOrder
         );
     }
 

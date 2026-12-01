@@ -25,6 +25,7 @@ import com.example.animelib.api.ApiService;
 import com.example.animelib.data.DatabaseManager;
 import com.example.animelib.data.entity.TokenEntity;
 import com.example.animelib.models.CommentsResponse;
+import com.example.animelib.ui.sheets.FlexibleBottomSheetDialog;
 import com.example.animelib.ui.sheets.settings.CommentSettingsBottomSheet;
 import com.example.animelib.ui.sheets.RulesBottomSheet;
 import com.example.animelib.util.CustomToast;
@@ -50,11 +51,35 @@ public class CommentsModerationHelper {
     private final ApiService apiService;
     private final Host host;
     private float cachedDensity = 0f;
+    private PopupWindow activePopupWindow;
+    private AlertDialog activeAlertDialog;
 
     public CommentsModerationHelper(Context context, ApiService apiService, Host host) {
         this.context = context;
         this.apiService = apiService;
         this.host = host;
+    }
+
+    public void dismissAllPopupsAndDialogs() {
+        if (activePopupWindow != null) {
+            dismissPopupSafely(activePopupWindow);
+            activePopupWindow = null;
+        }
+        if (activeAlertDialog != null) {
+            try {
+                if (activeAlertDialog.isShowing()) {
+                    activeAlertDialog.dismiss();
+                }
+            } catch (Exception ignored) {
+            }
+            activeAlertDialog = null;
+        }
+    }
+
+    private boolean isHostInPipOrFinishing() {
+        Activity activity = FlexibleBottomSheetDialog.resolveHostActivity(context);
+        return activity != null && (activity.isFinishing() || activity.isDestroyed()
+                || FlexibleBottomSheetDialog.isActivityInPip(activity));
     }
 
     public void showSortOptionsDialog(View anchorView, String currentSortType) {
@@ -95,6 +120,14 @@ public class CommentsModerationHelper {
             bindSortItem(itemOld, popupWindow, "asc");
             bindSortItem(itemPopular, popupWindow, "votes_up");
 
+            dismissPopupSafely(activePopupWindow);
+            activePopupWindow = popupWindow;
+            popupWindow.setOnDismissListener(() -> {
+                if (activePopupWindow == popupWindow) {
+                    activePopupWindow = null;
+                }
+            });
+
             popupWindow.showAsDropDown(anchorView, 0, dpToPx(6));
         } catch (Exception e) {
             Log.e(TAG, "Error showing sort options popup", e);
@@ -118,6 +151,13 @@ public class CommentsModerationHelper {
             popupWindow.setFocusable(true);
             popupWindow.setElevation(dpToPx(12));
             popupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dismissPopupSafely(activePopupWindow);
+            activePopupWindow = popupWindow;
+            popupWindow.setOnDismissListener(() -> {
+                if (activePopupWindow == popupWindow) {
+                    activePopupWindow = null;
+                }
+            });
 
             View itemEdit = popupView.findViewById(R.id.item_comment_edit);
             View itemDelete = popupView.findViewById(R.id.item_comment_delete);
@@ -256,6 +296,14 @@ public class CommentsModerationHelper {
                 });
             }
 
+            if (isHostInPipOrFinishing()) return;
+            dismissAllPopupsAndDialogs();
+            activeAlertDialog = dialog;
+            dialog.setOnDismissListener(d -> {
+                if (activeAlertDialog == dialog) {
+                    activeAlertDialog = null;
+                }
+            });
             dialog.show();
         } catch (Exception e) {
             Log.e(TAG, "Error showing ignore user dialog", e);
@@ -314,6 +362,14 @@ public class CommentsModerationHelper {
                 });
             }
 
+            if (isHostInPipOrFinishing()) return;
+            dismissAllPopupsAndDialogs();
+            activeAlertDialog = dialog;
+            dialog.setOnDismissListener(d -> {
+                if (activeAlertDialog == dialog) {
+                    activeAlertDialog = null;
+                }
+            });
             dialog.show();
         } catch (Exception e) {
             Log.e(TAG, "Error showing delete comment dialog", e);
@@ -437,11 +493,7 @@ public class CommentsModerationHelper {
         if (anchorView == null || context == null || !anchorView.isAttachedToWindow()) {
             return false;
         }
-        if (context instanceof Activity) {
-            Activity activity = (Activity) context;
-            return !activity.isFinishing() && !activity.isDestroyed();
-        }
-        return true;
+        return !isHostInPipOrFinishing();
     }
 
     private AlertDialog createTransparentDialog(View dialogView) {
@@ -465,8 +517,11 @@ public class CommentsModerationHelper {
     }
 
     private static void dismissPopupSafely(PopupWindow popupWindow) {
+        if (popupWindow == null) return;
         try {
-            popupWindow.dismiss();
+            if (popupWindow.isShowing()) {
+                popupWindow.dismiss();
+            }
         } catch (Exception ignored) {}
     }
 

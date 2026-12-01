@@ -824,7 +824,7 @@ public class PlayerAnimeInfoController {
         TextView tvRole = new TextView(context);
         tvRole.setText(role);
         tvRole.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, DesignTokens.dimen(context, R.dimen.ds_text_nano));
-        tvRole.setTextColor(DesignTokens.color(context, R.color.ds_status_info));
+        tvRole.setTextColor(DesignTokens.color(context, R.color.ds_text_link));
         textCol.addView(tvRole);
 
         card.addView(textCol);
