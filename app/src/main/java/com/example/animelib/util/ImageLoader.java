@@ -27,9 +27,12 @@ import com.example.animelib.data.DatabaseManager;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -38,6 +41,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -54,16 +61,31 @@ public class ImageLoader {
     public static final String IMAGE_ACCEPT_HEADER =
             "image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8";
     private static final int DEFAULT_MAX_IMAGE_PX = 1280;
+    private static final long MAX_DISK_CACHE_BYTES = 150L * 1024L * 1024L;
+    private static final long TARGET_DISK_CACHE_BYTES = 120L * 1024L * 1024L;
+    private static final long DISK_CACHE_TTL_MS = 14L * 24L * 60L * 60L * 1000L;
+    private static final long TOUCH_INTERVAL_MS = 24L * 60L * 60L * 1000L;
+    private static final int PRUNE_EVERY_N_WRITES = 40;
+    private static final Pattern POSTER_NUMERIC_ID_PATTERN = Pattern.compile(
+            "(?:^|/)(?:covers?|posters?|anime|titles?)/(\\d+)(?:[./_-]|$)"
+    );
+    private static final Pattern PURE_NUMERIC_FILE_PATTERN = Pattern.compile(
+            "^(\\d+)(?:\\.(?:jpg|jpeg|png|webp))?$", Pattern.CASE_INSENSITIVE
+    );
 
     private static volatile ImageLoader instance;
     private final LruCache<String, Bitmap> memoryCache;
     private final ExecutorService executor;
     private final ExecutorService avatarExecutor;
-    private final Map<String, List<AvatarCallback>> inFlightImages = new HashMap<>();
-    private final Map<String, List<AvatarCallback>> inFlightAvatars = new HashMap<>();
+    private final ExecutorService diskMaintenanceExecutor;
+    private final Map<String, List<ViewWaiter>> inFlightImages = new HashMap<>();
+    private final Map<String, List<ViewWaiter>> inFlightAvatars = new HashMap<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private Context appContext;
+    private volatile Context appContext;
     private volatile File cachedDiskCacheDir;
+    private final AtomicInteger diskWritesSincePrune = new AtomicInteger(0);
+    private final AtomicBoolean isPruningDiskCache = new AtomicBoolean(false);
+    private final AtomicBoolean initialPruneScheduled = new AtomicBoolean(false);
 
     private static final View.OnAttachStateChangeListener IMAGE_SHIMMER_ATTACH_LISTENER =
             new View.OnAttachStateChangeListener() {
@@ -92,6 +114,25 @@ public class ImageLoader {
         void onComplete(Bitmap bitmap);
     }
 
+    private static final class ViewWaiter {
+        final WeakReference<ImageView> viewRef;
+        final String expectedTag;
+        final AvatarCallback callback;
+
+        ViewWaiter(ImageView view, String expectedTag, AvatarCallback callback) {
+            this.viewRef = new WeakReference<>(view);
+            this.expectedTag = expectedTag;
+            this.callback = callback;
+        }
+
+        boolean isStillRelevant() {
+            ImageView iv = viewRef.get();
+            if (iv == null) return false;
+            Object currentTag = iv.getTag();
+            return expectedTag.equals(currentTag);
+        }
+    }
+
     private ImageLoader() {
         final int maxMemory = (int) (Runtime.getRuntime().maxMemory() / 1024);
         final int cacheSize = Math.max(4096, maxMemory / 8); // 1/8 памяти под кэш
@@ -112,6 +153,16 @@ public class ImageLoader {
             t.setDaemon(true);
             return t;
         });
+        diskMaintenanceExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(() -> {
+                try {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_LOWEST);
+                } catch (Throwable ignored) {}
+                r.run();
+            }, "ImageDiskCachePruner");
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     public static ImageLoader getInstance() {
@@ -125,7 +176,11 @@ public class ImageLoader {
 
     public static void init(Context context) {
         if (context != null) {
-            getInstance().appContext = context.getApplicationContext();
+            ImageLoader loader = getInstance();
+            loader.appContext = context.getApplicationContext();
+            if (loader.initialPruneScheduled.compareAndSet(false, true)) {
+                loader.scheduleDiskCachePruneIfNeeded(true);
+            }
         }
     }
 
@@ -188,76 +243,86 @@ public class ImageLoader {
 
         final int maxTargetPx = resolveTargetMaxPx(imageView);
 
+        final WeakReference<ImageView> imageViewRef = new WeakReference<>(imageView);
         AvatarCallback uiCallback = bitmap -> {
-            Object tag = imageView.getTag();
+            ImageView targetView = imageViewRef.get();
+            if (targetView == null) return;
+            Object tag = targetView.getTag();
             if (cleanUrl.equals(tag)) {
-                stopShimmerIfPresent(imageView);
-                imageView.removeOnAttachStateChangeListener(IMAGE_SHIMMER_ATTACH_LISTENER);
-                imageView.animate().setListener(null).cancel();
+                stopShimmerIfPresent(targetView);
+                targetView.removeOnAttachStateChangeListener(IMAGE_SHIMMER_ATTACH_LISTENER);
+                targetView.animate().setListener(null).cancel();
                 if (bitmap != null && !bitmap.isRecycled()) {
-                    imageView.setImageBitmap(bitmap);
+                    targetView.setImageBitmap(bitmap);
                     long animDuration = 0L;
                     try {
-                        animDuration = DesignTokens.animDuration(imageView.getContext(), R.integer.ds_anim_normal);
+                        animDuration = DesignTokens.animDuration(targetView.getContext(), R.integer.ds_anim_normal);
                     } catch (Exception ignored) {}
-                    if (imageView.isAttachedToWindow() && imageView.isShown() && animDuration > 0L) {
-                        imageView.setAlpha(0f);
-                        imageView.animate()
+                    if (targetView.isAttachedToWindow() && targetView.isShown() && animDuration > 0L) {
+                        targetView.setAlpha(0f);
+                        targetView.animate()
                                 .alpha(1f)
                                 .setDuration(animDuration)
                                 .setListener(new AnimatorListenerAdapter() {
                                     @Override
                                     public void onAnimationEnd(Animator animation) {
-                                        imageView.animate().setListener(null);
-                                        imageView.setAlpha(1f);
+                                        ImageView iv = imageViewRef.get();
+                                        if (iv != null) {
+                                            iv.animate().setListener(null);
+                                            iv.setAlpha(1f);
+                                        }
                                     }
 
                                     @Override
                                     public void onAnimationCancel(Animator animation) {
-                                        imageView.animate().setListener(null);
-                                        imageView.setAlpha(1f);
+                                        ImageView iv = imageViewRef.get();
+                                        if (iv != null) {
+                                            iv.animate().setListener(null);
+                                            iv.setAlpha(1f);
+                                        }
                                     }
                                 })
                                 .start();
                     } else {
-                        imageView.setAlpha(1f);
+                        targetView.setAlpha(1f);
                     }
                 } else {
-                    imageView.setAlpha(1f);
-                    imageView.setImageResource(placeholder);
+                    targetView.setAlpha(1f);
+                    targetView.setImageResource(placeholder);
                 }
             }
         };
 
+        ViewWaiter waiter = new ViewWaiter(imageView, cleanUrl, uiCallback);
         synchronized (inFlightImages) {
-            List<AvatarCallback> listeners = inFlightImages.get(cleanUrl);
+            List<ViewWaiter> listeners = inFlightImages.get(cleanUrl);
             if (listeners != null) {
-                listeners.add(uiCallback);
+                listeners.add(waiter);
                 return;
             }
             listeners = new ArrayList<>(2);
-            listeners.add(uiCallback);
+            listeners.add(waiter);
             inFlightImages.put(cleanUrl, listeners);
         }
 
         executor.submit(() -> {
             Bitmap bitmap = null;
             try {
-                bitmap = downloadBitmap(cleanUrl, maxTargetPx, false);
+                bitmap = downloadBitmap(cleanUrl, maxTargetPx, false, inFlightImages, cleanUrl);
                 if (bitmap != null && !bitmap.isRecycled()) {
                     memoryCache.put(cleanUrl, bitmap);
                 }
             } catch (Throwable ignored) {
             } finally {
                 final Bitmap resultBitmap = bitmap;
-                final List<AvatarCallback> callbacks;
+                final List<ViewWaiter> callbacks;
                 synchronized (inFlightImages) {
                     callbacks = inFlightImages.remove(cleanUrl);
                 }
                 if (callbacks != null && !callbacks.isEmpty()) {
                     mainHandler.post(() -> {
                         for (int i = 0, size = callbacks.size(); i < size; i++) {
-                            callbacks.get(i).onComplete(resultBitmap);
+                            callbacks.get(i).callback.onComplete(resultBitmap);
                         }
                     });
                 }
@@ -323,32 +388,36 @@ public class ImageLoader {
             imageView.setImageResource(placeholder);
         }
 
+        final WeakReference<ImageView> avatarViewRef = new WeakReference<>(imageView);
         AvatarCallback uiCallback = bitmap -> {
-            Object tag = imageView.getTag();
+            ImageView targetView = avatarViewRef.get();
+            if (targetView == null) return;
+            Object tag = targetView.getTag();
             if (cacheKey.equals(tag)) {
                 if (bitmap != null && !bitmap.isRecycled()) {
-                    imageView.setImageBitmap(bitmap);
+                    targetView.setImageBitmap(bitmap);
                 } else {
-                    imageView.setImageResource(placeholder);
+                    targetView.setImageResource(placeholder);
                 }
             }
         };
 
+        ViewWaiter waiter = new ViewWaiter(imageView, cacheKey, uiCallback);
         synchronized (inFlightAvatars) {
-            List<AvatarCallback> listeners = inFlightAvatars.get(cacheKey);
+            List<ViewWaiter> listeners = inFlightAvatars.get(cacheKey);
             if (listeners != null) {
-                listeners.add(uiCallback);
+                listeners.add(waiter);
                 return;
             }
             listeners = new ArrayList<>(2);
-            listeners.add(uiCallback);
+            listeners.add(waiter);
             inFlightAvatars.put(cacheKey, listeners);
         }
 
         avatarExecutor.submit(() -> {
             Bitmap result = null;
             try {
-                Bitmap raw = downloadBitmap(cleanUrl, reqSize, true);
+                Bitmap raw = downloadBitmap(cleanUrl, reqSize, true, inFlightAvatars, cacheKey);
                 result = (raw != null && cornerRadiusPx > 0f)
                         ? createRoundedSquareBitmap(raw, reqSize, cornerRadiusPx)
                         : raw;
@@ -361,14 +430,14 @@ public class ImageLoader {
             } catch (Throwable ignored) {
             } finally {
                 final Bitmap finalResult = result;
-                final List<AvatarCallback> callbacks;
+                final List<ViewWaiter> callbacks;
                 synchronized (inFlightAvatars) {
                     callbacks = inFlightAvatars.remove(cacheKey);
                 }
                 if (callbacks != null && !callbacks.isEmpty()) {
                     mainHandler.post(() -> {
                         for (int i = 0, size = callbacks.size(); i < size; i++) {
-                            callbacks.get(i).onComplete(finalResult);
+                            callbacks.get(i).callback.onComplete(finalResult);
                         }
                     });
                 }
@@ -558,8 +627,26 @@ public class ImageLoader {
         return DEFAULT_REFERER_CIS;
     }
 
-    private Bitmap downloadBitmap(String src, int reqSizePx, boolean skipPosterLookup) {
+    private boolean hasLiveWaiter(Map<String, List<ViewWaiter>> inFlightMap, String requestKey) {
+        if (inFlightMap == null || requestKey == null) return true;
+        synchronized (inFlightMap) {
+            List<ViewWaiter> list = inFlightMap.get(requestKey);
+            if (list == null || list.isEmpty()) {
+                return false;
+            }
+            for (int i = 0, size = list.size(); i < size; i++) {
+                if (list.get(i).isStillRelevant()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private Bitmap downloadBitmap(String src, int reqSizePx, boolean skipPosterLookup,
+                                  Map<String, List<ViewWaiter>> inFlightMap, String requestKey) {
         if (src == null || src.trim().isEmpty()) return null;
+        if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
         String cleanSrc = src.trim();
 
         // 1. Direct local file check
@@ -606,6 +693,11 @@ public class ImageLoader {
                     if (diskCacheFile.exists() && diskCacheFile.length() > 0) {
                         Bitmap bm = decodeSampledFile(diskCacheFile.getAbsolutePath(), reqSizePx);
                         if (bm != null) {
+                            long now = System.currentTimeMillis();
+                            if (now - diskCacheFile.lastModified() > TOUCH_INTERVAL_MS) {
+                                //noinspection ResultOfMethodCallIgnored
+                                diskCacheFile.setLastModified(now);
+                            }
                             return bm;
                         }
                         //noinspection ResultOfMethodCallIgnored
@@ -626,14 +718,17 @@ public class ImageLoader {
         }
 
         for (int u = 0; u < targetUrls.size(); u++) {
+            if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
             String targetUrl = targetUrls.get(u);
             List<String> referers = resolveCandidateReferers(context, targetUrl);
             for (int r = 0; r < referers.size(); r++) {
+                if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
                 Bitmap downloaded = fetchViaOkHttp(targetUrl, referers.get(r), diskCacheFile, reqSizePx);
                 if (downloaded != null) return downloaded;
             }
         }
 
+        if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
         // Final fallback via HttpURLConnection if OkHttp fails unexpectedly
         String fallbackReferer = resolveDefaultReferer(context, primaryUrl);
         return fetchViaHttpUrlConnection(primaryUrl, fallbackReferer, diskCacheFile, reqSizePx);
@@ -734,6 +829,8 @@ public class ImageLoader {
                 if (!tempFile.renameTo(diskCacheFile)) {
                     //noinspection ResultOfMethodCallIgnored
                     tempFile.delete();
+                } else {
+                    scheduleDiskCachePruneIfNeeded(false);
                 }
                 return decoded;
             } catch (Throwable ignored) {
@@ -750,6 +847,86 @@ public class ImageLoader {
                 return null;
             }
         }
+    }
+
+    private void scheduleDiskCachePruneIfNeeded(boolean force) {
+        if (!force && diskWritesSincePrune.incrementAndGet() < PRUNE_EVERY_N_WRITES) {
+            return;
+        }
+        diskWritesSincePrune.set(0);
+        if (!isPruningDiskCache.compareAndSet(false, true)) {
+            return;
+        }
+        diskMaintenanceExecutor.execute(() -> {
+            try {
+                pruneDiskCacheBlocking();
+            } catch (Throwable ignored) {
+            } finally {
+                isPruningDiskCache.set(false);
+            }
+        });
+    }
+
+    private void pruneDiskCacheBlocking() {
+        Context ctx = getAppContext();
+        File dir = getOrInitDiskCacheDir(ctx);
+        if (dir == null || !dir.exists() || !dir.isDirectory()) return;
+        File[] files = dir.listFiles();
+        if (files == null || files.length == 0) return;
+
+        long now = System.currentTimeMillis();
+        List<File> survivors = new ArrayList<>(files.length);
+        long totalBytes = 0L;
+
+        for (File f : files) {
+            if (f == null || !f.isFile()) continue;
+            String name = f.getName();
+            long ageMs = now - f.lastModified();
+            if (name.endsWith(".tmp") && ageMs > 60_000L) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+                continue;
+            }
+            if (ageMs > DISK_CACHE_TTL_MS) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+                continue;
+            }
+            totalBytes += f.length();
+            survivors.add(f);
+        }
+
+        if (totalBytes <= MAX_DISK_CACHE_BYTES) {
+            return;
+        }
+
+        survivors.sort(Comparator.comparingLong(File::lastModified));
+        for (int i = 0; i < survivors.size() && totalBytes > TARGET_DISK_CACHE_BYTES; i++) {
+            File f = survivors.get(i);
+            long len = f.length();
+            if (f.delete()) {
+                totalBytes -= len;
+            }
+        }
+    }
+
+    private static String extractRecognizedPosterAnimeId(String src, String filename) {
+        if (filename != null && !filename.isEmpty()) {
+            Matcher mFile = PURE_NUMERIC_FILE_PATTERN.matcher(filename);
+            if (mFile.matches()) {
+                return mFile.group(1);
+            }
+        }
+        if (src != null && !src.isEmpty()) {
+            String withoutQuery = src;
+            int qIdx = withoutQuery.indexOf('?');
+            if (qIdx >= 0) withoutQuery = withoutQuery.substring(0, qIdx);
+            Matcher mPath = POSTER_NUMERIC_ID_PATTERN.matcher(withoutQuery);
+            if (mPath.find()) {
+                return mPath.group(1);
+            }
+        }
+        return null;
     }
 
     private File findPosterFileInDirs(Context context, String src) {
@@ -770,6 +947,8 @@ public class ImageLoader {
             if (internalDir.exists()) dirs.add(internalDir);
             if (externalDir != null && externalDir.exists()) dirs.add(externalDir);
 
+            String recognizedId = extractRecognizedPosterAnimeId(src, filename);
+
             for (File dir : dirs) {
                 File exact = new File(dir, filename);
                 if (exact.exists() && exact.length() > 0) return exact;
@@ -779,9 +958,8 @@ public class ImageLoader {
                     if (jpg.exists() && jpg.length() > 0) return jpg;
                 }
 
-                String digits = src.replaceAll("[^0-9]", "");
-                if (!digits.isEmpty()) {
-                    File byId = new File(dir, digits + ".jpg");
+                if (recognizedId != null && !recognizedId.isEmpty()) {
+                    File byId = new File(dir, recognizedId + ".jpg");
                     if (byId.exists() && byId.length() > 0) return byId;
                 }
             }

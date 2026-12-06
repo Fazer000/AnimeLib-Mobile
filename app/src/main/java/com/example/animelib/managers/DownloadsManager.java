@@ -1128,14 +1128,20 @@ public class DownloadsManager {
             segsDir.mkdirs();
         }
 
-        // Проверяем актуальность папки с сегментами для корректной докачки после паузы
+        // Проверяем актуальность папки с сегментами для корректной докачки после паузы.
+        // Нормализуем URL (без query/токена CDN и с проверкой числа сегментов), чтобы смена подписи CDN
+        // при возобновлении не стирала уже скачанные сегменты.
+        String playlistFingerprint = buildHlsPlaylistFingerprint(mediaPlaylistUrl, totalSegments, parsed.initSegmentUrl != null);
         File infoFile = new File(segsDir, "playlist.info");
         boolean isSamePlaylist = false;
         if (infoFile.exists()) {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(infoFile), StandardCharsets.UTF_8))) {
-                String savedUrl = reader.readLine();
+                String savedLine1 = reader.readLine();
                 String savedCount = reader.readLine();
-                if (mediaPlaylistUrl.equals(savedUrl) && String.valueOf(totalSegments).equals(savedCount)) {
+                if (playlistFingerprint.equals(savedLine1)
+                        || (String.valueOf(totalSegments).equals(savedCount)
+                            && (mediaPlaylistUrl.equals(savedLine1)
+                                || buildHlsPlaylistFingerprint(savedLine1, totalSegments, parsed.initSegmentUrl != null).equals(playlistFingerprint)))) {
                     isSamePlaylist = true;
                 }
             } catch (Exception ignored) {
@@ -1145,7 +1151,7 @@ public class DownloadsManager {
         if (!isSamePlaylist) {
             FileUtils.deleteDirectoryContents(segsDir);
             try (FileOutputStream fos = new FileOutputStream(infoFile)) {
-                fos.write((mediaPlaylistUrl + "\n" + totalSegments + "\n").getBytes(StandardCharsets.UTF_8));
+                fos.write((playlistFingerprint + "\n" + totalSegments + "\n").getBytes(StandardCharsets.UTF_8));
             } catch (Exception ignored) {
             }
         }
@@ -1175,10 +1181,11 @@ public class DownloadsManager {
         long[] lastReportedTime = new long[1];
         int[] lastReportedPercent = new int[]{-1};
 
+        AtomicBoolean hlsAbortFlag = new AtomicBoolean(false);
         for (HlsPlaylistParser.HlsSegment seg : segments) {
             segmentExecutor.execute(() -> {
                 try {
-                    if (!cancelFlag.get() && segError.get() == null) {
+                    if (!cancelFlag.get() && !hlsAbortFlag.get() && segError.get() == null) {
                         File segFile = new File(segsDir, String.format(Locale.US, "seg_%05d.ts", seg.index));
                         File tempSegFile = new File(segsDir, String.format(Locale.US, "seg_%05d.ts.tmp", seg.index));
 
@@ -1207,7 +1214,10 @@ public class DownloadsManager {
                     }
                 } catch (IOException e) {
                     Log.w(TAG, "Failed downloading segment " + seg.index + ": " + e.getMessage());
-                    segError.compareAndSet(null, e);
+                    if (segError.compareAndSet(null, e)) {
+                        hlsAbortFlag.set(true);
+                        cancelActiveHttpCalls();
+                    }
                 } finally {
                     latch.countDown();
                 }
@@ -1657,14 +1667,6 @@ public class DownloadsManager {
                             fos.write(bytes);
                             fos.flush();
                         }
-                        if (externalPosterFile != null) {
-                            if (externalDir != null && !externalDir.exists()) externalDir.mkdirs();
-                            try (FileOutputStream fos = new FileOutputStream(externalPosterFile)) {
-                                fos.write(bytes);
-                                fos.flush();
-                            } catch (Exception ignored) {
-                            }
-                        }
                         return internalPosterFile.getAbsolutePath();
                     }
                 }
@@ -1675,6 +1677,29 @@ public class DownloadsManager {
             if (posterCall != null) activeCalls.remove(posterCall);
         }
         return posterUrl;
+    }
+
+    private static String buildHlsPlaylistFingerprint(String mediaPlaylistUrl, int totalSegments, boolean hasInitSegment) {
+        String normalizedPath = "";
+        if (mediaPlaylistUrl != null && !mediaPlaylistUrl.isEmpty()) {
+            try {
+                android.net.Uri uri = android.net.Uri.parse(mediaPlaylistUrl);
+                String path = uri.getPath();
+                if (path != null && !path.isEmpty()) {
+                    // Убираем динамические подписанные сегменты пути (часто токен/timestamp в первом сегменте), оставляя стабильный хвост
+                    String[] parts = path.split("/");
+                    if (parts.length >= 2) {
+                        normalizedPath = parts[parts.length - 2] + "/" + parts[parts.length - 1];
+                    } else {
+                        normalizedPath = path;
+                    }
+                }
+            } catch (Exception ignored) {
+                int q = mediaPlaylistUrl.indexOf('?');
+                normalizedPath = q >= 0 ? mediaPlaylistUrl.substring(0, q) : mediaPlaylistUrl;
+            }
+        }
+        return "v2|" + totalSegments + "|" + (hasInitSegment ? "fmp4" : "ts") + "|" + normalizedPath;
     }
 
     /**

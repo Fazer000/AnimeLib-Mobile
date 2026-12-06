@@ -899,21 +899,33 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         DownloadService.removeQueueProgressListener(this);
     }
 
+    private volatile boolean isDestroyedFlag = false;
+
     @Override
     protected void onDestroy() {
+        isDestroyedFlag = true;
         dismissActivePopupsAndDialogs();
         backgroundExecutor.shutdownNow();
-        if (apiService != null) {
-            apiService.shutdown();
-            apiService = null;
+        synchronized (this) {
+            if (apiService != null) {
+                apiService.shutdown();
+                apiService = null;
+            }
         }
         super.onDestroy();
     }
 
+    @androidx.annotation.Nullable
     private ApiService getOrCreateApiService() {
+        if (isDestroyedFlag || isDestroyed()) {
+            return null;
+        }
         ApiService local = apiService;
         if (local == null) {
             synchronized (this) {
+                if (isDestroyedFlag || isDestroyed()) {
+                    return null;
+                }
                 local = apiService;
                 if (local == null) {
                     local = new ApiService(getApplicationContext());
@@ -1210,7 +1222,10 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             if (com.example.animelib.managers.OfflineSyncManager.isNetworkAvailable(DownloadsActivity.this)
                     && !com.example.animelib.util.LatestViewsManager.hasCachedRemoteCover(this, animeId)) {
                 try {
-                    getOrCreateApiService().fetchAnimeInfoSync(animeId);
+                    ApiService api = getOrCreateApiService();
+                    if (api != null) {
+                        api.fetchAnimeInfoSync(animeId);
+                    }
                 } catch (Exception ignored) {}
             }
             return;
@@ -1225,7 +1240,10 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             if (com.example.animelib.managers.OfflineSyncManager.isNetworkAvailable(DownloadsActivity.this)
                     && !com.example.animelib.util.LatestViewsManager.hasCachedRemoteCover(this, animeId)) {
                 try {
-                    getOrCreateApiService().fetchAnimeInfoSync(animeId);
+                    ApiService api = getOrCreateApiService();
+                    if (api != null) {
+                        api.fetchAnimeInfoSync(animeId);
+                    }
                 } catch (Exception ignored) {}
             }
             return;
@@ -1243,7 +1261,9 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             if (isFinishing() || isDestroyed()) return;
             String url = posterUrl;
             if (needsTitle || url == null || url.trim().isEmpty() || !url.startsWith("http")) {
-                ApiService.AnimeInfoSyncResult syncRes = getOrCreateApiService().fetchAnimeInfoSync(anime.getAnimeId());
+                ApiService api = getOrCreateApiService();
+                if (api == null) return;
+                ApiService.AnimeInfoSyncResult syncRes = api.fetchAnimeInfoSync(anime.getAnimeId());
                 if (syncRes != null && syncRes.success && syncRes.response != null && syncRes.response.getData() != null) {
                     AnimeInfoResponse.Data data = syncRes.response.getData();
                     String fetchedCover = data.getCover() != null ? data.getCover().getDefaultUrl() : null;
@@ -1288,12 +1308,6 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                                 fos.write(bytes);
                                 fos.flush();
                             }
-                            if (externalPosterFile != null) {
-                                try (FileOutputStream fos = new FileOutputStream(externalPosterFile)) {
-                                    fos.write(bytes);
-                                    fos.flush();
-                                } catch (Exception ignored) {}
-                            }
                             anime.setPosterUrl(internalPosterFile.getAbsolutePath());
                             databaseManager.saveDownloadedAnime(anime);
                             runOnUiThread(() -> {
@@ -1326,9 +1340,11 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         }
 
         try {
+            ApiService api = getOrCreateApiService();
+            if (api == null) return;
             long shikimoriId = anime.getShikimoriId();
             if (shikimoriId <= 0) {
-                ApiService.AnimeInfoSyncResult syncRes = getOrCreateApiService().fetchAnimeInfoSync(animeId);
+                ApiService.AnimeInfoSyncResult syncRes = api.fetchAnimeInfoSync(animeId);
                 if (syncRes != null && syncRes.success && syncRes.response != null && syncRes.response.getData() != null) {
                     AnimeInfoResponse.Data data = syncRes.response.getData();
                     shikimoriId = ApiService.extractShikimoriId(data.getShikimori_href());
@@ -1347,7 +1363,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
 
             if (isFinishing() || isDestroyed()) return;
             com.example.animelib.api.ShikimoriApi.FranchiseMeta fm =
-                    getOrCreateApiService().fetchFranchiseMetadataSync(shikimoriId);
+                    api.fetchFranchiseMetadataSync(shikimoriId);
             if (fm != null) {
                 anime.setShikimoriId(shikimoriId);
                 anime.setFranchiseKey(fm.franchiseKey);

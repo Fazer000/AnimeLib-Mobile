@@ -25,6 +25,7 @@ import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
+import com.example.animelib.util.AnimelibCdnManager;
 import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.AutoQualityHelper;
 import com.example.animelib.util.CustomToast;
@@ -79,20 +80,26 @@ public class PlayerQualityController {
     private QualityCallback callback;
     private QualityHost host;
 
-    private String preferredQuality = "Авто";
+    private volatile String preferredQuality = "Авто";
     private boolean isUsingDownloadedSource = false;
     private String activePlayingQuality = null;
     private volatile boolean isPreferredQualityLoadedFromDb = false;
     private volatile boolean isPreferredQualityChangedByUser = false;
     private boolean enable4K = false;
     private String currentVideoUrl = null;
-    private String currentVideoDomain = VideoUrlHelper.DOMAIN_MAIN;
+    private volatile String currentVideoDomain = VideoUrlHelper.DOMAIN_MAIN;
+    private volatile String userSelectedVideoDomain = null;
     private KodikResponse currentKodikResponse;
 
     private final Handler bufferingMonitorHandler = new Handler(Looper.getMainLooper());
     private final AtomicInteger qualitySwitchToken = new AtomicInteger(0);
     private long bufferingStartTimeMs = 0;
+    private long lastObservedBufferedPosMs = -1L;
     private boolean isAutoQualityDowngrading = false;
+
+    private static final long MID_PLAYBACK_STALL_THRESHOLD_MS = 3_500L;
+    private static final long INITIAL_LOAD_STALL_THRESHOLD_MS = 6_000L;
+    private static final long INITIAL_BUFFER_PROGRESS_STEP_MS = 1_500L;
 
     private final Runnable bufferingMonitorRunnable = new Runnable() {
         @Override
@@ -109,13 +116,27 @@ public class PlayerQualityController {
 
             boolean isBuffering = player.getPlayWhenReady() && player.getPlaybackState() == Player.STATE_BUFFERING;
             if (isBuffering) {
+                long now = System.currentTimeMillis();
+                boolean isInitialLoad = !playback.isFirstFrameRendered();
+                long bufferedPos = Math.max(0L, player.getBufferedPosition());
                 if (bufferingStartTimeMs == 0) {
-                    bufferingStartTimeMs = System.currentTimeMillis();
-                } else if (System.currentTimeMillis() - bufferingStartTimeMs > 3500) {
-                    checkAutoQualityDowngradeOnStalling();
+                    bufferingStartTimeMs = now;
+                    lastObservedBufferedPosMs = bufferedPos;
+                } else {
+                    if (isInitialLoad && lastObservedBufferedPosMs >= 0L
+                            && (bufferedPos - lastObservedBufferedPosMs) >= INITIAL_BUFFER_PROGRESS_STEP_MS) {
+                        // Начальная буферизация активно продвигается — не обрываем почти готовый поток
+                        lastObservedBufferedPosMs = bufferedPos;
+                        bufferingStartTimeMs = now;
+                    }
+                    long thresholdMs = isInitialLoad ? INITIAL_LOAD_STALL_THRESHOLD_MS : MID_PLAYBACK_STALL_THRESHOLD_MS;
+                    if (now - bufferingStartTimeMs > thresholdMs) {
+                        checkAutoQualityDowngradeOnStalling();
+                    }
                 }
             } else {
                 bufferingStartTimeMs = 0;
+                lastObservedBufferedPosMs = -1L;
                 isAutoQualityDowngrading = false;
             }
 
@@ -215,7 +236,22 @@ public class PlayerQualityController {
 
     public void setCurrentVideoDomain(String currentVideoDomain) {
         if (currentVideoDomain != null && !currentVideoDomain.isEmpty()) {
-            this.currentVideoDomain = currentVideoDomain;
+            String normalized = AnimelibCdnManager.normalizeDomainKey(currentVideoDomain);
+            this.currentVideoDomain = normalized != null ? normalized : currentVideoDomain;
+        }
+    }
+
+    @Nullable
+    public String getUserSelectedVideoDomain() {
+        return userSelectedVideoDomain;
+    }
+
+    public void setUserSelectedVideoDomain(@Nullable String domain) {
+        String normalized = AnimelibCdnManager.normalizeDomainKey(domain);
+        this.userSelectedVideoDomain = normalized;
+        if (normalized != null) {
+            this.currentVideoDomain = normalized;
+            AnimelibCdnManager.clearDomainFailure(normalized);
         }
     }
 
@@ -233,6 +269,7 @@ public class PlayerQualityController {
         isUsingDownloadedSource = false;
         activePlayingQuality = null;
         bufferingStartTimeMs = 0;
+        lastObservedBufferedPosMs = -1L;
         isAutoQualityDowngrading = false;
     }
 
@@ -297,18 +334,17 @@ public class PlayerQualityController {
         }
 
         int target = AutoQualityHelper.extractResolution(effectiveQuality);
+        String resolvedDomain = (currentVideoDomain != null && !currentVideoDomain.isEmpty())
+                ? currentVideoDomain
+                : AnimelibCdnManager.resolvePreferredDomain(playerData.getVideoDomain(), userSelectedVideoDomain);
         for (EpisodeResponse.QualityData data : playerData.getVideo().getQuality()) {
             if (data.getQuality() == target) {
-                String domain = ("animelib".equalsIgnoreCase(playerData.getPlayer()) && playerData.getVideoDomain() != null && !playerData.getVideoDomain().isEmpty())
-                        ? playerData.getVideoDomain() : currentVideoDomain;
-                return VideoUrlHelper.toAbsoluteVideoUrl(data.getHref(), domain);
+                return VideoUrlHelper.toAbsoluteVideoUrl(data.getHref(), resolvedDomain);
             }
         }
         if (!playerData.getVideo().getQuality().isEmpty()) {
             EpisodeResponse.QualityData data = playerData.getVideo().getQuality().get(0);
-            String domain = ("animelib".equalsIgnoreCase(playerData.getPlayer()) && playerData.getVideoDomain() != null && !playerData.getVideoDomain().isEmpty())
-                    ? playerData.getVideoDomain() : currentVideoDomain;
-            return VideoUrlHelper.toAbsoluteVideoUrl(data.getHref(), domain);
+            return VideoUrlHelper.toAbsoluteVideoUrl(data.getHref(), resolvedDomain);
         }
         return null;
     }
@@ -396,8 +432,9 @@ public class PlayerQualityController {
         }
         if (selectedQuality != null && selectedQuality.getHref() != null) {
             activePlayingQuality = selectedQuality.getQuality() + "p";
-            String domain = (playerData.getVideoDomain() != null && !playerData.getVideoDomain().isEmpty())
-                    ? playerData.getVideoDomain() : currentVideoDomain;
+            String domain = (currentVideoDomain != null && !currentVideoDomain.isEmpty())
+                    ? currentVideoDomain
+                    : AnimelibCdnManager.resolvePreferredDomain(playerData.getVideoDomain(), userSelectedVideoDomain);
             return VideoUrlHelper.toAbsoluteVideoUrl(selectedQuality.getHref(), domain);
         }
         return null;
@@ -774,8 +811,9 @@ public class PlayerQualityController {
         }
 
         if ("animelib".equalsIgnoreCase(currentPlayer.getPlayer())
-                && currentPlayer.getVideoDomain() != null && !currentPlayer.getVideoDomain().isEmpty()) {
-            currentVideoDomain = currentPlayer.getVideoDomain();
+                && (currentVideoDomain == null || currentVideoDomain.isEmpty())) {
+            currentVideoDomain = AnimelibCdnManager.resolvePreferredDomain(
+                    currentPlayer.getVideoDomain(), userSelectedVideoDomain);
         }
 
         String newVideoUrl = resolveUrlForQuality(currentPlayer, newOnlineQuality);

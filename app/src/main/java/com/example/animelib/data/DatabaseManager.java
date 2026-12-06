@@ -47,6 +47,8 @@ public class DatabaseManager {
     private static final Map<String, DownloadedAnimeEntity> cachedDownloadedAnimeById = new LinkedHashMap<>();
     private static final Map<String, DownloadedEpisodeEntity> cachedEpisodesById = new LinkedHashMap<>();
     private static final Map<String, DownloadedEpisodeEntity> cachedEpisodesByPath = new HashMap<>();
+    private static final java.util.concurrent.atomic.AtomicLong animeMutationSeq = new java.util.concurrent.atomic.AtomicLong(0L);
+    private static final Map<String, Long> deletedAnimeSeqById = new HashMap<>();
 
     @FunctionalInterface
     private interface AppSettingsMutator {
@@ -551,6 +553,12 @@ public class DatabaseManager {
     public void saveToken(TokenEntity token) {
         synchronized (tokenLock) {
             final TokenEntity snapshot = copyToken(token);
+            if (snapshot != null && (snapshot.getAuthJson() == null || snapshot.getAuthJson().trim().isEmpty())) {
+                TokenEntity current = cachedToken;
+                if (current != null && current.getAuthJson() != null && !current.getAuthJson().trim().isEmpty()) {
+                    snapshot.setAuthJson(current.getAuthJson());
+                }
+            }
             cachedToken = copyToken(snapshot);
             tokenLoaded = true;
             executor.execute(() -> {
@@ -912,26 +920,38 @@ public class DatabaseManager {
     }
 
     public void saveDownloadedAnime(DownloadedAnimeEntity anime) {
-        if (anime == null) return;
+        if (anime == null || anime.getAnimeId() == null) return;
         synchronized (downloadsCacheLock) {
-            DownloadedAnimeEntity inMemoryExisting = cachedDownloadedAnimeById.get(anime.getAnimeId());
+            final String animeId = anime.getAnimeId();
+            final long saveSeq = animeMutationSeq.incrementAndGet();
+            DownloadedAnimeEntity inMemoryExisting = cachedDownloadedAnimeById.get(animeId);
             final DownloadedAnimeEntity optimisticSnapshot = mergeDownloadedAnime(inMemoryExisting, anime);
-            cachedDownloadedAnimeById.put(optimisticSnapshot.getAnimeId(), copyDownloadedAnime(optimisticSnapshot));
+            cachedDownloadedAnimeById.put(animeId, copyDownloadedAnime(optimisticSnapshot));
             final boolean wasCacheLoaded = downloadsCacheLoaded;
 
             executor.execute(() -> {
                 try {
                     DownloadedAnimeEntity toPersist = optimisticSnapshot;
                     if (!wasCacheLoaded) {
-                        DownloadedAnimeEntity dbExisting = db.downloadedAnimeDao().getAnimeByIdSync(optimisticSnapshot.getAnimeId());
+                        DownloadedAnimeEntity dbExisting = db.downloadedAnimeDao().getAnimeByIdSync(animeId);
                         if (dbExisting != null) {
                             toPersist = mergeDownloadedAnime(dbExisting, optimisticSnapshot);
-                            synchronized (downloadsCacheLock) {
-                                DownloadedAnimeEntity latestInMem = cachedDownloadedAnimeById.get(toPersist.getAnimeId());
-                                DownloadedAnimeEntity mergedInMem = mergeDownloadedAnime(toPersist, latestInMem);
-                                cachedDownloadedAnimeById.put(toPersist.getAnimeId(), copyDownloadedAnime(mergedInMem));
-                                toPersist = mergedInMem;
+                        }
+                    }
+                    synchronized (downloadsCacheLock) {
+                        Long deletedSeq = deletedAnimeSeqById.get(animeId);
+                        if (deletedSeq != null && deletedSeq > saveSeq) {
+                            // Тайтл был удалён уже после постановки этой записи в очередь — не воскрешаем его
+                            return;
+                        }
+                        if (!wasCacheLoaded) {
+                            DownloadedAnimeEntity latestInMem = cachedDownloadedAnimeById.get(animeId);
+                            if (latestInMem == null) {
+                                return;
                             }
+                            DownloadedAnimeEntity mergedInMem = mergeDownloadedAnime(toPersist, latestInMem);
+                            cachedDownloadedAnimeById.put(animeId, copyDownloadedAnime(mergedInMem));
+                            toPersist = mergedInMem;
                         }
                     }
                     db.downloadedAnimeDao().insertAnime(toPersist);
@@ -1120,8 +1140,11 @@ public class DatabaseManager {
                         int count = db.downloadedAnimeDao().getEpisodeCountForAnime(animeId);
                         if (count == 0) {
                             DownloadedAnimeEntity anime = db.downloadedAnimeDao().getAnimeByIdSync(animeId);
-                            if (anime != null) {
-                                com.example.animelib.util.FileUtils.deleteLocalPosterAndEmptyDir(anime.getPosterUrl());
+                            com.example.animelib.util.FileUtils.deleteLocalPosterAndEmptyDir(
+                                    context, animeId, anime != null ? anime.getPosterUrl() : null);
+                            synchronized (downloadsCacheLock) {
+                                deletedAnimeSeqById.put(animeId, animeMutationSeq.incrementAndGet());
+                                cachedDownloadedAnimeById.remove(animeId);
                             }
                             db.downloadedAnimeDao().deleteAnimeById(animeId);
                         }
@@ -1136,6 +1159,7 @@ public class DatabaseManager {
     public void deleteDownloadedAnime(String animeId) {
         if (animeId == null) return;
         synchronized (downloadsCacheLock) {
+            deletedAnimeSeqById.put(animeId, animeMutationSeq.incrementAndGet());
             cachedDownloadedAnimeById.remove(animeId);
             cachedEpisodesById.entrySet().removeIf(entry ->
                     entry.getValue() != null && animeId.equals(entry.getValue().getAnimeId()));
@@ -1149,9 +1173,8 @@ public class DatabaseManager {
                             com.example.animelib.util.FileUtils.deleteDownloadedEpisodeFiles(ep.getLocalFilePath());
                         }
                     }
-                    if (anime != null) {
-                        com.example.animelib.util.FileUtils.deleteLocalPosterAndEmptyDir(anime.getPosterUrl());
-                    }
+                    com.example.animelib.util.FileUtils.deleteLocalPosterAndEmptyDir(
+                            context, animeId, anime != null ? anime.getPosterUrl() : null);
                     db.downloadedAnimeDao().deleteEpisodesForAnime(animeId);
                     db.downloadedAnimeDao().deleteAnimeById(animeId);
                 } catch (Exception e) {

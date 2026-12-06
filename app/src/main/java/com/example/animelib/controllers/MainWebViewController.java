@@ -898,14 +898,30 @@ public class MainWebViewController {
         if (jsInjectionsHandler != null) {
             jsInjectionsHandler.setOnPlayerButtonClickListener(null);
         }
+        if (customView != null) {
+            try {
+                if (fullscreenContainer != null) {
+                    fullscreenContainer.removeView(customView);
+                }
+            } catch (Exception ignored) {}
+            customView = null;
+        }
+        if (customViewCallback != null) {
+            try {
+                customViewCallback.onCustomViewHidden();
+            } catch (Exception ignored) {}
+            customViewCallback = null;
+        }
         if (webView != null) {
             try {
                 webView.stopLoading();
                 webView.removeJavascriptInterface("AndroidInterface");
+                webView.removeJavascriptInterface("CookieManager");
                 if (webView.getParent() instanceof ViewGroup) {
                     ((ViewGroup) webView.getParent()).removeView(webView);
                 }
                 webView.setWebChromeClient(null);
+                webView.setWebViewClient(null);
                 webView.destroy();
             } catch (Exception e) {
                 Log.w(TAG, "Error destroying WebView", e);

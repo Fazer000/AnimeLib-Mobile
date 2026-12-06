@@ -168,17 +168,40 @@ public final class FileUtils {
      * Удаляет локальный постер аниме (если он сохранён на диске) и пустую папку тайтла.
      */
     public static void deleteLocalPosterAndEmptyDir(@Nullable String posterPathOrUrl) {
+        deleteLocalPosterAndEmptyDir(null, null, posterPathOrUrl);
+    }
+
+    /**
+     * Удаляет локальный постер аниме из основного и устаревшего дублирующего каталогов cached_posters.
+     */
+    public static void deleteLocalPosterAndEmptyDir(@Nullable android.content.Context context,
+                                                    @Nullable String animeId,
+                                                    @Nullable String posterPathOrUrl) {
         String normalized = OfflineEpisodeMetadata.normalizeLocalFilePath(posterPathOrUrl);
-        if (normalized == null) {
-            return;
+        if (normalized != null) {
+            File posterFile = new File(normalized);
+            File parent = posterFile.getParentFile();
+            if (posterFile.exists() && posterFile.isFile()) {
+                posterFile.delete();
+            }
+            if (parent != null) {
+                deleteDirectoryIfEmpty(parent);
+            }
         }
-        File posterFile = new File(normalized);
-        File parent = posterFile.getParentFile();
-        if (posterFile.exists() && posterFile.isFile()) {
-            posterFile.delete();
-        }
-        if (parent != null) {
-            deleteDirectoryIfEmpty(parent);
+        if (context != null && animeId != null && !animeId.trim().isEmpty()) {
+            String safeId = animeId.trim();
+            File internalDir = new File(context.getFilesDir(), "cached_posters");
+            File internalPoster = new File(internalDir, safeId + ".jpg");
+            if (internalPoster.exists() && internalPoster.isFile()) {
+                internalPoster.delete();
+            }
+            File externalDir = context.getExternalFilesDir("cached_posters");
+            if (externalDir != null) {
+                File externalPoster = new File(externalDir, safeId + ".jpg");
+                if (externalPoster.exists() && externalPoster.isFile()) {
+                    externalPoster.delete();
+                }
+            }
         }
     }
 

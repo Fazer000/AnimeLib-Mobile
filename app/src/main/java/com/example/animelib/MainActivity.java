@@ -81,6 +81,7 @@ public class MainActivity extends AppCompatActivity {
     private com.example.animelib.ui.sheets.AnixartImportBottomSheet anixartImportBottomSheet;
     private com.example.animelib.ui.sheets.CustomSelectBottomSheet customSelectBottomSheet;
     private com.example.animelib.ui.sheets.SiteSelectionBottomSheet siteSelectionBottomSheet;
+    private okhttp3.Call startupUpdateCheckCall;
 
     private final androidx.activity.result.ActivityResultLauncher<String> filePickerLauncher =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
@@ -269,9 +270,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void checkForUpdatesOnStartup() {
-        UpdateManager.checkForUpdates(this, httpClient, new UpdateManager.CheckUpdateCallback() {
+        UpdateManager.cancelCall(startupUpdateCheckCall);
+        startupUpdateCheckCall = UpdateManager.checkForUpdates(this, httpClient, new UpdateManager.CheckUpdateCallback() {
             @Override
             public void onUpdateCheckResult(boolean hasUpdate, UpdateInfo updateInfo, String currentVersion) {
+                if (isFinishing() || isDestroyed()) return;
                 if (hasUpdate && updateInfo != null) {
                     boolean allowBeta = UpdateManager.isBetaUpdatesEnabled(MainActivity.this);
                     if (updateInfo.isBeta() && !allowBeta) {
@@ -1007,11 +1010,13 @@ public class MainActivity extends AppCompatActivity {
         if (authController != null) {
             authController.shutdown();
         }
+        UpdateManager.cancelCall(startupUpdateCheckCall);
+        startupUpdateCheckCall = null;
         if (apiService != null) {
             apiService.shutdown();
         }
         if (executor != null) {
-            executor.shutdown();
+            executor.shutdownNow();
         }
 
         super.onDestroy();

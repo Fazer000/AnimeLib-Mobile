@@ -13,6 +13,7 @@ public class UpdateInfo implements Serializable {
     private String apkUrl;
     private long apkSize;
     private boolean isBeta;
+    private String apkSha256;
     private transient UpdateInfo stableUpdateInfo;
 
     public UpdateInfo() {}
@@ -94,6 +95,14 @@ public class UpdateInfo implements Serializable {
 
     public void setBeta(boolean beta) {
         isBeta = beta;
+    }
+
+    public String getApkSha256() {
+        return apkSha256;
+    }
+
+    public void setApkSha256(String apkSha256) {
+        this.apkSha256 = apkSha256;
     }
 
     public UpdateInfo getStableUpdateInfo() {

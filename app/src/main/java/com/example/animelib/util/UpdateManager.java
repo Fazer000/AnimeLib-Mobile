@@ -34,7 +34,8 @@ public class UpdateManager {
     private static volatile UpdateInfo cachedLatestStable = null;
     private static volatile UpdateInfo cachedLatestBeta = null;
     private static volatile UpdateInfo cachedCurrentBeta = null;
-    private static volatile Call activeCheckCall = null;
+    private static final java.util.Set<Call> activeCheckCalls =
+            java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
     public interface CheckUpdateCallback {
         void onUpdateCheckResult(boolean hasUpdate, UpdateInfo updateInfo, String currentVersion);
@@ -42,13 +43,23 @@ public class UpdateManager {
     }
 
     public static void cancelActiveCheck() {
-        Call call = activeCheckCall;
-        activeCheckCall = null;
-        if (call != null) {
-            try {
-                call.cancel();
-            } catch (Exception ignored) {}
+        java.util.List<Call> snapshot = new ArrayList<>(activeCheckCalls);
+        activeCheckCalls.clear();
+        for (Call call : snapshot) {
+            if (call != null) {
+                try {
+                    call.cancel();
+                } catch (Exception ignored) {}
+            }
         }
+    }
+
+    public static void cancelCall(Call call) {
+        if (call == null) return;
+        activeCheckCalls.remove(call);
+        try {
+            call.cancel();
+        } catch (Exception ignored) {}
     }
 
     public static boolean isBetaUpdatesEnabled(Context context) {
@@ -111,10 +122,11 @@ public class UpdateManager {
                 .build();
 
         Call call = httpClient.newCall(request);
-        activeCheckCall = call;
+        activeCheckCalls.add(call);
         call.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                activeCheckCalls.remove(call);
                 if (call.isCanceled()) {
                     return;
                 }
@@ -125,6 +137,7 @@ public class UpdateManager {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                activeCheckCalls.remove(call);
                 if (call.isCanceled()) {
                     response.close();
                     return;
@@ -240,10 +253,11 @@ public class UpdateManager {
                 .build();
 
         Call fallbackCall = client.newCall(request);
-        activeCheckCall = fallbackCall;
+        activeCheckCalls.add(fallbackCall);
         fallbackCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                activeCheckCalls.remove(call);
                 if (call.isCanceled()) {
                     return;
                 }
@@ -254,6 +268,7 @@ public class UpdateManager {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                activeCheckCalls.remove(call);
                 if (call.isCanceled()) {
                     response.close();
                     return;
@@ -312,8 +327,10 @@ public class UpdateManager {
 
         boolean isBeta = isPrerelease || isVersionBeta(tagName) || isVersionBeta(releaseName);
 
-        String apkUrl = htmlUrl;
+        String apkUrl = "";
         long apkSize = 0;
+        String apkSha256 = null;
+        String bestAssetName = "";
 
         if (json.has("assets") && json.get("assets").isJsonArray()) {
             JsonArray assets = json.getAsJsonArray("assets");
@@ -326,10 +343,10 @@ public class UpdateManager {
                     String name = asset.has("name") && !asset.get("name").isJsonNull() ? asset.get("name").getAsString() : "";
                     String downloadUrl = asset.has("browser_download_url") && !asset.get("browser_download_url").isJsonNull() ? asset.get("browser_download_url").getAsString() : "";
 
-                    if (downloadUrl.isEmpty()) continue;
+                    if (!isTrustedApkDownloadUrl(downloadUrl)) continue;
 
-                    String lowerName = name.toLowerCase();
-                    if (lowerName.equals("app-release.apk") || downloadUrl.toLowerCase().endsWith("/app-release.apk")) {
+                    String lowerName = name.toLowerCase(java.util.Locale.ROOT);
+                    if (lowerName.equals("app-release.apk") || downloadUrl.toLowerCase(java.util.Locale.ROOT).endsWith("/app-release.apk")) {
                         bestAsset = asset;
                         bestPriority = 3;
                         break;
@@ -344,12 +361,92 @@ public class UpdateManager {
             }
 
             if (bestAsset != null) {
-                apkUrl = bestAsset.has("browser_download_url") && !bestAsset.get("browser_download_url").isJsonNull() ? bestAsset.get("browser_download_url").getAsString() : htmlUrl;
-                apkSize = bestAsset.has("size") && !bestAsset.get("size").isJsonNull() ? bestAsset.get("size").getAsLong() : 0;
+                String candidateUrl = bestAsset.has("browser_download_url") && !bestAsset.get("browser_download_url").isJsonNull()
+                        ? bestAsset.get("browser_download_url").getAsString()
+                        : "";
+                if (isTrustedApkDownloadUrl(candidateUrl)) {
+                    apkUrl = candidateUrl;
+                    apkSize = bestAsset.has("size") && !bestAsset.get("size").isJsonNull() ? bestAsset.get("size").getAsLong() : 0;
+                    bestAssetName = bestAsset.has("name") && !bestAsset.get("name").isJsonNull() ? bestAsset.get("name").getAsString() : "";
+                    if (bestAsset.has("digest") && !bestAsset.get("digest").isJsonNull()) {
+                        apkSha256 = normalizeSha256Digest(bestAsset.get("digest").getAsString());
+                    }
+                }
             }
         }
 
-        return new UpdateInfo(tagName, releaseName, body, publishedAt, htmlUrl, apkUrl, apkSize, isBeta);
+        if (apkSha256 == null && !apkUrl.isEmpty()) {
+            apkSha256 = extractSha256FromReleaseBody(body, bestAssetName);
+        }
+
+        UpdateInfo info = new UpdateInfo(tagName, releaseName, body, publishedAt, htmlUrl, apkUrl, apkSize, isBeta);
+        info.setApkSha256(apkSha256);
+        return info;
+    }
+
+    public static boolean isTrustedApkDownloadUrl(String url) {
+        if (url == null || url.trim().isEmpty()) {
+            return false;
+        }
+        okhttp3.HttpUrl parsed = okhttp3.HttpUrl.parse(url.trim());
+        if (parsed == null || !"https".equalsIgnoreCase(parsed.scheme())) {
+            return false;
+        }
+        String host = parsed.host().toLowerCase(java.util.Locale.ROOT);
+        String path = parsed.encodedPath().toLowerCase(java.util.Locale.ROOT);
+        if ("github.com".equals(host)) {
+            return path.startsWith("/fazer000/animelib-mobile/releases/download/") && path.endsWith(".apk");
+        }
+        return "githubusercontent.com".equals(host) || host.endsWith(".githubusercontent.com");
+    }
+
+    public static boolean isTrustedApkRedirectUrl(okhttp3.HttpUrl url) {
+        if (url == null || !"https".equalsIgnoreCase(url.scheme())) {
+            return false;
+        }
+        String host = url.host().toLowerCase(java.util.Locale.ROOT);
+        return "github.com".equals(host)
+                || "githubusercontent.com".equals(host)
+                || host.endsWith(".githubusercontent.com");
+    }
+
+    public static String normalizeSha256Digest(String raw) {
+        if (raw == null) return null;
+        String cleaned = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        if (cleaned.startsWith("sha256:")) {
+            cleaned = cleaned.substring("sha256:".length()).trim();
+        }
+        if (cleaned.length() != 64) return null;
+        for (int i = 0; i < 64; i++) {
+            char c = cleaned.charAt(i);
+            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+            if (!hex) return null;
+        }
+        return cleaned;
+    }
+
+    private static String extractSha256FromReleaseBody(String body, String assetName) {
+        if (body == null || body.isEmpty()) return null;
+        try {
+            if (assetName != null && !assetName.isEmpty()) {
+                java.util.regex.Pattern byFile = java.util.regex.Pattern.compile(
+                        "(?i)\\b([0-9a-f]{64})\\s+\\*?" + java.util.regex.Pattern.quote(assetName) + "\\b"
+                );
+                java.util.regex.Matcher m = byFile.matcher(body);
+                if (m.find()) {
+                    return normalizeSha256Digest(m.group(1));
+                }
+            }
+            java.util.regex.Pattern labeled = java.util.regex.Pattern.compile(
+                    "(?i)(?:sha-?256|checksum)\\s*[:=]\\s*`?([0-9a-f]{64})`?"
+            );
+            java.util.regex.Matcher m2 = labeled.matcher(body);
+            if (m2.find()) {
+                return normalizeSha256Digest(m2.group(1));
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
     }
 
     public static boolean isUpdateAvailable(String currentVersion, String latestTag) {
@@ -391,7 +488,79 @@ public class UpdateManager {
             return 1;  // 1.0.1 stable is newer than 1.0.1-beta
         }
 
+        if (isBeta1 && isBeta2) {
+            return comparePrereleaseSuffix(extractPrereleaseSuffix(clean1), extractPrereleaseSuffix(clean2));
+        }
+
         return 0;
+    }
+
+    private static String extractPrereleaseSuffix(String cleanVersion) {
+        if (cleanVersion == null) return "";
+        int dashIdx = cleanVersion.indexOf('-');
+        if (dashIdx >= 0 && dashIdx + 1 < cleanVersion.length()) {
+            return cleanVersion.substring(dashIdx + 1).trim().toLowerCase(java.util.Locale.ROOT);
+        }
+        return cleanVersion.replaceAll("^[0-9.]+", "").trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static int getPrereleaseStageRank(String suffix) {
+        if (suffix == null || suffix.isEmpty()) return 0;
+        if (suffix.contains("alpha")) return 1;
+        if (suffix.contains("beta")) return 2;
+        if (suffix.contains("preview")) return 3;
+        if (suffix.contains("rc")) return 4;
+        return 2;
+    }
+
+    private static int comparePrereleaseSuffix(String s1, String s2) {
+        if (s1.equals(s2)) return 0;
+        int rank1 = getPrereleaseStageRank(s1);
+        int rank2 = getPrereleaseStageRank(s2);
+        if (rank1 != rank2) {
+            return Integer.compare(rank1, rank2);
+        }
+        String[] tokens1 = s1.split("[._\\-]+");
+        String[] tokens2 = s2.split("[._\\-]+");
+        int maxLen = Math.max(tokens1.length, tokens2.length);
+        for (int i = 0; i < maxLen; i++) {
+            String t1 = i < tokens1.length ? tokens1[i] : "";
+            String t2 = i < tokens2.length ? tokens2[i] : "";
+            if (t1.equals(t2)) continue;
+            // Handle tokens like "beta1" vs "beta2" or pure numbers "1" vs "2" / "10"
+            Integer n1 = extractTrailingOrFullInt(t1);
+            Integer n2 = extractTrailingOrFullInt(t2);
+            if (n1 != null && n2 != null && stripDigits(t1).equals(stripDigits(t2))) {
+                int cmp = Integer.compare(n1, n2);
+                if (cmp != 0) return cmp;
+            } else if (t1.isEmpty()) {
+                return -1;
+            } else if (t2.isEmpty()) {
+                return 1;
+            } else {
+                int cmp = t1.compareTo(t2);
+                if (cmp != 0) return cmp;
+            }
+        }
+        return 0;
+    }
+
+    private static Integer extractTrailingOrFullInt(String token) {
+        if (token == null || token.isEmpty()) return null;
+        int i = token.length() - 1;
+        while (i >= 0 && Character.isDigit(token.charAt(i))) {
+            i--;
+        }
+        if (i == token.length() - 1) return null;
+        try {
+            return Integer.parseInt(token.substring(i + 1));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String stripDigits(String token) {
+        return token == null ? "" : token.replaceAll("[0-9]+$", "");
     }
 
     public static String cleanVersion(String version) {

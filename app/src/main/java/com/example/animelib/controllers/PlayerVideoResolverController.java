@@ -24,6 +24,7 @@ import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
+import com.example.animelib.util.AnimelibCdnManager;
 import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.AutoQualityHelper;
 
@@ -116,6 +117,10 @@ public class PlayerVideoResolverController {
     private final Set<String> triedKodikUrls = new LinkedHashSet<>();
     private int kodikSilentRefetchCount = 0;
 
+    // Состояние авто-восстановления для текущего выбранного источника AnimeLib CDN
+    private final Set<String> triedAnimelibDomains = new LinkedHashSet<>();
+    private final Set<Boolean> triedAnimelibDirectRoutes = new LinkedHashSet<>();
+
     public PlayerVideoResolverController(ApiService apiService, TimecodeManager timecodeManager, PlayersManager playersManager, ResolverProvider provider) {
         this.apiService = apiService;
         this.timecodeManager = timecodeManager;
@@ -145,6 +150,16 @@ public class PlayerVideoResolverController {
     public void onPlaybackStartedSuccessfully() {
         kodikSilentRefetchCount = 0;
         triedKodikUrls.clear();
+        resetAnimelibRecoveryState();
+        PlayerQualityController qualityCtrl = host != null ? host.getQualityController() : null;
+        if (qualityCtrl != null && AnimelibCdnManager.isAnimelibCdnUrl(qualityCtrl.getCurrentVideoUrl())) {
+            AnimelibCdnManager.markDomainSuccess(qualityCtrl.getCurrentVideoUrl());
+        }
+    }
+
+    public void resetAnimelibRecoveryState() {
+        triedAnimelibDomains.clear();
+        triedAnimelibDirectRoutes.clear();
     }
 
     public void resetKodikRecoveryState() {
@@ -174,11 +189,15 @@ public class PlayerVideoResolverController {
         PlayerAnimeInfoController animeInfoCtrl = host.getAnimeInfoController();
         PlayerPortraitController portraitCtrl = host.getPortraitController();
 
-        if (playerData != null && "animelib".equalsIgnoreCase(playerData.getPlayer())) {
-            if (playerData.getVideoDomain() != null && !playerData.getVideoDomain().isEmpty() && qualityCtrl != null) {
-                qualityCtrl.setCurrentVideoDomain(playerData.getVideoDomain());
-                Log.d(TAG, "Set currentVideoDomain from API for animelib: " + playerData.getVideoDomain());
-            }
+        resetAnimelibRecoveryState();
+        if (playerData != null && "animelib".equalsIgnoreCase(playerData.getPlayer()) && qualityCtrl != null) {
+            String resolvedDomain = AnimelibCdnManager.resolvePreferredDomain(
+                    playerData.getVideoDomain(),
+                    qualityCtrl.getUserSelectedVideoDomain()
+            );
+            qualityCtrl.setCurrentVideoDomain(resolvedDomain);
+            AnimelibCdnManager.prewarmCdnDnsAsync(resolvedDomain);
+            Log.d(TAG, "Resolved AnimeLib CDN domain: " + resolvedDomain + " (api=" + playerData.getVideoDomain() + ")");
         }
 
         ExoPlayer player = playbackCtrl != null ? playbackCtrl.getPlayer() : null;
@@ -540,16 +559,39 @@ public class PlayerVideoResolverController {
             return;
         }
 
-        if (qualityCtrl != null) {
-            String nextDomain = PlayerMetadataHelper.findNextCdnFallbackDomain(currentVideoUrl, qualityCtrl.getCurrentVideoDomain());
-            if (nextDomain != null) {
-                Log.w(TAG, "CDN server " + qualityCtrl.getCurrentVideoDomain() + " failed. Trying fallback CDN server: " + nextDomain);
+        if (qualityCtrl != null && AnimelibCdnManager.isAnimelibCdnUrl(currentVideoUrl)) {
+            String failedDomain = AnimelibCdnManager.normalizeDomainKey(qualityCtrl.getCurrentVideoDomain());
+            if (failedDomain == null) {
+                failedDomain = AnimelibCdnManager.extractDomainKeyFromUrl(currentVideoUrl);
+            }
+            if (failedDomain != null) {
+                triedAnimelibDomains.add(failedDomain);
+                AnimelibCdnManager.markDomainFailed(failedDomain);
+            }
+
+            EpisodeResponse.PlayerData activePd = playersManager != null ? playersManager.getCurrentPlayerData() : null;
+            String nextDomain = AnimelibCdnManager.findNextFallbackDomain(
+                    currentVideoUrl, failedDomain, triedAnimelibDomains);
+            if (nextDomain != null && activePd != null && "animelib".equalsIgnoreCase(activePd.getPlayer())) {
+                Log.w(TAG, "CDN server " + failedDomain + " failed/stalled. Trying fallback CDN server: " + nextDomain);
+                triedAnimelibDomains.add(nextDomain);
                 qualityCtrl.setCurrentVideoDomain(nextDomain);
-                if (epCtrl != null) epCtrl.setSavedPlayerPosition(resumePos);
-                if (playersManager != null && playersManager.getCurrentPlayerData() != null) {
-                    onPlayerSelected(playersManager.getCurrentPlayerData());
-                    return;
-                }
+                AnimelibCdnManager.prewarmCdnDnsAsync(nextDomain);
+                handleAnimelibPlayer(activePd, resumePos);
+                return;
+            }
+
+            if (activePd != null && "animelib".equalsIgnoreCase(activePd.getPlayer())
+                    && AnimelibCdnManager.tryToggleVpnRoute(provider.getContext(), triedAnimelibDirectRoutes)) {
+                triedAnimelibDomains.clear();
+                String freshDomain = AnimelibCdnManager.resolvePreferredDomain(
+                        activePd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
+                Log.w(TAG, "All AnimeLib CDN servers failed on current VPN route. Retrying via alternate route on: " + freshDomain);
+                triedAnimelibDomains.add(freshDomain);
+                qualityCtrl.setCurrentVideoDomain(freshDomain);
+                AnimelibCdnManager.prewarmCdnDnsAsync(freshDomain);
+                handleAnimelibPlayer(activePd, resumePos);
+                return;
             }
         }
 
@@ -558,6 +600,7 @@ public class PlayerVideoResolverController {
         if (dialogsCtrl != null) {
             dialogsCtrl.showVideoErrorDialog("Ошибка воспроизведения", errorMsg, logDetails, () -> {
                 resetKodikRecoveryState();
+                resetAnimelibRecoveryState();
                 if (playersManager != null && playersManager.getCurrentPlayerData() != null) {
                     EpisodeResponse.PlayerData pd = playersManager.getCurrentPlayerData();
                     if ("kodik".equalsIgnoreCase(pd.getPlayer()) && apiService != null && pd.getSrc() != null) {

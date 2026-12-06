@@ -14,6 +14,7 @@ import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
+import com.example.animelib.util.AnimelibCdnManager;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.List;
@@ -280,6 +281,9 @@ public class PlayerNextEpisodeController {
                         @Override
                         public void onError(String error) {}
                     });
+                } else if (match != null && "animelib".equalsIgnoreCase(match.getPlayer())) {
+                    String preferredDomain = AnimelibCdnManager.resolvePreferredDomain(match.getVideoDomain(), null);
+                    AnimelibCdnManager.prewarmCdnDnsAsync(preferredDomain);
                 }
             }
 

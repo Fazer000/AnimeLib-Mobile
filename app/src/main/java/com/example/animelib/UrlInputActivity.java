@@ -46,6 +46,12 @@ public class UrlInputActivity extends AppCompatActivity {
     private MaterialButton saveButton;
 
     private DatabaseManager databaseManager;
+    private final java.util.concurrent.ExecutorService initExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "url-input-init");
+                t.setDaemon(true);
+                return t;
+            });
 
     private String urlCis = URL_CIS;
     private String urlOther = URL_OTHER;
@@ -103,13 +109,10 @@ public class UrlInputActivity extends AppCompatActivity {
     private void loadAndApplyTheme() {
         try {
             int sharedPrefTheme = ThemeUtils.getSavedThemePreference(this);
-            int themeMode = databaseManager.loadThemeSetting();
-            int finalTheme = (sharedPrefTheme >= 0 && sharedPrefTheme <= 2) ? sharedPrefTheme : themeMode;
-            ThemeUtils.applyThemeToActivity(this, finalTheme);
-            Log.d("UrlInputActivity", "Theme applied: " + finalTheme);
+            ThemeUtils.applyThemeToActivity(this, sharedPrefTheme);
+            Log.d("UrlInputActivity", "Theme applied: " + sharedPrefTheme);
         } catch (Exception e) {
             Log.e("UrlInputActivity", "Failed to load and apply theme", e);
-            ThemeUtils.applyThemeToActivity(this, ThemeUtils.getSavedThemePreference(this));
         }
     }
 
@@ -137,41 +140,44 @@ public class UrlInputActivity extends AppCompatActivity {
 
         final String intentUrl = getIntent() != null ? getIntent().getStringExtra("current_url") : null;
         final android.content.Context appContext = getApplicationContext();
-        Thread initThread = new Thread(() -> {
-            String currentUrl = intentUrl;
-            if (currentUrl == null || currentUrl.isEmpty()) {
-                currentUrl = databaseManager.getSiteUrl();
+        if (!initExecutor.isShutdown()) {
+            try {
+                initExecutor.execute(() -> {
+                    String currentUrl = intentUrl;
+                    if (currentUrl == null || currentUrl.isEmpty()) {
+                        currentUrl = databaseManager.getSiteUrl();
+                    }
+
+                    String siteKey = SiteUtils.getSiteKey(currentUrl);
+                    final boolean resolvedIsOther = SiteUtils.isOtherRegion(currentUrl, appContext);
+                    final String resolvedCis = SiteUtils.getUrlForSiteAndRegion(siteKey, false);
+                    final String resolvedOther = SiteUtils.getUrlForSiteAndRegion(siteKey, true);
+                    final String resolvedSelected = resolvedIsOther ? resolvedOther : resolvedCis;
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        selectedIsOther = resolvedIsOther;
+                        urlCis = resolvedCis;
+                        urlOther = resolvedOther;
+                        selectedUrl = resolvedSelected;
+
+                        if (tvCisBadge != null) {
+                            tvCisBadge.setText(SiteUtils.getDomainHost(urlCis));
+                        }
+                        if (tvOtherBadge != null) {
+                            tvOtherBadge.setText(SiteUtils.getDomainHost(urlOther));
+                        }
+                        updateSelectionUi(false);
+                    });
+                });
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
             }
-
-            String siteKey = SiteUtils.getSiteKey(currentUrl);
-            final boolean resolvedIsOther = SiteUtils.isOtherRegion(currentUrl, appContext);
-            final String resolvedCis = SiteUtils.getUrlForSiteAndRegion(siteKey, false);
-            final String resolvedOther = SiteUtils.getUrlForSiteAndRegion(siteKey, true);
-            final String resolvedSelected = resolvedIsOther ? resolvedOther : resolvedCis;
-
-            if (isFinishing() || isDestroyed()) {
-                return;
-            }
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) {
-                    return;
-                }
-                selectedIsOther = resolvedIsOther;
-                urlCis = resolvedCis;
-                urlOther = resolvedOther;
-                selectedUrl = resolvedSelected;
-
-                if (tvCisBadge != null) {
-                    tvCisBadge.setText(SiteUtils.getDomainHost(urlCis));
-                }
-                if (tvOtherBadge != null) {
-                    tvOtherBadge.setText(SiteUtils.getDomainHost(urlOther));
-                }
-                updateSelectionUi(false);
-            });
-        }, "url-input-init");
-        initThread.setDaemon(true);
-        initThread.start();
+        }
 
         if (saveButton != null) {
             saveButton.setEnabled(true);
@@ -290,6 +296,12 @@ public class UrlInputActivity extends AppCompatActivity {
             Log.e("UrlInputActivity", "Failed to save region domain", e);
             CustomToast.showWarning(this, "Ошибка при сохранении сервера");
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        initExecutor.shutdownNow();
+        super.onDestroy();
     }
 
     @Override

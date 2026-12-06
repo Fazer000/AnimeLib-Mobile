@@ -19,13 +19,16 @@ import com.google.gson.JsonObject;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainAuthController {
 
-    private final Context context;
+    private final Context appContext;
+    private final WeakReference<AppCompatActivity> activityRef;
     private final DatabaseManager databaseManager;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "main-auth-worker");
@@ -36,12 +39,23 @@ public class MainAuthController {
     private long lastPlayerLaunchTimeMs = 0L;
 
     public MainAuthController(Context context, DatabaseManager databaseManager) {
-        this.context = context;
+        this.appContext = context.getApplicationContext();
+        this.activityRef = (context instanceof AppCompatActivity)
+                ? new WeakReference<>((AppCompatActivity) context)
+                : new WeakReference<>(null);
         this.databaseManager = databaseManager;
     }
 
+    private void executeSafely(Runnable task) {
+        if (task == null || executor.isShutdown()) return;
+        try {
+            executor.execute(task);
+        } catch (RejectedExecutionException ignored) {
+        }
+    }
+
     public void updateTokensOnStartup() {
-        executor.execute(() -> {
+        executeSafely(() -> {
             try {
                 boolean hasToken = databaseManager.hasToken();
                 Log.d("MainAuthController", "Has token in DB: " + hasToken);
@@ -78,13 +92,7 @@ public class MainAuthController {
         if (webView != null) {
             webView.evaluateJavascript(
                 "localStorage.getItem('auth')",
-                value -> {
-                    if (context instanceof AppCompatActivity) {
-                        ((AppCompatActivity) context).runOnUiThread(() -> processAuthValue(value, callback));
-                    } else {
-                        processAuthValue(value, callback);
-                    }
-                }
+                value -> runOnUiIfNeeded(() -> processAuthValue(value, callback))
             );
         } else {
             Log.d("MainAuthController", "WebView не готов");
@@ -143,9 +151,10 @@ public class MainAuthController {
 
         // Быстрый путь (0 мс): если токен уже есть в кэше памяти/БД, открываем плеер мгновенно,
         // а синхронизацию localStorage выполняем параллельно в фоне.
+        Context launchContext = resolveLaunchContext();
         TokenEntity cached = databaseManager.getToken();
         if (cached != null && cached.getAccessToken() != null && !cached.getAccessToken().isEmpty()) {
-            VideoPlayerActivity.startFromAnimePage(context, resolvedUrl);
+            VideoPlayerActivity.startFromAnimePage(launchContext, resolvedUrl);
             if (webView != null) {
                 getAuthFromLocalStorage(webView, null);
             }
@@ -157,7 +166,10 @@ public class MainAuthController {
         final AtomicBoolean launched = new AtomicBoolean(false);
         final Runnable launchOnce = () -> {
             if (launched.compareAndSet(false, true)) {
-                VideoPlayerActivity.startFromAnimePage(context, resolvedUrl);
+                Context ctx = resolveLaunchContext();
+                if (ctx != null) {
+                    VideoPlayerActivity.startFromAnimePage(ctx, resolvedUrl);
+                }
             }
         };
 
@@ -166,6 +178,14 @@ public class MainAuthController {
             mainHandler.removeCallbacks(launchOnce);
             launchOnce.run();
         });
+    }
+
+    private Context resolveLaunchContext() {
+        AppCompatActivity activity = activityRef.get();
+        if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
+            return activity;
+        }
+        return appContext;
     }
 
     public void saveTokensToDatabase(TokenResponse tokenResponse, String rawAuthJson, Runnable callback) {
@@ -191,8 +211,11 @@ public class MainAuthController {
 
         final String finalUserId = userId;
         final String finalUsername = username;
+        final String normalizedAuthJson = (rawAuthJson != null && !rawAuthJson.trim().isEmpty() && !"null".equals(rawAuthJson.trim()))
+                ? rawAuthJson.trim()
+                : null;
 
-        executor.execute(() -> {
+        executeSafely(() -> {
             try {
                 TokenEntity existing = databaseManager.getToken();
                 long timestamp = System.currentTimeMillis();
@@ -209,6 +232,9 @@ public class MainAuthController {
                     if (finalUsername != null) {
                         existing.setUsername(finalUsername);
                     }
+                    if (normalizedAuthJson != null) {
+                        existing.setAuthJson(normalizedAuthJson);
+                    }
                     databaseManager.saveToken(existing);
                     Log.d("MainAuthController", "Updated existing token in database. UserId: " + existing.getUserId() + ", Username: " + existing.getUsername());
                 } else {
@@ -221,6 +247,9 @@ public class MainAuthController {
                             finalUserId,
                             finalUsername
                     );
+                    if (normalizedAuthJson != null) {
+                        newToken.setAuthJson(normalizedAuthJson);
+                    }
                     databaseManager.saveToken(newToken);
                     Log.d("MainAuthController", "Saved new token in database. UserId: " + finalUserId + ", Username: " + finalUsername);
                 }
@@ -236,7 +265,7 @@ public class MainAuthController {
 
     public void clearAuthToken() {
         Log.d("MainAuthController", "Clearing auth token and user ID from database");
-        executor.execute(() -> {
+        executeSafely(() -> {
             try {
                 databaseManager.deleteToken();
                 Log.d("MainAuthController", "Token and user ID successfully deleted from database");
@@ -253,7 +282,7 @@ public class MainAuthController {
         }
 
         Log.d("MainAuthController", "Processing intercepted OAuth token response");
-        executor.execute(() -> {
+        executeSafely(() -> {
             try {
                 JsonObject json = ApiClientCore.getSharedGson().fromJson(jsonString, JsonObject.class);
                 if (json == null || !json.has("access_token") || json.get("access_token").isJsonNull()) {
@@ -316,7 +345,7 @@ public class MainAuthController {
         }
 
         Log.d("MainAuthController", "Processing intercepted Auth me response");
-        executor.execute(() -> {
+        executeSafely(() -> {
             try {
                 JsonObject json = ApiClientCore.getSharedGson().fromJson(jsonString, JsonObject.class);
                 if (json == null || !json.has("data") || json.get("data").isJsonNull()) {
@@ -366,15 +395,23 @@ public class MainAuthController {
 
     private void runOnUiIfNeeded(Runnable runnable) {
         if (runnable == null) return;
-        if (context instanceof AppCompatActivity) {
-            ((AppCompatActivity) context).runOnUiThread(runnable);
+        AppCompatActivity activity = activityRef.get();
+        if (activity != null) {
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                return;
+            }
+            activity.runOnUiThread(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                    runnable.run();
+                }
+            });
         } else {
-            runnable.run();
+            mainHandler.post(runnable);
         }
     }
 
     public void shutdown() {
         mainHandler.removeCallbacksAndMessages(null);
-        executor.shutdown();
+        executor.shutdownNow();
     }
 }

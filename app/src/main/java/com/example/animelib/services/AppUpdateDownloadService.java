@@ -11,6 +11,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
@@ -29,13 +31,18 @@ import com.example.animelib.R;
 import com.example.animelib.UpdateActivity;
 import com.example.animelib.api.ApiClientCore;
 import com.example.animelib.models.UpdateInfo;
+import com.example.animelib.util.UpdateManager;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -80,6 +87,7 @@ public class AppUpdateDownloadService extends Service {
     private static final String KEY_APK_EXPECTED_SIZE = "apk_expected_size";
     private static final String KEY_APK_ACTUAL_SIZE = "apk_actual_size";
     private static final String KEY_APK_IS_BETA = "apk_is_beta";
+    private static final String KEY_APK_SHA256 = "apk_sha256";
     private static final String KEY_APP_LAST_UPDATE_TIME = "app_last_update_time";
 
     public enum State {
@@ -136,6 +144,24 @@ public class AppUpdateDownloadService extends Service {
     private static final List<DownloadStateListener> listeners = new CopyOnWriteArrayList<>();
     private static final Object stateLock = new Object();
     private static final AtomicInteger generationCounter = new AtomicInteger(0);
+    private static final java.util.concurrent.ExecutorService downloadWorkerExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "app-update-download-worker");
+                t.setDaemon(true);
+                return t;
+            });
+
+    private static final class CachedApkValidation {
+        final String key;
+        final boolean valid;
+
+        CachedApkValidation(String key, boolean valid) {
+            this.key = key;
+            this.valid = valid;
+        }
+    }
+
+    private static volatile CachedApkValidation lastApkValidation = null;
 
     @NonNull
     private static volatile DownloadSnapshot currentSnapshot = new DownloadSnapshot(
@@ -294,7 +320,15 @@ public class AppUpdateDownloadService extends Service {
             }
         }
 
-        if (!isValidApkFile(appContext, file)) {
+        String savedSha256 = UpdateManager.normalizeSha256Digest(prefs.getString(KEY_APK_SHA256, null));
+        if (targetInfo != null) {
+            String targetSha256 = UpdateManager.normalizeSha256Digest(targetInfo.getApkSha256());
+            if (targetSha256 != null && (savedSha256 == null || !targetSha256.equalsIgnoreCase(savedSha256))) {
+                return null;
+            }
+        }
+
+        if (!isValidApkFile(appContext, file, savedSha256)) {
             try {
                 file.delete();
             } catch (Exception ignored) {}
@@ -325,13 +359,17 @@ public class AppUpdateDownloadService extends Service {
         String apkUrl = prefs.getString(KEY_APK_URL, "");
         long apkSize = prefs.getLong(KEY_APK_EXPECTED_SIZE, file.length());
         boolean isBeta = prefs.getBoolean(KEY_APK_IS_BETA, false);
+        String sha256 = UpdateManager.normalizeSha256Digest(prefs.getString(KEY_APK_SHA256, null));
         if (tag.isEmpty() && apkUrl.isEmpty()) {
             return null;
         }
-        return new UpdateInfo(tag, releaseName, changelog, publishedAt, htmlUrl, apkUrl, apkSize, isBeta);
+        UpdateInfo info = new UpdateInfo(tag, releaseName, changelog, publishedAt, htmlUrl, apkUrl, apkSize, isBeta);
+        info.setApkSha256(sha256);
+        return info;
     }
 
     public static void clearDownloadedApkRecord(@NonNull Context context) {
+        lastApkValidation = null;
         context.getApplicationContext()
                 .getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .edit()
@@ -341,7 +379,9 @@ public class AppUpdateDownloadService extends Service {
 
     private static void saveDownloadedApkRecord(@NonNull Context context,
                                                 @NonNull UpdateInfo info,
-                                                @NonNull File apkFile) {
+                                                @NonNull File apkFile,
+                                                @Nullable String computedSha256) {
+        String normalizedHash = UpdateManager.normalizeSha256Digest(computedSha256);
         context.getApplicationContext()
                 .getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .edit()
@@ -355,6 +395,7 @@ public class AppUpdateDownloadService extends Service {
                 .putLong(KEY_APK_EXPECTED_SIZE, info.getApkSize())
                 .putLong(KEY_APK_ACTUAL_SIZE, apkFile.length())
                 .putBoolean(KEY_APK_IS_BETA, info.isBeta())
+                .putString(KEY_APK_SHA256, normalizedHash != null ? normalizedHash : "")
                 .putLong(KEY_APP_LAST_UPDATE_TIME, getCurrentAppLastUpdateTime(context))
                 .apply();
     }
@@ -368,15 +409,175 @@ public class AppUpdateDownloadService extends Service {
         }
     }
 
-    private static boolean isValidApkFile(@NonNull Context context, @NonNull File apkFile) {
+    /**
+     * Финальная проверка целостности, packageName, сертификата подписи и SHA-256 перед запуском установщика.
+     */
+    public static boolean verifyApkBeforeInstall(@NonNull Context context, @NonNull File apkFile) {
+        Context appContext = context.getApplicationContext();
+        SharedPreferences prefs = appContext.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String savedPath = prefs.getString(KEY_APK_PATH, null);
+        String savedSha256 = UpdateManager.normalizeSha256Digest(prefs.getString(KEY_APK_SHA256, null));
+        try {
+            String apkCanonical = apkFile.getCanonicalPath();
+            if (savedPath != null && !savedPath.isEmpty()) {
+                String savedCanonical = new File(savedPath).getCanonicalPath();
+                if (!apkCanonical.equals(savedCanonical)) {
+                    Log.w(TAG, "APK path mismatch before install");
+                    return false;
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to resolve canonical APK path", e);
+            return false;
+        }
+        return isValidApkFile(appContext, apkFile, savedSha256);
+    }
+
+    private static boolean isValidApkFile(@NonNull Context context,
+                                          @NonNull File apkFile,
+                                          @Nullable String expectedSha256) {
+        return isValidApkFile(context, apkFile, expectedSha256, true);
+    }
+
+    private static boolean isValidApkFile(@NonNull Context context,
+                                          @NonNull File apkFile,
+                                          @Nullable String expectedSha256,
+                                          boolean allowCache) {
+        if (!apkFile.exists() || !apkFile.isFile() || apkFile.length() <= 0L) {
+            return false;
+        }
+        String normalizedExpected = UpdateManager.normalizeSha256Digest(expectedSha256);
+        String cacheKey = apkFile.getAbsolutePath() + "|" + apkFile.length() + "|"
+                + apkFile.lastModified() + "|" + (normalizedExpected != null ? normalizedExpected : "");
+        if (allowCache) {
+            CachedApkValidation cached = lastApkValidation;
+            if (cached != null && cacheKey.equals(cached.key)) {
+                return cached.valid;
+            }
+        }
         try {
             PackageManager pm = context.getPackageManager();
-            PackageInfo info = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
-            return info != null && info.packageName != null;
+            String ownPackageName = context.getPackageName();
+            if (pm == null || ownPackageName == null || ownPackageName.isEmpty()) {
+                return false;
+            }
+
+            int sigFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? PackageManager.GET_SIGNING_CERTIFICATES
+                    : PackageManager.GET_SIGNATURES;
+
+            PackageInfo archiveInfo = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), sigFlags);
+            if (archiveInfo == null || !ownPackageName.equals(archiveInfo.packageName)) {
+                Log.w(TAG, "APK packageName mismatch: expected=" + ownPackageName
+                        + ", actual=" + (archiveInfo != null ? archiveInfo.packageName : "null"));
+                lastApkValidation = new CachedApkValidation(cacheKey, false);
+                return false;
+            }
+
+            PackageInfo installedInfo = pm.getPackageInfo(ownPackageName, sigFlags);
+            Set<String> installedCertDigests = extractSigningCertificateDigests(installedInfo);
+            Set<String> archiveCertDigests = extractSigningCertificateDigests(archiveInfo);
+
+            if (installedCertDigests.isEmpty() || archiveCertDigests.isEmpty()
+                    || !installedCertDigests.equals(archiveCertDigests)) {
+                Log.w(TAG, "APK signing certificate mismatch for " + apkFile.getName());
+                lastApkValidation = new CachedApkValidation(cacheKey, false);
+                return false;
+            }
+
+            if (normalizedExpected != null) {
+                String actualSha256 = computeFileSha256(apkFile);
+                if (actualSha256 == null || !normalizedExpected.equalsIgnoreCase(actualSha256)) {
+                    Log.w(TAG, "APK SHA-256 mismatch for " + apkFile.getName());
+                    lastApkValidation = new CachedApkValidation(cacheKey, false);
+                    return false;
+                }
+            }
+
+            lastApkValidation = new CachedApkValidation(cacheKey, true);
+            return true;
         } catch (Exception e) {
             Log.w(TAG, "APK validation failed for " + apkFile.getName(), e);
             return false;
         }
+    }
+
+    @NonNull
+    @SuppressWarnings("deprecation")
+    private static Set<String> extractSigningCertificateDigests(@Nullable PackageInfo info) {
+        Set<String> digests = new HashSet<>();
+        if (info == null) {
+            return digests;
+        }
+        Signature[] signatures = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            SigningInfo signingInfo = info.signingInfo;
+            if (signingInfo != null) {
+                if (signingInfo.hasMultipleSigners()) {
+                    signatures = signingInfo.getApkContentsSigners();
+                } else {
+                    signatures = signingInfo.getSigningCertificateHistory();
+                    // Для одиночной подписи берем последний (актуальный) сертификат в истории
+                    if (signatures != null && signatures.length > 1) {
+                        signatures = new Signature[]{signatures[signatures.length - 1]};
+                    }
+                }
+            }
+        } else {
+            signatures = info.signatures;
+        }
+        if (signatures == null) {
+            return digests;
+        }
+        for (Signature sig : signatures) {
+            if (sig == null) continue;
+            String digest = sha256Hex(sig.toByteArray());
+            if (digest != null) {
+                digests.add(digest);
+            }
+        }
+        return digests;
+    }
+
+    @Nullable
+    private static String computeFileSha256(@NonNull File file) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[16384];
+            try (InputStream is = new FileInputStream(file)) {
+                int read;
+                while ((read = is.read(buffer)) != -1) {
+                    digest.update(buffer, 0, read);
+                }
+            }
+            return bytesToHex(digest.digest());
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to compute SHA-256 for " + file.getName(), e);
+            return null;
+        }
+    }
+
+    @Nullable
+    private static String sha256Hex(@Nullable byte[] data) {
+        if (data == null || data.length == 0) return null;
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return bytesToHex(digest.digest(data));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @NonNull
+    private static String bytesToHex(@NonNull byte[] bytes) {
+        char[] hexChars = new char[bytes.length * 2];
+        final char[] digits = "0123456789abcdef".toCharArray();
+        for (int i = 0; i < bytes.length; i++) {
+            int v = bytes[i] & 0xFF;
+            hexChars[i * 2] = digits[v >>> 4];
+            hexChars[i * 2 + 1] = digits[v & 0x0F];
+        }
+        return new String(hexChars);
     }
 
     private static void publishSnapshot(@NonNull DownloadSnapshot snapshot) {
@@ -406,7 +607,8 @@ public class AppUpdateDownloadService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) {
-            stopSelf();
+            startMinimalForegroundForQuickStop();
+            stopForegroundAndSelf();
             return START_NOT_STICKY;
         }
 
@@ -425,13 +627,33 @@ public class AppUpdateDownloadService extends Service {
             }
             boolean forceRedownload = intent.getBooleanExtra(EXTRA_FORCE_REDOWNLOAD, false);
             if (info == null || info.getApkUrl() == null || info.getApkUrl().isEmpty()) {
-                stopSelf();
+                // Сервис запускается через startForegroundService — обязаны вызвать startForeground до stopSelf
+                startMinimalForegroundForQuickStop();
+                stopForegroundAndSelf();
                 return START_NOT_STICKY;
             }
             startDownloadInternal(info, forceRedownload);
+            return START_NOT_STICKY;
         }
 
+        if (!isDownloadActive()) {
+            startMinimalForegroundForQuickStop();
+            stopForegroundAndSelf();
+        }
         return START_NOT_STICKY;
+    }
+
+    private void startMinimalForegroundForQuickStop() {
+        try {
+            Notification notif = new NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle("Обновление AnimeLib")
+                    .setContentText("Проверка состояния загрузки...")
+                    .setPriority(NotificationCompat.PRIORITY_LOW)
+                    .setSilent(true)
+                    .build();
+            startForegroundCompat(PROGRESS_NOTIFICATION_ID, notif);
+        } catch (Exception ignored) {}
     }
 
     private void handleCancelRequest() {
@@ -462,28 +684,8 @@ public class AppUpdateDownloadService extends Service {
     }
 
     private void startDownloadInternal(@NonNull UpdateInfo targetInfo, boolean forceRedownload) {
-        // Если уже скачан валидный файл и не требуется принудительная перезагрузка — сразу завершаем
-        if (!forceRedownload) {
-            File existing = getReadyDownloadedApk(this, targetInfo);
-            if (existing != null) {
-                startForegroundCompat(PROGRESS_NOTIFICATION_ID, buildProgressNotification(targetInfo, 100, existing.length(), existing.length(), false));
-                publishSnapshot(new DownloadSnapshot(
-                        State.COMPLETED,
-                        targetInfo,
-                        100,
-                        existing.length(),
-                        existing.length(),
-                        existing.getAbsolutePath(),
-                        null,
-                        true
-                ));
-                showCompletedNotification(targetInfo);
-                stopForegroundAndSelf();
-                return;
-            }
-        }
-
-        // Отменяем предыдущую загрузку, если шла
+        // Отменяем предыдущую загрузку, если шла; последовательный downloadWorkerExecutor
+        // гарантирует, что старый поток закроет все файлы до старта нового и cleanupOldUpdateFiles()
         Call prevCall = activeCall;
         if (prevCall != null) {
             try {
@@ -515,9 +717,41 @@ public class AppUpdateDownloadService extends Service {
                 State.CONNECTING, targetInfo, 0, 0L, targetInfo.getApkSize(), null, null, false
         ));
 
-        Thread worker = new Thread(() -> runDownloadWorker(targetInfo, myGeneration), "app-update-download-" + myGeneration);
-        activeDownloadThread = worker;
-        worker.start();
+        downloadWorkerExecutor.execute(() -> {
+            activeDownloadThread = Thread.currentThread();
+            try {
+                if (isStaleOrCancelled(myGeneration)) {
+                    return;
+                }
+                // Проверяем готовый APK в фоновом потоке, чтобы не блокировать Main Thread парсингом APK/SHA-256
+                if (!forceRedownload) {
+                    File existing = getReadyDownloadedApk(this, targetInfo);
+                    if (existing != null) {
+                        if (isStaleOrCancelled(myGeneration)) {
+                            return;
+                        }
+                        publishSnapshot(new DownloadSnapshot(
+                                State.COMPLETED,
+                                targetInfo,
+                                100,
+                                existing.length(),
+                                existing.length(),
+                                existing.getAbsolutePath(),
+                                null,
+                                true
+                        ));
+                        showCompletedNotification(targetInfo);
+                        stopForegroundAndSelf();
+                        return;
+                    }
+                }
+                runDownloadWorker(targetInfo, myGeneration);
+            } finally {
+                if (generationCounter.get() == myGeneration) {
+                    activeDownloadThread = null;
+                }
+            }
+        });
     }
 
     private void runDownloadWorker(@NonNull UpdateInfo targetInfo, int myGeneration) {
@@ -551,12 +785,17 @@ public class AppUpdateDownloadService extends Service {
                 finalFile.delete();
             }
 
+            if (!UpdateManager.isTrustedApkDownloadUrl(targetInfo.getApkUrl())) {
+                failDownload(targetInfo, myGeneration, "Недоверенный источник обновления");
+                return;
+            }
+
             OkHttpClient client = ApiClientCore.getSharedHttpClient()
                     .newBuilder()
                     .connectTimeout(25, TimeUnit.SECONDS)
                     .readTimeout(60, TimeUnit.SECONDS)
                     .followRedirects(true)
-                    .followSslRedirects(true)
+                    .followSslRedirects(false)
                     .build();
 
             Request request = new Request.Builder()
@@ -582,6 +821,21 @@ public class AppUpdateDownloadService extends Service {
                     return;
                 }
 
+                if (!UpdateManager.isTrustedApkRedirectUrl(response.request().url())) {
+                    Log.w(TAG, "Blocked untrusted APK redirect host: " + response.request().url());
+                    failDownload(targetInfo, myGeneration, "Недоверенный адрес загрузки обновления");
+                    return;
+                }
+
+                String contentType = response.header("Content-Type", "");
+                if (contentType != null) {
+                    String lowerCt = contentType.toLowerCase(Locale.ROOT);
+                    if (lowerCt.startsWith("text/html") || lowerCt.startsWith("text/plain")) {
+                        failDownload(targetInfo, myGeneration, "Сервер вернул некорректный файл вместо APK");
+                        return;
+                    }
+                }
+
                 ResponseBody body = response.body();
                 if (body == null) {
                     failDownload(targetInfo, myGeneration, "Пустой ответ от сервера");
@@ -598,6 +852,7 @@ public class AppUpdateDownloadService extends Service {
                 ));
                 updateProgressNotification(targetInfo, 0, 0L, contentLength, contentLength <= 0L);
 
+                MessageDigest sha256Digest = MessageDigest.getInstance("SHA-256");
                 byte[] buffer = new byte[16384];
                 long bytesReadTotal = 0L;
                 int read;
@@ -611,6 +866,7 @@ public class AppUpdateDownloadService extends Service {
                             return;
                         }
                         outputStream.write(buffer, 0, read);
+                        sha256Digest.update(buffer, 0, read);
                         bytesReadTotal += read;
 
                         long now = System.currentTimeMillis();
@@ -643,18 +899,26 @@ public class AppUpdateDownloadService extends Service {
                     return;
                 }
 
+                String computedSha256 = bytesToHex(sha256Digest.digest());
+                String expectedSha256 = UpdateManager.normalizeSha256Digest(targetInfo.getApkSha256());
+                if (expectedSha256 != null && !expectedSha256.equalsIgnoreCase(computedSha256)) {
+                    Log.w(TAG, "Downloaded APK SHA-256 mismatch");
+                    failDownload(targetInfo, myGeneration, "Контрольная сумма APK не совпадает");
+                    return;
+                }
+
                 if (!partFile.renameTo(finalFile)) {
                     failDownload(targetInfo, myGeneration, "Ошибка сохранения файла обновления");
                     return;
                 }
 
-                if (!isValidApkFile(this, finalFile)) {
-                    failDownload(targetInfo, myGeneration, "Загруженный APK повреждён");
+                if (!isValidApkFile(this, finalFile, null)) {
+                    failDownload(targetInfo, myGeneration, "Подпись или пакет APK не прошли проверку");
                     return;
                 }
 
                 completedSuccessfully = true;
-                saveDownloadedApkRecord(this, targetInfo, finalFile);
+                saveDownloadedApkRecord(this, targetInfo, finalFile, computedSha256);
 
                 publishSnapshot(new DownloadSnapshot(
                         State.COMPLETED,
@@ -713,14 +977,19 @@ public class AppUpdateDownloadService extends Service {
 
     @Nullable
     private File resolveUpdateDirectory() {
-        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (dir != null) {
-            return dir;
-        }
+        // Храним загруженные APK в приватном внутреннем хранилище приложения для защиты от подмены другими приложениями
         return new File(getFilesDir(), "updates");
     }
 
     private void cleanupOldUpdateFiles(@NonNull File dir) {
+        deleteUpdateFilesInDir(dir);
+        File legacyExternalDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (legacyExternalDir != null && !legacyExternalDir.equals(dir)) {
+            deleteUpdateFilesInDir(legacyExternalDir);
+        }
+    }
+
+    private void deleteUpdateFilesInDir(@NonNull File dir) {
         File[] files = dir.listFiles();
         if (files == null) return;
         for (File f : files) {

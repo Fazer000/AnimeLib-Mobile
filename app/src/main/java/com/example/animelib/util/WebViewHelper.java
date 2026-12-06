@@ -93,40 +93,114 @@ public final class WebViewHelper {
         webView.addJavascriptInterface(new CookieBridge(), "CookieManager");
     }
 
+    private static final java.util.regex.Pattern ANDROID_PACKAGE_PATTERN =
+            java.util.regex.Pattern.compile("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$");
+
+    private static final int DANGEROUS_INTENT_FLAGS =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
+
     public static boolean isExternalScheme(String url) {
         if (url == null) {
             return false;
         }
-        return url.startsWith("intent://")
-                || url.startsWith("tel:")
-                || url.startsWith("mailto:")
-                || url.startsWith("sms:")
-                || url.startsWith("market:");
+        String lower = url.trim().toLowerCase(java.util.Locale.ROOT);
+        return lower.startsWith("intent://")
+                || lower.startsWith("tel:")
+                || lower.startsWith("mailto:")
+                || lower.startsWith("sms:")
+                || lower.startsWith("market:");
     }
 
     public static void handleExternalUrl(Context context, String url) {
         if (context == null || url == null) {
             return;
         }
-        if (url.startsWith("intent://")) {
+        String trimmedUrl = url.trim();
+        String lowerUrl = trimmedUrl.toLowerCase(java.util.Locale.ROOT);
+        if (lowerUrl.startsWith("intent://")) {
             try {
-                Intent intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                Intent intent = Intent.parseUri(trimmedUrl, Intent.URI_INTENT_SCHEME);
+                if (intent == null) {
+                    CustomToast.showWarning(context, "Ошибка обработки ссылки");
+                    return;
+                }
+
+                // Читаем browser_fallback_url и package до очистки extras и компонентов
+                String fallbackUrl = null;
+                try {
+                    fallbackUrl = intent.getStringExtra("browser_fallback_url");
+                } catch (Exception ignored) {
+                }
+                String targetPackage = intent.getPackage();
+
+                // Жёсткая санитизация intent:// для защиты от запуска внутренних компонентов и подмены extras/флагов
+                intent.setComponent(null);
+                intent.setSelector(null);
+                intent.replaceExtras((android.os.Bundle) null);
+                intent.setFlags(intent.getFlags() & ~DANGEROUS_INTENT_FLAGS);
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+
+                String action = intent.getAction();
+                if (action == null || action.isEmpty()) {
+                    intent.setAction(Intent.ACTION_VIEW);
+                } else if (!Intent.ACTION_VIEW.equals(action)) {
+                    Log.w(TAG, "Blocked intent:// with non-VIEW action: " + action);
+                    if (!tryOpenHttpFallback(context, fallbackUrl)) {
+                        CustomToast.showWarning(context, "Небезопасная ссылка заблокирована");
+                    }
+                    return;
+                }
+
+                Uri dataUri = intent.getData();
+                if (dataUri != null) {
+                    String dataScheme = dataUri.getScheme() != null
+                            ? dataUri.getScheme().toLowerCase(java.util.Locale.ROOT)
+                            : "";
+                    if ("file".equals(dataScheme) || "content".equals(dataScheme) || "javascript".equals(dataScheme)) {
+                        Log.w(TAG, "Blocked intent:// with unsafe data scheme: " + dataScheme);
+                        if (!tryOpenHttpFallback(context, fallbackUrl)) {
+                            CustomToast.showWarning(context, "Небезопасная ссылка заблокирована");
+                        }
+                        return;
+                    }
+                }
+
+                String ownPackage = context.getPackageName();
+                if (ownPackage != null && ownPackage.equals(targetPackage)) {
+                    Log.w(TAG, "Blocked intent:// targeting own package");
+                    CustomToast.showWarning(context, "Небезопасная ссылка заблокирована");
+                    return;
+                }
+
+                android.content.pm.PackageManager pm = context.getPackageManager();
+                if (pm != null && ownPackage != null) {
+                    android.content.pm.ResolveInfo resolved =
+                            pm.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+                    if (resolved != null && resolved.activityInfo != null
+                            && ownPackage.equals(resolved.activityInfo.packageName)) {
+                        Log.w(TAG, "Blocked intent:// resolving to own internal component");
+                        CustomToast.showWarning(context, "Небезопасная ссылка заблокирована");
+                        return;
+                    }
+                }
+
                 try {
                     context.startActivity(intent);
                 } catch (android.content.ActivityNotFoundException e) {
-                    String fallbackUrl = intent.getStringExtra("browser_fallback_url");
-                    if (fallbackUrl != null) {
-                        try {
-                            context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)));
-                            return;
-                        } catch (Exception ex) {
-                            Log.e(TAG, "Failed to open fallback URL", ex);
-                        }
+                    if (tryOpenHttpFallback(context, fallbackUrl)) {
+                        return;
                     }
-                    String packageName = intent.getPackage();
-                    if (packageName != null) {
+                    if (targetPackage != null
+                            && ANDROID_PACKAGE_PATTERN.matcher(targetPackage).matches()
+                            && (ownPackage == null || !ownPackage.equals(targetPackage))) {
                         try {
-                            context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + packageName)));
+                            Intent marketIntent = new Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("market://details?id=" + Uri.encode(targetPackage)));
+                            marketIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+                            context.startActivity(marketIntent);
                             return;
                         } catch (Exception ex) {
                             Log.e(TAG, "Failed to open Play Market", ex);
@@ -135,17 +209,40 @@ public final class WebViewHelper {
                     CustomToast.showWarning(context, "Не удалось открыть приложение");
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Error parsing intent URL: " + url, e);
+                Log.e(TAG, "Error parsing intent URL: " + trimmedUrl, e);
                 CustomToast.showWarning(context, "Ошибка обработки ссылки");
             }
             return;
         }
 
         try {
-            context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(trimmedUrl));
+            viewIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+            context.startActivity(viewIntent);
         } catch (Exception e) {
-            Log.e(TAG, "Error handling special scheme: " + url, e);
+            Log.e(TAG, "Error handling special scheme: " + trimmedUrl, e);
             CustomToast.showWarning(context, "Не удалось открыть ссылку");
+        }
+    }
+
+    private static boolean tryOpenHttpFallback(Context context, String fallbackUrl) {
+        if (context == null || fallbackUrl == null) {
+            return false;
+        }
+        String trimmed = fallbackUrl.trim();
+        Uri parsed = Uri.parse(trimmed);
+        String scheme = parsed.getScheme() != null ? parsed.getScheme().toLowerCase(java.util.Locale.ROOT) : "";
+        if (!"http".equals(scheme) && !"https".equals(scheme)) {
+            return false;
+        }
+        try {
+            Intent fallbackIntent = new Intent(Intent.ACTION_VIEW, parsed);
+            fallbackIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+            context.startActivity(fallbackIntent);
+            return true;
+        } catch (Exception ex) {
+            Log.e(TAG, "Failed to open fallback URL", ex);
+            return false;
         }
     }
 

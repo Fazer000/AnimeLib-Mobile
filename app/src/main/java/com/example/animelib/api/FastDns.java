@@ -32,6 +32,7 @@ public final class FastDns implements Dns {
     public static final FastDns INSTANCE = new FastDns();
 
     private static final long DNS_CACHE_TTL_MS = 60_000L;
+    private static final long NEGATIVE_CACHE_TTL_MS = 10_000L;
     private static final int MAX_CACHE_ENTRIES = 128;
     private static final Pattern DOH_IPV4_DATA_PATTERN =
             Pattern.compile("\"type\"\\s*:\\s*1\\b[^}]*?\"data\"\\s*:\\s*\"((?:\\d{1,3}\\.){3}\\d{1,3})\"");
@@ -54,6 +55,8 @@ public final class FastDns implements Dns {
     private final SystemResolver systemResolver;
     private final boolean enableDohFallback;
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    private final Map<String, Long> negativeCache = new ConcurrentHashMap<>();
+    private volatile android.content.Context appContext;
 
     private FastDns() {
         this.systemResolver = Dns.SYSTEM::lookup;
@@ -63,6 +66,35 @@ public final class FastDns implements Dns {
     FastDns(SystemResolver systemResolver) {
         this.systemResolver = systemResolver;
         this.enableDohFallback = false;
+    }
+
+    public void attachContext(android.content.Context context) {
+        if (context != null) {
+            this.appContext = context.getApplicationContext();
+        }
+    }
+
+    private boolean isNetworkConnected() {
+        android.content.Context ctx = this.appContext;
+        if (ctx == null) {
+            return true;
+        }
+        try {
+            android.net.ConnectivityManager cm =
+                    (android.net.ConnectivityManager) ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                android.net.Network active = cm.getActiveNetwork();
+                if (active == null) return false;
+                android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+                return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            } else {
+                android.net.NetworkInfo info = cm.getActiveNetworkInfo();
+                return info != null && info.isConnected();
+            }
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     @Override
@@ -77,6 +109,11 @@ public final class FastDns implements Dns {
             return cached.addresses;
         }
 
+        Long negExpiresAt = negativeCache.get(hostname);
+        if (negExpiresAt != null && now < negExpiresAt) {
+            throw new UnknownHostException("Negative DNS cache hit for " + hostname);
+        }
+
         UnknownHostException primaryError = null;
         List<InetAddress> resolved = null;
         try {
@@ -85,17 +122,22 @@ public final class FastDns implements Dns {
             primaryError = e;
         }
 
-        if ((resolved == null || resolved.isEmpty()) && enableDohFallback) {
+        if ((resolved == null || resolved.isEmpty()) && enableDohFallback && isNetworkConnected()) {
             resolved = resolveViaDohFallback(hostname);
         }
 
         if (resolved == null || resolved.isEmpty()) {
+            if (negativeCache.size() >= MAX_CACHE_ENTRIES) {
+                negativeCache.clear();
+            }
+            negativeCache.put(hostname, System.currentTimeMillis() + NEGATIVE_CACHE_TTL_MS);
             if (primaryError != null) {
                 throw primaryError;
             }
             throw new UnknownHostException("Unable to resolve host " + hostname);
         }
 
+        negativeCache.remove(hostname);
         List<InetAddress> ordered = orderIpv4First(resolved);
         if (!ordered.isEmpty()) {
             if (cache.size() >= MAX_CACHE_ENTRIES) {
@@ -172,6 +214,7 @@ public final class FastDns implements Dns {
 
     public void clearCache() {
         cache.clear();
+        negativeCache.clear();
     }
 
     static List<InetAddress> orderIpv4First(List<InetAddress> input) {

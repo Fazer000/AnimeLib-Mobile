@@ -835,12 +835,11 @@ public class ApiClientCore {
             return handle;
         }
         boolean shouldStartCall = regResult.shouldStartCall;
-        final Call[] callHolder = new Call[1];
         handle.setDetachAction(() -> {
-            boolean noMoreListeners = cache.detachPendingNotifier(requestKey, guardedNotifier);
-            if (noMoreListeners && callHolder[0] != null) {
+            Call callToCancel = cache.detachPendingNotifierAndGetCall(requestKey, guardedNotifier);
+            if (callToCancel != null) {
                 try {
-                    callHolder[0].cancel();
+                    callToCancel.cancel();
                 } catch (Exception ignored) {}
             }
         });
@@ -850,8 +849,7 @@ public class ApiClientCore {
         }
 
         safeExecute(() -> {
-            if (handle.isCancelled()) {
-                cache.detachPendingNotifier(requestKey, guardedNotifier);
+            if (!cache.hasPendingNotifiers(requestKey)) {
                 return;
             }
             try {
@@ -862,11 +860,10 @@ public class ApiClientCore {
                 }
                 Request request = reqBuilder.build();
                 Call call = httpClient.newCall(request);
-                callHolder[0] = call;
-                handle.attachCall(call);
-                if (handle.isCancelled()) {
-                    call.cancel();
-                    cache.detachPendingNotifier(requestKey, guardedNotifier);
+                if (!cache.attachPendingCall(requestKey, call)) {
+                    try {
+                        call.cancel();
+                    } catch (Exception ignored) {}
                     return;
                 }
 
@@ -874,7 +871,7 @@ public class ApiClientCore {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException e) {
                         if (call.isCanceled()) {
-                            cache.detachPendingNotifier(requestKey, guardedNotifier);
+                            cache.dispatchError(requestKey, "Запрос отменён");
                             return;
                         }
                         cache.dispatchError(requestKey, networkErrorPrefix + e.getMessage());
@@ -884,13 +881,13 @@ public class ApiClientCore {
                     public void onResponse(@NonNull Call call, @NonNull Response response) {
                         try (response) {
                             if (call.isCanceled()) {
-                                cache.detachPendingNotifier(requestKey, guardedNotifier);
+                                cache.dispatchError(requestKey, "Запрос отменён");
                                 return;
                             }
                             if (response.isSuccessful() && response.body() != null) {
                                 String responseBody = response.body().string();
                                 if (call.isCanceled()) {
-                                    cache.detachPendingNotifier(requestKey, guardedNotifier);
+                                    cache.dispatchError(requestKey, "Запрос отменён");
                                     return;
                                 }
                                 T parsed = responseHandler.parseAndCache(responseBody);
@@ -910,7 +907,7 @@ public class ApiClientCore {
                             }
                         } catch (Exception ex) {
                             if (call.isCanceled()) {
-                                cache.detachPendingNotifier(requestKey, guardedNotifier);
+                                cache.dispatchError(requestKey, "Запрос отменён");
                                 return;
                             }
                             Log.e(TAG, "Error processing cached GET response for " + apiUrl, ex);

@@ -526,22 +526,28 @@ public class PlayerSubtitlesController {
 
         clearNativeAssState();
         final long gen = assLoadGeneration.incrementAndGet();
-        assLoadExecutor.execute(() -> {
-            try {
-                String content = readFileUtf8(file);
-                AssScript parsed = AssParser.parse(content);
-                if (!parsed.isEmpty()) {
-                    ASS_SCRIPT_CACHE.put(key, parsed);
-                }
-                mainHandler.post(() -> {
-                    if (assLoadGeneration.get() == gen) {
-                        applyParsedAssScript(key, parsed);
+        if (assLoadExecutor.isShutdown()) {
+            return;
+        }
+        try {
+            assLoadExecutor.execute(() -> {
+                try {
+                    String content = readFileUtf8(file);
+                    AssScript parsed = AssParser.parse(content);
+                    if (!parsed.isEmpty()) {
+                        ASS_SCRIPT_CACHE.put(key, parsed);
                     }
-                });
-            } catch (Exception e) {
-                Log.w(TAG, "Failed to parse local ASS subtitle file: " + file.getName(), e);
-            }
-        });
+                    mainHandler.post(() -> {
+                        if (assLoadGeneration.get() == gen) {
+                            applyParsedAssScript(key, parsed);
+                        }
+                    });
+                } catch (Exception e) {
+                    Log.w(TAG, "Failed to parse local ASS subtitle file: " + file.getName(), e);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
     }
 
     private void loadAssFromUrlAsync(@NonNull String url) {
@@ -559,11 +565,15 @@ public class PlayerSubtitlesController {
         clearNativeAssState();
         final long gen = assLoadGeneration.incrementAndGet();
         final ApiService apiService = callback.getApiService();
-        assLoadExecutor.execute(() -> {
-            try {
-                OkHttpClient client = (apiService != null && apiService.getHttpClient() != null)
-                        ? apiService.getHttpClient()
-                        : new OkHttpClient();
+        if (assLoadExecutor.isShutdown()) {
+            return;
+        }
+        try {
+            assLoadExecutor.execute(() -> {
+                try {
+                    OkHttpClient client = (apiService != null && apiService.getHttpClient() != null)
+                            ? apiService.getHttpClient()
+                            : com.example.animelib.api.ApiClientCore.getSharedHttpClient();
 
                 Request.Builder reqBuilder = new Request.Builder().url(url).get();
                 if (apiService != null) {
@@ -600,6 +610,8 @@ public class PlayerSubtitlesController {
                 Log.w(TAG, "Failed to fetch/parse online ASS subtitle: " + url, e);
             }
         });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
     }
 
     private void applyParsedAssScript(String sourceKey, @NonNull AssScript script) {

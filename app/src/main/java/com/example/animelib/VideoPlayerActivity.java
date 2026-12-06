@@ -85,7 +85,7 @@ import com.example.animelib.ui.sheets.settings.SettingsBottomSheet;
 import com.example.animelib.ui.views.RoundedCornerFrameLayout;
 import com.example.animelib.util.AutoQualityHelper;
 import com.example.animelib.util.CustomToast;
-import com.example.animelib.util.MediaCacheManager;
+import com.example.animelib.util.AnimelibCdnManager;
 import com.example.animelib.util.SkeletonHelper;
 import com.example.animelib.util.ThemeUtils;
 
@@ -360,7 +360,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
             playerUIBinder.playerView.setControllerAnimationEnabled(false);
         }
 
-        executor = Executors.newSingleThreadExecutor();
+        executor = Executors.newFixedThreadPool(3);
         playerApiController = new PlayerApiController(this);
         apiService = playerApiController.getApiService();
         databaseManager = DatabaseManager.getInstance(this);
@@ -374,7 +374,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
         loadAndApplyTheme();
         updateControllerAutoHide();
 
-        MediaCacheManager.warmUpAsync(this);
+        AnimelibCdnManager.prewarmCdnDnsAsync(null);
         if (playerSubtitlesController != null) {
             playerSubtitlesController.loadSettingsFromApi(apiService);
         }
@@ -924,6 +924,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
                     && !savedPrefs.getPreferredQuality().trim().isEmpty())
                     ? savedPrefs.getPreferredQuality()
                     : null;
+            if (loadedPrefQuality != null) {
+                applyLoadedPreferredQualityIfUnset(loadedPrefQuality);
+            }
             final boolean loaded4K = apiService.load4KSetting();
             final boolean loadedAmbientLight = apiService.loadAmbientLightSetting();
             if (playerAudioController != null) {
@@ -2206,11 +2209,17 @@ public class VideoPlayerActivity extends AppCompatActivity {
         if (backdropBlurManager != null) {
             backdropBlurManager.onResume();
         }
+        if (ambientLightManager != null && !isInPipMode()) {
+            ambientLightManager.onResume();
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        if (ambientLightManager != null) {
+            ambientLightManager.onPause();
+        }
         if (backdropBlurManager != null) {
             backdropBlurManager.onPause();
         }
@@ -2226,6 +2235,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
         ExoPlayer p = getActivePlayer();
         if (p != null) {
             wasPlayingBeforeBackground = p.getPlayWhenReady();
+            if (playerPipController != null) {
+                playerPipController.notePlayingStateBeforeBackground(wasPlayingBeforeBackground);
+            }
             if (!isInPipMode()) {
                 p.pause();
             }
@@ -2362,7 +2374,6 @@ public class VideoPlayerActivity extends AppCompatActivity {
         if (playerProgressController != null) {
             playerProgressController.autoSaveBookmark();
         }
-        super.onDestroy();
 
         if (playerNextEpisodeController != null) {
             playerNextEpisodeController.cleanup();
@@ -2411,13 +2422,17 @@ public class VideoPlayerActivity extends AppCompatActivity {
             playerPlaybackController = null;
         }
         if (executor != null && !executor.isShutdown()) {
-            executor.shutdown();
+            executor.shutdownNow();
         }
         if (playerApiController != null) {
             playerApiController.shutdown();
         }
         if (playerCommentsController != null) {
             playerCommentsController.cleanup();
+        }
+        if (episodesManager != null) {
+            episodesManager.cleanup();
+            episodesManager = null;
         }
         if (playersManager != null) {
             playersManager.cleanup();
@@ -2463,6 +2478,8 @@ public class VideoPlayerActivity extends AppCompatActivity {
             playerDialogsController.dismissAllDialogs();
             playerDialogsController = null;
         }
+
+        super.onDestroy();
     }
 
     // ---- Public API methods used by external managers / UI sheets ----

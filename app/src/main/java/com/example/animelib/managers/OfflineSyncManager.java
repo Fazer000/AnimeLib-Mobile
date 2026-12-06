@@ -420,6 +420,9 @@ public class OfflineSyncManager {
                 } while (pendingAsyncResync.get() && isNetworkAvailable(context));
             } finally {
                 isAsyncSyncing.set(false);
+                if (pendingAsyncResync.get() && isNetworkAvailable(context)) {
+                    syncPendingTasksNow();
+                }
             }
         });
     }

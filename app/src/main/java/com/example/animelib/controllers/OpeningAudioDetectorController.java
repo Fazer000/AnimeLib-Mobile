@@ -71,7 +71,7 @@ public class OpeningAudioDetectorController {
     private static final long LEARN_HARD_TIMEOUT_MS = 28_000L;
     private static final long SCAN_HARD_TIMEOUT_MS = 25_000L;
     private static final long REFINE_HARD_TIMEOUT_MS = 10_000L;
-    private static final long ATTACH_DEBOUNCE_DELAY_MS = 900L;
+    private static final long POST_FIRST_FRAME_SCAN_DELAY_MS = 1_500L;
     private static final long ERROR_TOAST_COOLDOWN_MS = 5_000L;
     private static final long FAILED_SCAN_COOLDOWN_MS = 25_000L;
     private static final int MAX_CONSECUTIVE_PROBE_FAILURES = 2;
@@ -297,7 +297,9 @@ public class OpeningAudioDetectorController {
 
     @NonNull
     private OkHttpClient createAnalysisHttpClient(@Nullable OkHttpClient baseClient) {
-        OkHttpClient source = baseClient != null ? baseClient : new OkHttpClient();
+        OkHttpClient source = baseClient != null
+                ? baseClient
+                : com.example.animelib.api.ApiClientCore.getSharedHttpClient();
         return source.newBuilder()
                 .connectTimeout(5, TimeUnit.SECONDS)
                 .readTimeout(7, TimeUnit.SECONDS)
@@ -403,8 +405,13 @@ public class OpeningAudioDetectorController {
                 + " extract=[" + extractStartSec + "s.." + extractEndSec + "s]"
                 + " candidates=" + sourceCandidates.size());
 
-        learnExecutor.execute(() -> {
-            try {
+        if (isCleanedUp || learnExecutor.isShutdown()) {
+            isLearnIndicatorActive = false;
+            return;
+        }
+        try {
+            learnExecutor.execute(() -> {
+                try {
                 if (isCleanedUp || myLearnGen != learnGeneration.get() || cancelSignal.isCancelled()) return;
                 ensureNegativeCacheMigrated();
 
@@ -535,6 +542,13 @@ public class OpeningAudioDetectorController {
                 }
             }
         });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            mainHandler.removeCallbacks(watchdog);
+            if (myLearnGen == learnGeneration.get()) {
+                isLearnIndicatorActive = false;
+                activeLearnSignal = null;
+            }
+        }
     }
 
     /**
@@ -583,13 +597,40 @@ public class OpeningAudioDetectorController {
         cancelActiveScan();
         lastScheduledScanKey = null;
 
-        // Небольшая задержка (900мс) защищает от серии быстрых реконнектов и не душит буфер старта видео
-        scheduleScanForActiveEpisode(ATTACH_DEBOUNCE_DELAY_MS);
+        // Пока видео ещё не показало первый кадр — проверяем только локальный кэш БД (0 байт сети),
+        // чтобы параллельные HTTP Range-запросы не отбирали полосу и слоты CDN у старта плеера AnimeLib.
+        checkCachedOpeningOnlyAsync(animeId, episodeId, scanGeneration.get());
+    }
+
+    private void checkCachedOpeningOnlyAsync(@Nullable String animeId, int episodeId, int expectedGen) {
+        if (isCleanedUp || scanExecutor.isShutdown() || animeId == null || episodeId <= 0 || host.isActivityFinishingOrDestroyed()) {
+            return;
+        }
+        try {
+            scanExecutor.execute(() -> {
+                if (isCleanedUp || expectedGen != scanGeneration.get() || host.isActivityFinishingOrDestroyed()) {
+                    return;
+                }
+                if (hasOfficialApiSegments()) {
+                    return;
+                }
+                try {
+                    String cacheKey = DetectedOpeningEntity.buildCacheKey(animeId, episodeId);
+                    DetectedOpeningEntity cached = dao.getDetectedOpening(cacheKey);
+                    if (cached != null && cached.isValidDetection()) {
+                        applyDetectedOpeningOnUi(expectedGen, cached.getFromSec(), cached.getToSec());
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "Error reading cached opening on attach", e);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
     }
 
     /**
-     * Страховочный вызов после рендера первого кадра: если на момент onEpisodeAttached URL ещё не был готов
-     * или скан ещё ждёт debounce, запускает поиск немедленно. Если поиск уже идёт — ничего не дублирует.
+     * Запускает сетевой поиск опенинга только после отрисовки первого кадра видео
+     * с короткой паузой, чтобы ExoPlayer спокойно набрал стартовый буфер без конкуренции за CDN.
      */
     public void onEpisodeFirstFrameRendered() {
         if (isCleanedUp || !isDetectionEnabled() || host.isActivityFinishingOrDestroyed()) return;
@@ -607,15 +648,10 @@ public class OpeningAudioDetectorController {
         if (key == null) return;
 
         if (pendingScanRunnable != null && key.equals(lastScheduledScanKey)) {
-            // Первый кадр уже отрисован — можно не ждать остаток debounce, запускаем сразу!
-            Runnable r = pendingScanRunnable;
-            pendingScanRunnable = null;
-            mainHandler.removeCallbacks(r);
-            r.run();
             return;
         }
 
-        scheduleScanForActiveEpisode(0L);
+        scheduleScanForActiveEpisode(POST_FIRST_FRAME_SCAN_DELAY_MS);
     }
 
     private void scheduleScanForActiveEpisode(long delayMs) {
@@ -691,8 +727,12 @@ public class OpeningAudioDetectorController {
         final long durationMs = host.getCurrentDurationMs();
         final int initialEpisodeDurationSec = durationMs > 0 ? (int) (durationMs / 1000L) : -1;
 
-        scanExecutor.execute(() -> {
-            if (isCleanedUp || gen != scanGeneration.get() || cancelSignal.isCancelled()) return;
+        if (isCleanedUp || scanExecutor.isShutdown()) {
+            return;
+        }
+        try {
+            scanExecutor.execute(() -> {
+                if (isCleanedUp || gen != scanGeneration.get() || cancelSignal.isCancelled()) return;
             ensureNegativeCacheMigrated();
 
             String cacheKey = DetectedOpeningEntity.buildCacheKey(animeId, episodeId);
@@ -975,6 +1015,8 @@ public class OpeningAudioDetectorController {
                 }
             }
         });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
     }
 
     private void reportScanFailureToast(@NonNull AudioPcmExtractor.FailureReason reason) {

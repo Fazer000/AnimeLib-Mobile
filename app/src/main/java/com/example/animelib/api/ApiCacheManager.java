@@ -37,9 +37,14 @@ public class ApiCacheManager {
      * Типизированное хранилище кэша + очередь ожидающих колбэков для одного типа запросов.
      */
     public static class RequestCache<K, V> {
+        private static final class PendingGroup<V> {
+            final List<CallbackNotifier<V>> listeners = new ArrayList<>(2);
+            okhttp3.Call activeCall;
+        }
+
         private final Object lock = new Object();
         private final Map<K, CachedEntry<V>> cache = new ConcurrentHashMap<>();
-        private final Map<K, List<CallbackNotifier<V>>> pending = new ConcurrentHashMap<>();
+        private final Map<K, PendingGroup<V>> pending = new ConcurrentHashMap<>();
         private final int maxEntries;
 
         public static final class GetOrRegisterResult<V> {
@@ -161,19 +166,44 @@ public class ApiCacheManager {
         }
 
         private boolean registerOrAttachLocked(K requestKey, CallbackNotifier<V> notifier) {
-            List<CallbackNotifier<V>> list = pending.get(requestKey);
-            if (list != null) {
+            PendingGroup<V> group = pending.get(requestKey);
+            if (group != null) {
                 if (notifier != null) {
-                    list.add(notifier);
+                    group.listeners.add(notifier);
                 }
                 return false;
             }
-            list = new ArrayList<>(2);
+            group = new PendingGroup<>();
             if (notifier != null) {
-                list.add(notifier);
+                group.listeners.add(notifier);
             }
-            pending.put(requestKey, list);
+            pending.put(requestKey, group);
             return true;
+        }
+
+        public boolean hasPendingNotifiers(K requestKey) {
+            if (requestKey == null) return false;
+            synchronized (lock) {
+                PendingGroup<V> group = pending.get(requestKey);
+                return group != null && !group.listeners.isEmpty();
+            }
+        }
+
+        /**
+         * Прикрепляет сетевой Call к активной группе ожидающих.
+         * Возвращает false, если все слушатели уже отписались (Call нужно немедленно отменить).
+         */
+        public boolean attachPendingCall(K requestKey, okhttp3.Call call) {
+            if (requestKey == null || call == null) return false;
+            synchronized (lock) {
+                PendingGroup<V> group = pending.get(requestKey);
+                if (group == null || group.listeners.isEmpty()) {
+                    pending.remove(requestKey);
+                    return false;
+                }
+                group.activeCall = call;
+                return true;
+            }
         }
 
         /**
@@ -181,28 +211,35 @@ public class ApiCacheManager {
          * @return true, если после удаления по ключу не осталось ни одного активного слушателя
          */
         public boolean detachPendingNotifier(K requestKey, CallbackNotifier<V> notifier) {
-            if (requestKey == null || notifier == null) return false;
+            return detachPendingNotifierAndGetCall(requestKey, notifier) != null || !hasPendingNotifiers(requestKey);
+        }
+
+        /**
+         * Удаляет отменённый колбэк и возвращает общий Call ТОЛЬКО если не осталось ни одного слушателя.
+         */
+        public okhttp3.Call detachPendingNotifierAndGetCall(K requestKey, CallbackNotifier<V> notifier) {
+            if (requestKey == null || notifier == null) return null;
             synchronized (lock) {
-                List<CallbackNotifier<V>> list = pending.get(requestKey);
-                if (list == null) {
-                    return true;
+                PendingGroup<V> group = pending.get(requestKey);
+                if (group == null) {
+                    return null;
                 }
-                list.remove(notifier);
-                if (list.isEmpty()) {
+                group.listeners.remove(notifier);
+                if (group.listeners.isEmpty()) {
                     pending.remove(requestKey);
-                    return true;
+                    return group.activeCall;
                 }
-                return false;
+                return null;
             }
         }
 
         public void dispatchSuccess(K requestKey, V result) {
-            List<CallbackNotifier<V>> callbacks;
+            PendingGroup<V> group;
             synchronized (lock) {
-                callbacks = pending.remove(requestKey);
+                group = pending.remove(requestKey);
             }
-            if (callbacks != null) {
-                for (CallbackNotifier<V> cb : callbacks) {
+            if (group != null) {
+                for (CallbackNotifier<V> cb : group.listeners) {
                     try {
                         cb.onSuccess(result);
                     } catch (Exception e) {
@@ -213,12 +250,12 @@ public class ApiCacheManager {
         }
 
         public void dispatchError(K requestKey, String error) {
-            List<CallbackNotifier<V>> callbacks;
+            PendingGroup<V> group;
             synchronized (lock) {
-                callbacks = pending.remove(requestKey);
+                group = pending.remove(requestKey);
             }
-            if (callbacks != null) {
-                for (CallbackNotifier<V> cb : callbacks) {
+            if (group != null) {
+                for (CallbackNotifier<V> cb : group.listeners) {
                     try {
                         cb.onError(error);
                     } catch (Exception e) {
@@ -239,5 +276,14 @@ public class ApiCacheManager {
     public static final RequestCache<String, com.example.animelib.models.CommentsResponse> COMMENTS = new RequestCache<>(128);
     public static final RequestCache<Long, List<com.example.animelib.models.CommentsResponse.CommentItem>> STICKY_COMMENTS = new RequestCache<>(128);
     public static final RequestCache<String, com.example.animelib.models.SearchResponse> SEARCH = new RequestCache<>(64);
-    public static final Map<Long, com.example.animelib.models.FranchiseResponse> FRANCHISE = new ConcurrentHashMap<>();
+    private static final int MAX_FRANCHISE_CACHE_ENTRIES = 128;
+    public static final Map<Long, com.example.animelib.models.FranchiseResponse> FRANCHISE =
+            java.util.Collections.synchronizedMap(
+                    new java.util.LinkedHashMap<Long, com.example.animelib.models.FranchiseResponse>(64, 0.75f, true) {
+                        @Override
+                        protected boolean removeEldestEntry(Map.Entry<Long, com.example.animelib.models.FranchiseResponse> eldest) {
+                            return size() > MAX_FRANCHISE_CACHE_ENTRIES;
+                        }
+                    }
+            );
 }

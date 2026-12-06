@@ -123,6 +123,7 @@ public class DownloadService extends Service {
     private static volatile int currentTaskPercent = 0;
     private static int batchCompletedCount = 0;
     private static int batchErrorCount = 0;
+    private static volatile DownloadService activeInstance = null;
 
     private DownloadsManager downloadsManager;
     private NotificationManager notificationManager;
@@ -261,6 +262,18 @@ public class DownloadService extends Service {
                 list.add(item);
             }
 
+            boolean anyTitleHasPending = false;
+            for (List<TaskProgressItem> items : grouped.values()) {
+                for (TaskProgressItem item : items) {
+                    if (item.status == TaskProgressItem.STATUS_WAITING
+                            || item.status == TaskProgressItem.STATUS_DOWNLOADING) {
+                        anyTitleHasPending = true;
+                        break;
+                    }
+                }
+                if (anyTitleHasPending) break;
+            }
+
             List<TitleQueueInfo> result = new ArrayList<>();
             int pos = 0;
             for (Map.Entry<String, List<TaskProgressItem>> entry : grouped.entrySet()) {
@@ -297,7 +310,7 @@ public class DownloadService extends Service {
                     }
                 }
 
-                if (!hasPending && result.size() < grouped.size() - 1) {
+                if (!hasPending && anyTitleHasPending) {
                     continue;
                 }
 
@@ -366,9 +379,14 @@ public class DownloadService extends Service {
      */
     public static void pause(Context context) {
         if (context == null || !running) return;
+        DownloadService instance = activeInstance;
+        if (instance != null) {
+            runOnMainThread(instance::handlePauseAction);
+            return;
+        }
         Intent intent = new Intent(context, DownloadService.class);
         intent.setAction(ACTION_PAUSE);
-        context.startService(intent);
+        startServiceSafely(context, intent);
     }
 
     /**
@@ -388,10 +406,16 @@ public class DownloadService extends Service {
     public static void cancel(Context context) {
         if (context == null) return;
         if (running) {
+            DownloadService instance = activeInstance;
+            if (instance != null) {
+                runOnMainThread(instance::handleCancelAction);
+                return;
+            }
             Intent intent = new Intent(context, DownloadService.class);
             intent.setAction(ACTION_CANCEL);
-            context.startService(intent);
-            return;
+            if (startServiceSafely(context, intent)) {
+                return;
+            }
         }
 
         // Очередь на паузе (сервис не запущен): очищаем очередь и временные файлы напрямую
@@ -451,11 +475,17 @@ public class DownloadService extends Service {
         if (context == null || animeId == null || animeId.trim().isEmpty()) return;
         String target = animeId.trim();
         if (running) {
+            DownloadService instance = activeInstance;
+            if (instance != null) {
+                runOnMainThread(() -> instance.handleCancelTitleAction(target));
+                return;
+            }
             Intent intent = new Intent(context, DownloadService.class);
             intent.setAction(ACTION_CANCEL_TITLE);
             intent.putExtra(EXTRA_ANIME_ID, target);
-            context.startService(intent);
-            return;
+            if (startServiceSafely(context, intent)) {
+                return;
+            }
         }
 
         final List<DownloadTask> tasksToClean = new ArrayList<>();
@@ -546,10 +576,28 @@ public class DownloadService extends Service {
         notifyQueueUpdatedStatic();
 
         if (needServiceSwitch) {
-            Intent intent = new Intent(context, DownloadService.class);
-            intent.setAction(ACTION_REORDER);
-            intent.putStringArrayListExtra(EXTRA_ANIME_IDS, new ArrayList<>(orderedAnimeIds));
+            DownloadService instance = activeInstance;
+            if (instance != null) {
+                runOnMainThread(instance::handleReorderAction);
+            } else {
+                Intent intent = new Intent(context, DownloadService.class);
+                intent.setAction(ACTION_REORDER);
+                intent.putStringArrayListExtra(EXTRA_ANIME_IDS, new ArrayList<>(orderedAnimeIds));
+                startServiceSafely(context, intent);
+            }
+        }
+    }
+
+    private static boolean startServiceSafely(Context context, Intent intent) {
+        try {
             context.startService(intent);
+            return true;
+        } catch (IllegalStateException e) {
+            Log.w(TAG, "Cannot call startService in background for action=" + intent.getAction(), e);
+            return false;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Failed to start DownloadService for action=" + intent.getAction(), e);
+            return false;
         }
     }
 
@@ -663,6 +711,7 @@ public class DownloadService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        activeInstance = this;
         notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         downloadsManager = new DownloadsManager(this);
         createChannel();
@@ -722,198 +771,30 @@ public class DownloadService extends Service {
         String action = intent != null ? intent.getAction() : null;
 
         if (ACTION_PAUSE.equals(action)) {
-            Log.d(TAG, "Pause requested (preserving partial files for resume)");
-            int completedCount = 0;
-            int errorCount = 0;
-            synchronized (queueLock) {
-                cancelRequested = true;
-                queueGeneration++;
-                running = false;
-                currentProgressItem = null;
-                completedCount = batchCompletedCount;
-                errorCount = batchErrorCount;
-                for (TaskProgressItem item : activeTaskItems) {
-                    if (item.status == TaskProgressItem.STATUS_COMPLETED) {
-                        completedCount++;
-                    } else if (item.status == TaskProgressItem.STATUS_ERROR) {
-                        errorCount++;
-                    } else if (item.status == TaskProgressItem.STATUS_DOWNLOADING) {
-                        item.status = TaskProgressItem.STATUS_WAITING;
-                    }
-                }
-            }
-            if (downloadsManager != null) {
-                downloadsManager.pause();
-            }
-            releaseWakeLock();
-            showResultNotification("Скачивание на паузе", completedCount > 0
-                    ? ("Скачано серий: " + completedCount + ". Можно продолжить в загрузках")
-                    : "Нажмите «Продолжить» в разделе загрузок");
-            notifyQueueUpdated();
-            stopAfterResult();
-            notifyFinishedStatic(completedCount, errorCount, true);
+            handlePauseAction();
             return START_NOT_STICKY;
         }
 
         if (ACTION_CANCEL.equals(action)) {
-            Log.d(TAG, "Cancel requested");
-            int completedCount;
-            int errorCount;
-            final List<DownloadTask> tasksToCleanTemp = new ArrayList<>();
-            synchronized (queueLock) {
-                cancelRequested = true;
-                queueGeneration++;
-                running = false;
-                currentProgressItem = null;
-                currentTaskIndex = 0;
-                totalTasks = 0;
-                currentTaskPercent = 0;
-                completedCount = batchCompletedCount;
-                errorCount = batchErrorCount;
-                batchCompletedCount = 0;
-                batchErrorCount = 0;
-
-                for (TaskProgressItem item : activeTaskItems) {
-                    if (item.status == TaskProgressItem.STATUS_COMPLETED) {
-                        completedCount++;
-                    } else {
-                        if (item.status == TaskProgressItem.STATUS_ERROR) {
-                            errorCount++;
-                        }
-                        if (item.task != null) {
-                            tasksToCleanTemp.add(item.task);
-                        }
-                    }
-                }
-                activeTaskItems.clear();
-                titleOrder.clear();
-            }
-
-            if (downloadsManager != null) {
-                downloadsManager.cancel();
-            }
-            if (!tasksToCleanTemp.isEmpty()) {
-                DownloadsManager.scheduleTempFilesCleanup(getApplicationContext(), tasksToCleanTemp);
-            }
-            releaseWakeLock();
-
-            showResultNotification("Скачивание остановлено", completedCount > 0 ?
-                    ("Скачано серий: " + completedCount) : "Загрузка отменена");
-            notifyQueueUpdated();
-            stopAfterResult();
-            notifyFinishedStatic(completedCount, errorCount, true);
+            handleCancelAction();
             return START_NOT_STICKY;
         }
 
         if (ACTION_CANCEL_TITLE.equals(action)) {
             String targetAnimeId = intent.getStringExtra(EXTRA_ANIME_ID);
             if (targetAnimeId == null || targetAnimeId.trim().isEmpty()) {
+                if (!running) {
+                    startForegroundCompat(PROGRESS_NOTIFICATION_ID, buildProgressNotification("Остановка загрузки...", 0));
+                    stopAfterResult();
+                }
                 return START_NOT_STICKY;
             }
-            String target = targetAnimeId.trim();
-
-            final List<DownloadTask> tasksToCleanTemp = new ArrayList<>();
-            boolean wasActiveTitle = false;
-            boolean queueNowEmpty = false;
-            int finalCompleted = 0;
-            int finalErrors = 0;
-
-            synchronized (queueLock) {
-                if (currentProgressItem != null && target.equals(getTitleKey(currentProgressItem.task))) {
-                    wasActiveTitle = true;
-                }
-                titleOrder.remove(target);
-                for (int i = activeTaskItems.size() - 1; i >= 0; i--) {
-                    TaskProgressItem item = activeTaskItems.get(i);
-                    if (target.equals(getTitleKey(item.task))) {
-                        if (item.status != TaskProgressItem.STATUS_COMPLETED && item.task != null) {
-                            tasksToCleanTemp.add(item.task);
-                        }
-                        activeTaskItems.remove(i);
-                    }
-                }
-
-                if (titleOrder.isEmpty() || !hasPendingQueueLocked()) {
-                    queueNowEmpty = true;
-                    cancelRequested = true;
-                    queueGeneration++;
-                    running = false;
-                    currentProgressItem = null;
-                    currentTaskIndex = 0;
-                    totalTasks = 0;
-                    currentTaskPercent = 0;
-                    finalCompleted = batchCompletedCount;
-                    finalErrors = batchErrorCount;
-                    batchCompletedCount = 0;
-                    batchErrorCount = 0;
-                    for (TaskProgressItem item : activeTaskItems) {
-                        if (item.status == TaskProgressItem.STATUS_COMPLETED) finalCompleted++;
-                        else if (item.status == TaskProgressItem.STATUS_ERROR) finalErrors++;
-                    }
-                    activeTaskItems.clear();
-                    titleOrder.clear();
-                } else if (wasActiveTitle) {
-                    queueGeneration++;
-                    currentProgressItem = null;
-                }
-            }
-
-            if (queueNowEmpty) {
-                if (downloadsManager != null) {
-                    downloadsManager.cancel();
-                }
-                if (!tasksToCleanTemp.isEmpty()) {
-                    DownloadsManager.scheduleTempFilesCleanup(getApplicationContext(), tasksToCleanTemp);
-                }
-                releaseWakeLock();
-                showResultNotification("Скачивание остановлено", finalCompleted > 0 ?
-                        ("Скачано серий: " + finalCompleted) : "Загрузка отменена");
-                notifyQueueUpdated();
-                stopAfterResult();
-                notifyFinishedStatic(finalCompleted, finalErrors, true);
-            } else {
-                if (wasActiveTitle) {
-                    if (downloadsManager != null) {
-                        downloadsManager.cancel();
-                    }
-                    if (!tasksToCleanTemp.isEmpty()) {
-                        DownloadsManager.scheduleTempFilesCleanup(getApplicationContext(), tasksToCleanTemp);
-                    }
-                    startNextTask();
-                } else {
-                    if (!tasksToCleanTemp.isEmpty()) {
-                        DownloadsManager.scheduleTempFilesCleanup(getApplicationContext(), tasksToCleanTemp);
-                    }
-                    notifyQueueUpdated();
-                }
-            }
+            handleCancelTitleAction(targetAnimeId.trim());
             return START_NOT_STICKY;
         }
 
         if (ACTION_REORDER.equals(action)) {
-            boolean needSwitch = false;
-            synchronized (queueLock) {
-                if (running && !titleOrder.isEmpty() && currentProgressItem != null) {
-                    String newFirst = titleOrder.get(0);
-                    String currentId = getTitleKey(currentProgressItem.task);
-                    if (!newFirst.equals(currentId)) {
-                        queueGeneration++;
-                        if (currentProgressItem.status == TaskProgressItem.STATUS_DOWNLOADING) {
-                            currentProgressItem.status = TaskProgressItem.STATUS_WAITING;
-                        }
-                        currentProgressItem = null;
-                        needSwitch = true;
-                    }
-                }
-            }
-            if (needSwitch) {
-                if (downloadsManager != null) {
-                    downloadsManager.pause();
-                }
-                startNextTask();
-            } else {
-                notifyQueueUpdated();
-            }
+            handleReorderAction();
             return START_NOT_STICKY;
         }
 
@@ -1009,9 +890,200 @@ public class DownloadService extends Service {
             } else if (!running) {
                 stopAfterResult();
             }
+            return START_NOT_STICKY;
         }
 
+        if (!running) {
+            startForegroundCompat(PROGRESS_NOTIFICATION_ID, buildProgressNotification("Подготовка к скачиванию...", 0));
+            stopAfterResult();
+        }
         return START_NOT_STICKY;
+    }
+
+    private void handlePauseAction() {
+        Log.d(TAG, "Pause requested (preserving partial files for resume)");
+        int completedCount = 0;
+        int errorCount = 0;
+        synchronized (queueLock) {
+            cancelRequested = true;
+            queueGeneration++;
+            running = false;
+            currentProgressItem = null;
+            completedCount = batchCompletedCount;
+            errorCount = batchErrorCount;
+            for (TaskProgressItem item : activeTaskItems) {
+                if (item.status == TaskProgressItem.STATUS_COMPLETED) {
+                    completedCount++;
+                } else if (item.status == TaskProgressItem.STATUS_ERROR) {
+                    errorCount++;
+                } else if (item.status == TaskProgressItem.STATUS_DOWNLOADING) {
+                    item.status = TaskProgressItem.STATUS_WAITING;
+                }
+            }
+        }
+        if (downloadsManager != null) {
+            downloadsManager.pause();
+        }
+        releaseWakeLock();
+        showResultNotification("Скачивание на паузе", completedCount > 0
+                ? ("Скачано серий: " + completedCount + ". Можно продолжить в загрузках")
+                : "Нажмите «Продолжить» в разделе загрузок");
+        notifyQueueUpdated();
+        stopAfterResult();
+        notifyFinishedStatic(completedCount, errorCount, true);
+    }
+
+    private void handleCancelAction() {
+        Log.d(TAG, "Cancel requested");
+        int completedCount;
+        int errorCount;
+        final List<DownloadTask> tasksToCleanTemp = new ArrayList<>();
+        synchronized (queueLock) {
+            cancelRequested = true;
+            queueGeneration++;
+            running = false;
+            currentProgressItem = null;
+            currentTaskIndex = 0;
+            totalTasks = 0;
+            currentTaskPercent = 0;
+            completedCount = batchCompletedCount;
+            errorCount = batchErrorCount;
+            batchCompletedCount = 0;
+            batchErrorCount = 0;
+
+            for (TaskProgressItem item : activeTaskItems) {
+                if (item.status == TaskProgressItem.STATUS_COMPLETED) {
+                    completedCount++;
+                } else {
+                    if (item.status == TaskProgressItem.STATUS_ERROR) {
+                        errorCount++;
+                    }
+                    if (item.task != null) {
+                        tasksToCleanTemp.add(item.task);
+                    }
+                }
+            }
+            activeTaskItems.clear();
+            titleOrder.clear();
+        }
+
+        if (downloadsManager != null) {
+            downloadsManager.cancel();
+        }
+        if (!tasksToCleanTemp.isEmpty()) {
+            DownloadsManager.scheduleTempFilesCleanup(getApplicationContext(), tasksToCleanTemp);
+        }
+        releaseWakeLock();
+
+        showResultNotification("Скачивание остановлено", completedCount > 0 ?
+                ("Скачано серий: " + completedCount) : "Загрузка отменена");
+        notifyQueueUpdated();
+        stopAfterResult();
+        notifyFinishedStatic(completedCount, errorCount, true);
+    }
+
+    private void handleCancelTitleAction(String target) {
+        final List<DownloadTask> tasksToCleanTemp = new ArrayList<>();
+        boolean wasActiveTitle = false;
+        boolean queueNowEmpty = false;
+        int finalCompleted = 0;
+        int finalErrors = 0;
+
+        synchronized (queueLock) {
+            if (currentProgressItem != null && target.equals(getTitleKey(currentProgressItem.task))) {
+                wasActiveTitle = true;
+            }
+            titleOrder.remove(target);
+            for (int i = activeTaskItems.size() - 1; i >= 0; i--) {
+                TaskProgressItem item = activeTaskItems.get(i);
+                if (target.equals(getTitleKey(item.task))) {
+                    if (item.status != TaskProgressItem.STATUS_COMPLETED && item.task != null) {
+                        tasksToCleanTemp.add(item.task);
+                    }
+                    activeTaskItems.remove(i);
+                }
+            }
+
+            if (titleOrder.isEmpty() || !hasPendingQueueLocked()) {
+                queueNowEmpty = true;
+                cancelRequested = true;
+                queueGeneration++;
+                running = false;
+                currentProgressItem = null;
+                currentTaskIndex = 0;
+                totalTasks = 0;
+                currentTaskPercent = 0;
+                finalCompleted = batchCompletedCount;
+                finalErrors = batchErrorCount;
+                batchCompletedCount = 0;
+                batchErrorCount = 0;
+                for (TaskProgressItem item : activeTaskItems) {
+                    if (item.status == TaskProgressItem.STATUS_COMPLETED) finalCompleted++;
+                    else if (item.status == TaskProgressItem.STATUS_ERROR) finalErrors++;
+                }
+                activeTaskItems.clear();
+                titleOrder.clear();
+            } else if (wasActiveTitle) {
+                queueGeneration++;
+                currentProgressItem = null;
+            }
+        }
+
+        if (queueNowEmpty) {
+            if (downloadsManager != null) {
+                downloadsManager.cancel();
+            }
+            if (!tasksToCleanTemp.isEmpty()) {
+                DownloadsManager.scheduleTempFilesCleanup(getApplicationContext(), tasksToCleanTemp);
+            }
+            releaseWakeLock();
+            showResultNotification("Скачивание остановлено", finalCompleted > 0 ?
+                    ("Скачано серий: " + finalCompleted) : "Загрузка отменена");
+            notifyQueueUpdated();
+            stopAfterResult();
+            notifyFinishedStatic(finalCompleted, finalErrors, true);
+        } else {
+            if (wasActiveTitle) {
+                if (downloadsManager != null) {
+                    downloadsManager.cancel();
+                }
+                if (!tasksToCleanTemp.isEmpty()) {
+                    DownloadsManager.scheduleTempFilesCleanup(getApplicationContext(), tasksToCleanTemp);
+                }
+                startNextTask();
+            } else {
+                if (!tasksToCleanTemp.isEmpty()) {
+                    DownloadsManager.scheduleTempFilesCleanup(getApplicationContext(), tasksToCleanTemp);
+                }
+                notifyQueueUpdated();
+            }
+        }
+    }
+
+    private void handleReorderAction() {
+        boolean needSwitch = false;
+        synchronized (queueLock) {
+            if (running && !titleOrder.isEmpty() && currentProgressItem != null) {
+                String newFirst = titleOrder.get(0);
+                String currentId = getTitleKey(currentProgressItem.task);
+                if (!newFirst.equals(currentId)) {
+                    queueGeneration++;
+                    if (currentProgressItem.status == TaskProgressItem.STATUS_DOWNLOADING) {
+                        currentProgressItem.status = TaskProgressItem.STATUS_WAITING;
+                    }
+                    currentProgressItem = null;
+                    needSwitch = true;
+                }
+            }
+        }
+        if (needSwitch) {
+            if (downloadsManager != null) {
+                downloadsManager.pause();
+            }
+            startNextTask();
+        } else {
+            notifyQueueUpdated();
+        }
     }
 
     private boolean isGenerationCurrent(int expectedGen) {
@@ -1215,6 +1287,9 @@ public class DownloadService extends Service {
 
     @Override
     public void onDestroy() {
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
         synchronized (queueLock) {
             running = false;
             cancelRequested = true;

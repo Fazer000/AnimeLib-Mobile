@@ -36,6 +36,7 @@ public class PlayerPipController {
     private final PipCallback callback;
     private BroadcastReceiver pipBroadcastReceiver;
     private boolean isInPictureInPictureMode = false;
+    private boolean shouldResumeOnPipEnter = false;
 
     public interface PipCallback {
         ExoPlayer getPlayer();
@@ -57,6 +58,10 @@ public class PlayerPipController {
 
     public void setInPictureInPictureMode(boolean inPip) {
         this.isInPictureInPictureMode = inPip;
+    }
+
+    public void notePlayingStateBeforeBackground(boolean wasPlaying) {
+        this.shouldResumeOnPipEnter = wasPlaying;
     }
 
     public void setupPipReceiver() {
@@ -195,7 +200,8 @@ public class PlayerPipController {
                     callback.onPipPrepareEnter();
                 }
                 ExoPlayer player = callback != null ? callback.getPlayer() : null;
-                boolean isPlaying = player != null && player.isPlaying();
+                boolean isPlaying = player != null && (player.isPlaying() || player.getPlayWhenReady());
+                this.shouldResumeOnPipEnter = isPlaying;
                 PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
                         .setAspectRatio(new Rational(16, 9))
                         .setActions(buildPipActions());
@@ -205,11 +211,15 @@ public class PlayerPipController {
                 boolean entered = activity.enterPictureInPictureMode(builder.build());
                 if (entered) {
                     this.isInPictureInPictureMode = true;
-                } else if (callback != null) {
-                    callback.onPipExitUIState();
+                } else {
+                    this.shouldResumeOnPipEnter = false;
+                    if (callback != null) {
+                        callback.onPipExitUIState();
+                    }
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Failed to enter Picture-in-Picture mode", e);
+                this.shouldResumeOnPipEnter = false;
                 if (callback != null && !this.isInPictureInPictureMode) {
                     callback.onPipExitUIState();
                 }
@@ -221,14 +231,16 @@ public class PlayerPipController {
         this.isInPictureInPictureMode = isInPictureInPictureMode;
         if (isInPictureInPictureMode) {
             ExoPlayer player = callback != null ? callback.getPlayer() : null;
-            if (player != null && !player.isPlaying()) {
+            if (shouldResumeOnPipEnter && player != null && !player.isPlaying()) {
                 player.play();
                 Log.d(TAG, "Resumed playback in PiP mode");
             }
+            shouldResumeOnPipEnter = false;
             if (callback != null) callback.onPipEnterUIState();
             updatePictureInPictureParams();
             Log.d(TAG, "Entered Picture-in-Picture mode");
         } else {
+            shouldResumeOnPipEnter = false;
             if (callback != null) callback.onPipExitUIState();
             updatePictureInPictureParams();
             Log.d(TAG, "Exited Picture-in-Picture mode");

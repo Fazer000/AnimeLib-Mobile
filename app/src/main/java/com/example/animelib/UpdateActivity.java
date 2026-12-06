@@ -78,6 +78,16 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     private boolean pendingNotifPermForceRedownload = false;
     @Nullable
     private android.app.Dialog activeRollbackDialog;
+    private final java.util.concurrent.ExecutorService apkVerifyExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "update-apk-verify");
+                t.setDaemon(true);
+                return t;
+            });
+    @Nullable
+    private volatile File cachedVerifiedReadyApk;
+    private volatile boolean isVerifyingInstallApk = false;
+    private int readyApkCheckGeneration = 0;
 
     public static void start(Context context, @Nullable UpdateInfo updateInfo) {
         Intent intent = new Intent(context, UpdateActivity.class);
@@ -183,6 +193,7 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     @Override
     protected void onDestroy() {
         dismissRollbackDialog();
+        apkVerifyExecutor.shutdownNow();
         if (isCheckingNetwork) {
             UpdateManager.cancelActiveCheck();
             isCheckingNetwork = false;
@@ -308,11 +319,11 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
         });
 
         btnDownload.setOnClickListener(v -> {
-            if (AppUpdateDownloadService.isDownloadActive()) return;
+            if (AppUpdateDownloadService.isDownloadActive() || isVerifyingInstallApk) return;
 
-            // 1. Если для текущего экрана уже скачан валидный APK — устанавливаем СРАЗУ без повторной загрузки!
-            File readyApk = resolveReadyApkForScreen();
-            if (readyApk != null) {
+            // 1. Если для текущего экрана уже проверен и готов APK — устанавливаем СРАЗУ без повторной загрузки!
+            File readyApk = cachedVerifiedReadyApk;
+            if (readyApk != null && readyApk.exists()) {
                 checkInstallPermissionAndInstall(readyApk);
                 return;
             }
@@ -564,9 +575,38 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
         if (btnReinstallBeta != null) btnReinstallBeta.setEnabled(true);
         if (btnRollbackToStable != null) btnRollbackToStable.setEnabled(true);
 
-        // Проверяем, есть ли уже скачанный и валидный APK на диске
-        File readyApk = resolveReadyApkForScreen();
-        if (readyApk != null) {
+        // Проверяем, есть ли уже скачанный и валидный APK на диске — в фоне, не блокируя UI-поток
+        final int checkGen = ++readyApkCheckGeneration;
+        final UpdateInfo currentScreenInfo = this.updateInfo;
+        final boolean autoInstallFromIntentSnapshot = this.pendingAutoInstallFromIntent;
+
+        // Показываем текущее известное состояние, пока фоновая проверка проверяет файл (обычно <1 мс при попадании в кэш)
+        applyNonDownloadingStateUi(snapshot, cachedVerifiedReadyApk, false);
+
+        if (!apkVerifyExecutor.isShutdown()) {
+            try {
+                apkVerifyExecutor.execute(() -> {
+                    File verifiedApk = resolveReadyApkForScreenBackground(snapshot, currentScreenInfo, autoInstallFromIntentSnapshot);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed() || checkGen != readyApkCheckGeneration) {
+                            return;
+                        }
+                        if (AppUpdateDownloadService.isDownloadActive()) {
+                            return;
+                        }
+                        cachedVerifiedReadyApk = verifiedApk;
+                        applyNonDownloadingStateUi(snapshot, verifiedApk, allowAutoInstall);
+                    });
+                });
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            }
+        }
+    }
+
+    private void applyNonDownloadingStateUi(@NonNull AppUpdateDownloadService.DownloadSnapshot snapshot,
+                                            @Nullable File readyApk,
+                                            boolean allowAutoInstall) {
+        if (readyApk != null && readyApk.exists()) {
             progressDownload.setVisibility(View.VISIBLE);
             progressDownload.setIndeterminate(false);
             progressDownload.setMax(100);
@@ -578,7 +618,7 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
                     ? "Файл загружен и готов к установке"
                     : ("Версия " + readyTag + " загружена и готова к установке"));
 
-            btnDownload.setEnabled(true);
+            btnDownload.setEnabled(!isVerifyingInstallApk);
             btnDownload.setText(R.string.btn_install_apk);
             btnDownload.setIconResource(R.drawable.ic_check);
 
@@ -629,28 +669,29 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     }
 
     @Nullable
-    private File resolveReadyApkForScreen() {
-        AppUpdateDownloadService.DownloadSnapshot snapshot = AppUpdateDownloadService.getSnapshot();
-
+    private File resolveReadyApkForScreenBackground(@NonNull AppUpdateDownloadService.DownloadSnapshot snapshot,
+                                                    @Nullable UpdateInfo screenInfo,
+                                                    boolean autoInstallFromIntent) {
+        Context appCtx = getApplicationContext();
         // 1. Если сервис недавно завершил загрузку (обновление, откат или переустановка беты)
         if (snapshot.state == AppUpdateDownloadService.State.COMPLETED && snapshot.targetInfo != null) {
-            File completed = AppUpdateDownloadService.getReadyDownloadedApk(this, snapshot.targetInfo);
+            File completed = AppUpdateDownloadService.getReadyDownloadedApk(appCtx, snapshot.targetInfo);
             if (completed != null) {
                 return completed;
             }
         }
 
         // 2. Проверяем сохранённый APK для отображаемого updateInfo
-        if (updateInfo != null) {
-            File matched = AppUpdateDownloadService.getReadyDownloadedApk(this, updateInfo);
+        if (screenInfo != null) {
+            File matched = AppUpdateDownloadService.getReadyDownloadedApk(appCtx, screenInfo);
             if (matched != null) {
                 return matched;
             }
         }
 
         // 3. Если Activity была открыта по уведомлению после перезапуска процесса — берём последний готовый APK
-        if (pendingAutoInstallFromIntent) {
-            return AppUpdateDownloadService.getReadyDownloadedApk(this, null);
+        if (autoInstallFromIntent) {
+            return AppUpdateDownloadService.getReadyDownloadedApk(appCtx, null);
         }
 
         return null;
@@ -816,7 +857,7 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     private boolean hasDirectApkUrl(@Nullable UpdateInfo info) {
         if (info == null) return false;
         String apkUrl = info.getApkUrl();
-        return apkUrl != null && !apkUrl.isEmpty() && !apkUrl.equalsIgnoreCase(info.getHtmlUrl());
+        return UpdateManager.isTrustedApkDownloadUrl(apkUrl) && !apkUrl.equalsIgnoreCase(info.getHtmlUrl());
     }
 
     private boolean canRequestPackageInstallsCompat() {
@@ -901,24 +942,71 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     }
 
     private void launchApkInstaller(@NonNull File apkFile) {
-        try {
-            if (!apkFile.exists()) {
-                CustomToast.showWarning(this, "Файл APK не найден");
-                AppUpdateDownloadService.clearDownloadedApkRecord(this);
-                syncWithDownloadService(false);
-                return;
-            }
+        if (isVerifyingInstallApk) return;
+        if (!apkFile.exists()) {
+            cachedVerifiedReadyApk = null;
+            CustomToast.showWarning(this, "Файл APK не найден");
+            AppUpdateDownloadService.clearDownloadedApkRecord(this);
+            syncWithDownloadService(false);
+            return;
+        }
 
-            AppUpdateDownloadService.clearResultNotification(this);
-            Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apkFile);
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to launch package installer", e);
-            CustomToast.showWarning(this, "Не удалось запустить установку обновления");
+        isVerifyingInstallApk = true;
+        if (btnDownload != null) {
+            btnDownload.setEnabled(false);
+        }
+
+        final Context appCtx = getApplicationContext();
+        if (apkVerifyExecutor.isShutdown()) {
+            isVerifyingInstallApk = false;
+            return;
+        }
+        try {
+            apkVerifyExecutor.execute(() -> {
+                boolean verified = false;
+                try {
+                    verified = AppUpdateDownloadService.verifyApkBeforeInstall(appCtx, apkFile);
+                } catch (Exception e) {
+                    Log.e(TAG, "APK verification failed", e);
+                }
+
+                final boolean finalVerified = verified;
+                runOnUiThread(() -> {
+                    isVerifyingInstallApk = false;
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    if (btnDownload != null) {
+                        btnDownload.setEnabled(true);
+                    }
+                    if (!finalVerified) {
+                        try {
+                            //noinspection ResultOfMethodCallIgnored
+                            apkFile.delete();
+                        } catch (Exception ignored) {}
+                        cachedVerifiedReadyApk = null;
+                        AppUpdateDownloadService.clearDownloadedApkRecord(this);
+                        CustomToast.showWarning(this, "Файл обновления не прошёл проверку подписи или целостности");
+                        syncWithDownloadService(false);
+                        return;
+                    }
+
+                    try {
+                        AppUpdateDownloadService.clearResultNotification(this);
+                        Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apkFile);
+                        Intent intent = new Intent(Intent.ACTION_VIEW);
+                        intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Failed to launch package installer", e);
+                        CustomToast.showWarning(this, "Не удалось запустить установку обновления");
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            isVerifyingInstallApk = false;
         }
     }
 

@@ -33,10 +33,12 @@ import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
+import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.source.SingleSampleMediaSource;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
+import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
@@ -47,8 +49,8 @@ import com.example.animelib.api.KodikLinksExtractor;
 import com.example.animelib.managers.AmbientLightManager;
 import com.example.animelib.managers.GesturesManager;
 import com.example.animelib.managers.TimecodeManager;
+import com.example.animelib.util.AnimelibCdnManager;
 import com.example.animelib.util.AutoQualityHelper;
-import com.example.animelib.util.MediaCacheManager;
 import com.example.animelib.util.Surround51AudioProcessor;
 import com.example.animelib.util.VpnNetworkHelper;
 import com.google.android.material.button.MaterialButton;
@@ -71,6 +73,8 @@ public class PlayerPlaybackController {
 
     private static final String TAG = "PlayerPlaybackController";
     private static final long BUFFERING_TIMEOUT_MS = 12_000L;
+    private static final long INITIAL_ANIMELIB_BUFFERING_TIMEOUT_MS = 7_500L;
+    private static final int PROGRESSIVE_CONTINUE_LOADING_INTERVAL_BYTES = 256 * 1024;
     private static final String STREAM_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36";
 
@@ -120,13 +124,13 @@ public class PlayerPlaybackController {
     private PlaybackCallback callback;
     private boolean isFirstFrameRendered = false;
     private long lastKnownValidPositionMs = 0L;
+    private String currentStreamUrl = null;
 
     public PlayerPlaybackController(Context context, PlayerView playerView, HttpDataSource.Factory httpDataSourceFactory) {
         this.context = context;
         this.playerView = playerView;
         this.httpDataSourceFactory = httpDataSourceFactory;
         this.seamlessSwitcher = new SeamlessPlayerSwitcher(createSeamlessSwitcherHost());
-        MediaCacheManager.warmUpAsync(context);
     }
 
     private SeamlessPlayerSwitcher.Host createSeamlessSwitcherHost() {
@@ -343,8 +347,8 @@ public class PlayerPlaybackController {
                     .connectionPool(SHARED_STREAM_POOL)
                     .dispatcher(FastDns.createDispatcher(64, 16))
                     .dns(FastDns.INSTANCE)
-                    .connectTimeout(6, TimeUnit.SECONDS)
-                    .readTimeout(12, TimeUnit.SECONDS)
+                    .connectTimeout(4, TimeUnit.SECONDS)
+                    .readTimeout(10, TimeUnit.SECONDS)
                     .writeTimeout(8, TimeUnit.SECONDS)
                     .followRedirects(true)
                     .followSslRedirects(true)
@@ -388,9 +392,14 @@ public class PlayerPlaybackController {
 
     public OkHttpClient getStreamingOkHttpClientForUrl(String targetUrl) {
         boolean isKodik = ApiService.isKodikStreamUrl(targetUrl);
-        return (isKodik && KodikLinksExtractor.didLastExtractionUseDirectNetwork())
-                ? getOrCreateDirectNonVpnStreamingClient()
-                : getOrCreateStreamingOkHttpClient();
+        if (isKodik && KodikLinksExtractor.didLastExtractionUseDirectNetwork()) {
+            return getOrCreateDirectNonVpnStreamingClient();
+        }
+        if (!isKodik && AnimelibCdnManager.isAnimelibCdnUrl(targetUrl)
+                && AnimelibCdnManager.shouldUseDirectNetworkForAnimelib(context)) {
+            return getOrCreateDirectNonVpnStreamingClient();
+        }
+        return getOrCreateStreamingOkHttpClient();
     }
 
     public HttpDataSource.Factory buildStreamHttpDataSourceFactory(String targetUrl) {
@@ -398,6 +407,11 @@ public class PlayerPlaybackController {
         OkHttpClient activeClient = getStreamingOkHttpClientForUrl(targetUrl);
         OkHttpDataSource.Factory okFactory = new OkHttpDataSource.Factory(activeClient)
                 .setUserAgent(STREAM_USER_AGENT);
+        if (context != null) {
+            try {
+                okFactory.setTransferListener(DefaultBandwidthMeter.getSingletonInstance(context.getApplicationContext()));
+            } catch (Exception ignored) {}
+        }
         if (isKodik) {
             okFactory.setDefaultRequestProperties(ApiService.buildKodikStreamHeaders());
         } else if (callback != null && callback.getApiService() != null) {
@@ -409,26 +423,50 @@ public class PlayerPlaybackController {
         return okFactory;
     }
 
-    private LoadErrorHandlingPolicy createStreamErrorHandlingPolicy() {
-        return new DefaultLoadErrorHandlingPolicy(4) {
+    static LoadErrorHandlingPolicy createStreamErrorHandlingPolicy(boolean isHls) {
+        final int maxRetries = isHls ? 4 : 2;
+        return new DefaultLoadErrorHandlingPolicy(maxRetries) {
             @Override
             public long getRetryDelayMsFor(@NonNull LoadErrorInfo loadErrorInfo) {
                 Throwable ex = loadErrorInfo.exception;
                 if (ex instanceof HttpDataSource.InvalidResponseCodeException) {
                     int code = ((HttpDataSource.InvalidResponseCodeException) ex).responseCode;
-                    if (code == 403 || code == 404 || code == 410) {
+                    if (code == 403 || code == 404 || code == 410 || code == 451
+                            || (!isHls && (code == 502 || code == 503 || code == 504))) {
                         return C.TIME_UNSET;
                     }
                 }
-                if (loadErrorInfo.errorCount > 4) {
+                if (loadErrorInfo.errorCount > maxRetries) {
                     return C.TIME_UNSET;
                 }
-                return Math.min(350L * loadErrorInfo.errorCount, 1500L);
+                long baseDelay = isHls ? 350L : 250L;
+                return Math.min(baseDelay * loadErrorInfo.errorCount, isHls ? 1500L : 600L);
             }
 
             @Override
             public int getMinimumLoadableRetryCount(int dataType) {
-                return 4;
+                return maxRetries;
+            }
+        };
+    }
+
+    static LoadErrorHandlingPolicy createSubtitleErrorHandlingPolicy() {
+        return new DefaultLoadErrorHandlingPolicy(1) {
+            @Override
+            public long getRetryDelayMsFor(@NonNull LoadErrorInfo loadErrorInfo) {
+                Throwable ex = loadErrorInfo.exception;
+                if (ex instanceof HttpDataSource.InvalidResponseCodeException) {
+                    int code = ((HttpDataSource.InvalidResponseCodeException) ex).responseCode;
+                    if (code >= 400 && code < 500) {
+                        return C.TIME_UNSET;
+                    }
+                }
+                return loadErrorInfo.errorCount > 1 ? C.TIME_UNSET : 200L;
+            }
+
+            @Override
+            public int getMinimumLoadableRetryCount(int dataType) {
+                return 1;
             }
         };
     }
@@ -451,10 +489,11 @@ public class PlayerPlaybackController {
     public MediaSource buildMediaSourceForUrl(Context playerContext, String videoUrl, MediaItem itemToPlay) {
         HttpDataSource.Factory httpFactory = buildStreamHttpDataSourceFactory(videoUrl);
         DataSource.Factory baseDsFactory = new DefaultDataSource.Factory(playerContext, httpFactory);
-        LoadErrorHandlingPolicy errorPolicy = createStreamErrorHandlingPolicy();
 
         boolean isLocal = isLocalOrContentUri(videoUrl);
         boolean isHls = !isLocal && isHlsStreamUrl(videoUrl);
+        LoadErrorHandlingPolicy errorPolicy = createStreamErrorHandlingPolicy(isHls);
+        LoadErrorHandlingPolicy subtitleErrorPolicy = createSubtitleErrorHandlingPolicy();
 
         List<MediaItem.SubtitleConfiguration> subtitleConfigs =
                 (itemToPlay.localConfiguration != null && itemToPlay.localConfiguration.subtitleConfigurations != null)
@@ -462,41 +501,48 @@ public class PlayerPlaybackController {
                         : Collections.emptyList();
         boolean hasExternalSubtitles = !subtitleConfigs.isEmpty();
 
+        MediaItem.Builder videoOnlyBuilder = itemToPlay.buildUpon()
+                .setSubtitleConfigurations(Collections.emptyList());
+
+        MediaSource videoSource;
         if (isHls) {
-            MediaItem.Builder videoItemBuilder = itemToPlay.buildUpon()
-                    .setSubtitleConfigurations(Collections.emptyList());
             if (itemToPlay.localConfiguration == null || itemToPlay.localConfiguration.mimeType == null) {
-                videoItemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8);
+                videoOnlyBuilder.setMimeType(MimeTypes.APPLICATION_M3U8);
             }
-            MediaSource hlsSource = new HlsMediaSource.Factory(baseDsFactory)
+            videoSource = new HlsMediaSource.Factory(baseDsFactory)
                     .setAllowChunklessPreparation(true)
                     .setLoadErrorHandlingPolicy(errorPolicy)
-                    .createMediaSource(videoItemBuilder.build());
-
-            if (!hasExternalSubtitles) {
-                return hlsSource;
-            }
-
-            List<MediaSource> merged = new ArrayList<>(1 + subtitleConfigs.size());
-            merged.add(hlsSource);
-            SingleSampleMediaSource.Factory subFactory = new SingleSampleMediaSource.Factory(baseDsFactory)
-                    .setTreatLoadErrorsAsEndOfStream(true)
-                    .setLoadErrorHandlingPolicy(errorPolicy);
-            for (MediaItem.SubtitleConfiguration subConfig : subtitleConfigs) {
-                if (subConfig != null) {
-                    merged.add(subFactory.createMediaSource(subConfig, C.TIME_UNSET));
-                }
-            }
-            return new MergingMediaSource(merged.toArray(new MediaSource[0]));
+                    .createMediaSource(videoOnlyBuilder.build());
+        } else if (isLocal) {
+            videoSource = new DefaultMediaSourceFactory(baseDsFactory)
+                    .setLoadErrorHandlingPolicy(errorPolicy)
+                    .createMediaSource(videoOnlyBuilder.build());
+        } else {
+            // Прямой сетевой поток (AnimeLib MP4) без дискового SimpleCache/SQLite:
+            // убирает блокировки кэша, запись 5MB-фрагментов на флеш и задержки старта/перемотки.
+            DefaultExtractorsFactory extractorsFactory = new DefaultExtractorsFactory()
+                    .setConstantBitrateSeekingEnabled(true);
+            videoSource = new ProgressiveMediaSource.Factory(baseDsFactory, extractorsFactory)
+                    .setContinueLoadingCheckIntervalBytes(PROGRESSIVE_CONTINUE_LOADING_INTERVAL_BYTES)
+                    .setLoadErrorHandlingPolicy(errorPolicy)
+                    .createMediaSource(videoOnlyBuilder.build());
         }
 
-        DataSource.Factory effectiveDsFactory = isLocal
-                ? baseDsFactory
-                : MediaCacheManager.createNonBlockingCacheDataSourceFactory(playerContext, baseDsFactory);
+        if (!hasExternalSubtitles) {
+            return videoSource;
+        }
 
-        return new DefaultMediaSourceFactory(effectiveDsFactory)
-                .setLoadErrorHandlingPolicy(errorPolicy)
-                .createMediaSource(itemToPlay);
+        List<MediaSource> merged = new ArrayList<>(1 + subtitleConfigs.size());
+        merged.add(videoSource);
+        SingleSampleMediaSource.Factory subFactory = new SingleSampleMediaSource.Factory(baseDsFactory)
+                .setTreatLoadErrorsAsEndOfStream(true)
+                .setLoadErrorHandlingPolicy(subtitleErrorPolicy);
+        for (MediaItem.SubtitleConfiguration subConfig : subtitleConfigs) {
+            if (subConfig != null) {
+                merged.add(subFactory.createMediaSource(subConfig, C.TIME_UNSET));
+            }
+        }
+        return new MergingMediaSource(merged.toArray(new MediaSource[0]));
     }
 
     public ExoPlayer initializePlayer(String videoUrl, MediaItem mediaItem, int resizeMode, boolean playWhenReady) {
@@ -511,6 +557,7 @@ public class PlayerPlaybackController {
         if (playerContext == null) playerContext = context;
 
         isFirstFrameRendered = false;
+        currentStreamUrl = videoUrl;
 
         PlayerAudioController audioController = callback != null ? callback.getPlayerAudioController() : null;
 
@@ -672,6 +719,7 @@ public class PlayerPlaybackController {
         if (playerContext == null) playerContext = context;
 
         isFirstFrameRendered = false;
+        currentStreamUrl = videoUrl;
 
         MediaItem itemToPlay = mediaItem != null ? mediaItem : MediaItem.fromUri(videoUrl);
         MediaSource mediaSource = buildMediaSourceForUrl(playerContext, videoUrl, itemToPlay);
@@ -775,6 +823,7 @@ public class PlayerPlaybackController {
 
         this.player = promotedPlayer;
         this.isFirstFrameRendered = true;
+        this.currentStreamUrl = newVideoUrl;
 
         // Atomic single-pass surface handoff (MediaCodec.setOutputSurface from warm-up TextureView -> playerView)
         if (playerView != null) {
@@ -877,6 +926,7 @@ public class PlayerPlaybackController {
         captureValidPositionFromPlayer();
         cancelBufferingWatchdog();
         cleanupBackgroundPlayer();
+        currentStreamUrl = null;
         if (player != null) {
             Log.d(TAG, "Stopping current playback");
             player.stop();
@@ -884,11 +934,19 @@ public class PlayerPlaybackController {
         }
     }
 
+    static long computeBufferingTimeoutMs(boolean isFirstFrameRendered, String streamUrl) {
+        if (!isFirstFrameRendered && AnimelibCdnManager.isAnimelibCdnUrl(streamUrl)) {
+            return INITIAL_ANIMELIB_BUFFERING_TIMEOUT_MS;
+        }
+        return BUFFERING_TIMEOUT_MS;
+    }
+
     private void startBufferingWatchdog() {
         cancelBufferingWatchdog();
+        final long timeoutMs = computeBufferingTimeoutMs(isFirstFrameRendered, currentStreamUrl);
         bufferingWatchdogRunnable = () -> {
             if (player != null && player.getPlaybackState() == Player.STATE_BUFFERING && player.getPlayWhenReady()) {
-                Log.w(TAG, "Playback stuck in buffering for " + BUFFERING_TIMEOUT_MS + "ms");
+                Log.w(TAG, "Playback stuck in buffering for " + timeoutMs + "ms (url=" + currentStreamUrl + ")");
                 if (callback != null) {
                     callback.onPlayerError(new PlaybackException(
                             "Превышено время ожидания видеопотока. Попробуйте сменить качество или озвучку.",
@@ -897,7 +955,7 @@ public class PlayerPlaybackController {
                 }
             }
         };
-        watchdogHandler.postDelayed(bufferingWatchdogRunnable, BUFFERING_TIMEOUT_MS);
+        watchdogHandler.postDelayed(bufferingWatchdogRunnable, timeoutMs);
     }
 
     private void cancelBufferingWatchdog() {

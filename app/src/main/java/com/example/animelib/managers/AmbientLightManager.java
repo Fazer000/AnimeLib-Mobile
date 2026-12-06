@@ -119,7 +119,7 @@ public class AmbientLightManager {
 
     private final Runnable pausedFrameWakeupRunnable = () -> {
         pausedWakeupPosted.set(false);
-        if (!isEnabled || isSuspended || isFrozen || mainPlayer == null) {
+        if (isReleased || !isEnabled || isSuspended || isFrozen || mainPlayer == null) {
             return;
         }
         ensureVsyncLoopStarted();
@@ -128,7 +128,8 @@ public class AmbientLightManager {
     private final Choreographer.FrameCallback vsyncFrameCallback = new Choreographer.FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
-            if (!isVsyncLoopActive) {
+            if (isReleased || !isVsyncLoopActive) {
+                isVsyncLoopActive = false;
                 return;
             }
             if (!isEnabled || isSuspended || isFrozen || mainPlayer == null) {
@@ -145,7 +146,7 @@ public class AmbientLightManager {
             sampleFrameIfNeeded(false);
 
             // Продолжаем VSYNC-подписку пока видео играет, либо ждём кадр после перемотки / на паузе
-            boolean keepRunning = isEnabled && !isSuspended && !isFrozen && mainPlayer != null
+            boolean keepRunning = !isReleased && isEnabled && !isSuspended && !isFrozen && mainPlayer != null
                     && (isPlaying
                     || seekWatchUntilUptimeMs > SystemClock.uptimeMillis()
                     || forceCapturePending
@@ -262,7 +263,9 @@ public class AmbientLightManager {
 
     public void setEnabled(boolean enabled) {
         this.isEnabled = enabled;
+        if (isReleased) return;
         mainHandler.post(() -> {
+            if (isReleased) return;
             if (enabled) {
                 if (!isSuspended && !isFrozen) {
                     showAmbientContainer(true);
@@ -284,7 +287,9 @@ public class AmbientLightManager {
 
     public void suspend() {
         this.isSuspended = true;
+        if (isReleased) return;
         mainHandler.post(() -> {
+            if (isReleased) return;
             stopSamplingLoop();
             hideAmbientContainer(false);
             if (ambientLightView != null) {
@@ -295,7 +300,9 @@ public class AmbientLightManager {
 
     public void freeze() {
         this.isFrozen = true;
+        if (isReleased) return;
         mainHandler.post(() -> {
+            if (isReleased) return;
             stopSamplingLoop();
             hideAmbientContainer(false);
         });
@@ -303,7 +310,9 @@ public class AmbientLightManager {
 
     public void unfreeze() {
         this.isFrozen = false;
+        if (isReleased) return;
         mainHandler.post(() -> {
+            if (isReleased) return;
             if (isEnabled && !isSuspended) {
                 showAmbientContainer(true);
                 updateBoundsFromPlayer();
@@ -320,7 +329,9 @@ public class AmbientLightManager {
     public void resume() {
         this.isSuspended = false;
         this.isFrozen = false;
+        if (isReleased) return;
         mainHandler.post(() -> {
+            if (isReleased) return;
             if (isEnabled) {
                 showAmbientContainer(true);
                 updateBoundsFromPlayer();
@@ -361,7 +372,7 @@ public class AmbientLightManager {
     }
 
     public void setPanelTransitioning(boolean transitioning) {
-        if (this.isPanelTransitioning == transitioning) return;
+        if (isReleased || this.isPanelTransitioning == transitioning) return;
         this.isPanelTransitioning = transitioning;
         mainHandler.removeCallbacks(resetTransitionSafetyRunnable);
         if (transitioning) {
@@ -378,7 +389,7 @@ public class AmbientLightManager {
      * и синхронно строит поле рассеивания (< 0.1 мс), чтобы видео и подсветка отрисовались в одном VSYNC.
      */
     private void sampleFrameIfNeeded(boolean force) {
-        if (!isEnabled || isSuspended || isFrozen || ambientLightView == null) {
+        if (isReleased || !isEnabled || isSuspended || isFrozen || ambientLightView == null) {
             return;
         }
 
@@ -515,6 +526,7 @@ public class AmbientLightManager {
                                       long releaseTimeNs,
                                       @NonNull Format format,
                                       @Nullable MediaFormat mediaFormat) -> {
+            if (isReleased) return;
             latestVideoFrameSeq.incrementAndGet();
             if (isEnabled && !isSuspended && !isFrozen && !isVsyncLoopActive) {
                 if (pausedWakeupPosted.compareAndSet(false, true)) {
@@ -782,8 +794,9 @@ public class AmbientLightManager {
     }
 
     public void refreshAmbientFrame() {
+        if (isReleased) return;
         mainHandler.post(() -> {
-            if (isEnabled && !isSuspended && !isFrozen) {
+            if (!isReleased && isEnabled && !isSuspended && !isFrozen) {
                 sampleFrameIfNeeded(true);
             }
         });
@@ -827,6 +840,7 @@ public class AmbientLightManager {
     public void releaseAmbientPlayer() {
         stopSamplingLoop();
         detachPlayerListeners();
+        mainPlayer = null;
         cachedTextureView = null;
         lastSampledSurfaceTs = Long.MIN_VALUE;
         lastUpdateUptimeMs = 0L;

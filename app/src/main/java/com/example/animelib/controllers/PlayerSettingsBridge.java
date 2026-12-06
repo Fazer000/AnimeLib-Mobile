@@ -416,7 +416,7 @@ public class PlayerSettingsBridge implements PlayerDialogsController.SettingsDat
         PlayerQualityController qCtrl = host.getPlayerQualityController();
         PlayersManager pm = host.getPlayersManager();
         if (qCtrl != null && !Objects.equals(qCtrl.getCurrentVideoDomain(), domain)) {
-            qCtrl.setCurrentVideoDomain(domain);
+            qCtrl.setUserSelectedVideoDomain(domain);
             boolean isKodik = pm != null && pm.getCurrentPlayerData() != null
                     && "kodik".equalsIgnoreCase(pm.getCurrentPlayerData().getPlayer());
             if (!isKodik && host.getActivePlayer() != null) {

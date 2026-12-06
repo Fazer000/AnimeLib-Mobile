@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Глобальный (application-scoped) диспетчер сохранения закладок.
@@ -30,6 +32,7 @@ public class BookmarkSyncDispatcher {
     private static final int MAX_ATTEMPTS = 3;
     private static final long[] RETRY_DELAYS_MS = new long[]{450L, 1000L};
     private static final long AUTO_ERROR_TOAST_COOLDOWN_MS = 3000L;
+    private static final int MAX_HISTORY_ENTRIES = 512;
 
     private static volatile BookmarkSyncDispatcher instance;
 
@@ -103,8 +106,9 @@ public class BookmarkSyncDispatcher {
         this.appContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         this.appApiService = new ApiService(this.appContext);
         this.appDatabaseManager = DatabaseManager.getInstance(this.appContext);
-        this.executor = Executors.newSingleThreadExecutor(r -> {
+        this.executor = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "bookmark-sync-dispatcher");
+            t.setDaemon(true);
             t.setPriority(Thread.NORM_PRIORITY);
             return t;
         });
@@ -173,6 +177,9 @@ public class BookmarkSyncDispatcher {
         if (animeIdOrSlug == null) return;
         String key = animeIdOrSlug.trim().toLowerCase(java.util.Locale.ROOT);
         if (key.isEmpty()) return;
+        if (latestOnlineBookmarkSavedAtByKey.size() >= MAX_HISTORY_ENTRIES) {
+            latestOnlineBookmarkSavedAtByKey.clear();
+        }
         latestOnlineBookmarkSavedAtByKey.merge(key, savedAtMs, Math::max);
         String numericId = OfflineSyncManager.extractNumericAnimeId(key);
         if (numericId != null && !numericId.isEmpty()) {
@@ -252,84 +259,113 @@ public class BookmarkSyncDispatcher {
     }
 
     private void processSlugQueue(final String key) {
-        while (true) {
-            final BookmarkRequest current;
-            synchronized (lock) {
-                current = queuedBySlug.remove(key);
-                if (current == null) {
-                    activeWorkerBySlug.remove(key);
-                    return;
-                }
+        final BookmarkRequest current;
+        synchronized (lock) {
+            current = queuedBySlug.remove(key);
+            if (current == null) {
+                activeWorkerBySlug.remove(key);
+                return;
             }
+        }
+        executeAttempt(key, current, 1);
+    }
 
-            executeWithRetries(key, current);
+    private BookmarkRequest mergeWithQueuedNewer(final String key, @NonNull BookmarkRequest current) {
+        synchronized (lock) {
+            BookmarkRequest newer = queuedBySlug.remove(key);
+            if (newer == null) {
+                return current;
+            }
+            boolean mergedShowSuccess = current.showSuccessToast || newer.showSuccessToast;
+            BookmarkRequest upgraded = new BookmarkRequest(
+                    newer.mediaSlug,
+                    newer.episodeId,
+                    newer.teamId,
+                    newer.translationType,
+                    newer.playerName,
+                    newer.episodeNumber,
+                    newer.timecode,
+                    newer.statusId != null ? newer.statusId : current.statusId,
+                    mergedShowSuccess,
+                    null
+            );
+            upgraded.callbacks.addAll(current.callbacks);
+            upgraded.callbacks.addAll(newer.callbacks);
+            return upgraded;
         }
     }
 
-    private void executeWithRetries(final String key, @NonNull BookmarkRequest initialRequest) {
-        BookmarkRequest current = initialRequest;
-        ApiService.BookmarkSaveResult lastResult = null;
+    private void finishSlugStepAndContinue(final String key) {
+        boolean hasMore;
+        synchronized (lock) {
+            hasMore = queuedBySlug.containsKey(key);
+            if (!hasMore) {
+                activeWorkerBySlug.remove(key);
+            }
+        }
+        if (hasMore) {
+            executor.execute(() -> processSlugQueue(key));
+        }
+    }
 
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            // Если во время ожидания ретрая прилетело более свежее обновление позиции для этого же тайтла — отправляем сразу свежее!
-            synchronized (lock) {
-                BookmarkRequest newer = queuedBySlug.remove(key);
-                if (newer != null) {
-                    boolean mergedShowSuccess = current.showSuccessToast || newer.showSuccessToast;
-                    BookmarkRequest upgraded = new BookmarkRequest(
-                            newer.mediaSlug,
-                            newer.episodeId,
-                            newer.teamId,
-                            newer.translationType,
-                            newer.playerName,
-                            newer.episodeNumber,
-                            newer.timecode,
-                            newer.statusId != null ? newer.statusId : current.statusId,
-                            mergedShowSuccess,
-                            null
-                    );
-                    upgraded.callbacks.addAll(current.callbacks);
-                    upgraded.callbacks.addAll(newer.callbacks);
-                    current = upgraded;
-                }
+    private void executeAttempt(final String key, @NonNull BookmarkRequest initialRequest, final int attempt) {
+        final BookmarkRequest current = mergeWithQueuedNewer(key, initialRequest);
+        final ApiService.BookmarkSaveResult lastResult = sender.send(current);
+
+        if (lastResult != null && lastResult.success) {
+            if (lastSavedSignatureBySlug.size() >= MAX_HISTORY_ENTRIES) {
+                lastSavedSignatureBySlug.clear();
+            }
+            lastSavedSignatureBySlug.put(key, current.signature());
+            recordOnlineBookmarkSaved(current.mediaSlug, System.currentTimeMillis());
+            if (appApiService != null) {
+                appApiService.invalidateAnimeBookmarkCache(current.mediaSlug);
+            }
+            if (offlineTaskCleaner != null) {
+                offlineTaskCleaner.clearPendingTasksForTitle(current.mediaSlug);
+            } else if (appContext != null) {
+                OfflineSyncManager.getInstance(appContext).clearPendingBookmarkTasksForTitleBlocking(current.mediaSlug);
             }
 
-            lastResult = sender.send(current);
-
-            if (lastResult != null && lastResult.success) {
-                lastSavedSignatureBySlug.put(key, current.signature());
-                recordOnlineBookmarkSaved(current.mediaSlug, System.currentTimeMillis());
-                if (appApiService != null) {
-                    appApiService.invalidateAnimeBookmarkCache(current.mediaSlug);
-                }
-                if (offlineTaskCleaner != null) {
-                    offlineTaskCleaner.clearPendingTasksForTitle(current.mediaSlug);
-                } else if (appContext != null) {
-                    OfflineSyncManager.getInstance(appContext).clearPendingBookmarkTasksForTitleBlocking(current.mediaSlug);
-                }
-
-                if (current.showSuccessToast) {
-                    showSuccessToast("Закладка сохранена (" + current.timecode + ")");
-                }
-                dispatchSuccessCallbacks(current.callbacks, current.episodeId);
-                return;
+            if (current.showSuccessToast) {
+                showSuccessToast("Закладка сохранена (" + current.timecode + ")");
             }
+            dispatchSuccessCallbacks(current.callbacks, current.episodeId);
+            finishSlugStepAndContinue(key);
+            return;
+        }
 
-            boolean canRetry = lastResult != null && lastResult.retryable && attempt < MAX_ATTEMPTS;
-            if (!canRetry) {
-                break;
-            }
-
+        boolean canRetry = lastResult != null && lastResult.retryable && attempt < MAX_ATTEMPTS;
+        if (canRetry) {
             long delayMs = RETRY_DELAYS_MS[Math.min(attempt - 1, RETRY_DELAYS_MS.length - 1)];
             safeLogWarn("Bookmark save attempt " + attempt + " failed (" + lastResult.message + "), retrying in " + delayMs + "ms");
+            if (executor instanceof ScheduledExecutorService) {
+                ((ScheduledExecutorService) executor).schedule(
+                        () -> executeAttempt(key, current, attempt + 1),
+                        delayMs,
+                        TimeUnit.MILLISECONDS
+                );
+                return;
+            }
             try {
                 Thread.sleep(delayMs);
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
-                break;
+                handleFinalBookmarkFailure(key, current, lastResult);
+                finishSlugStepAndContinue(key);
+                return;
             }
+            executeAttempt(key, current, attempt + 1);
+            return;
         }
 
+        handleFinalBookmarkFailure(key, current, lastResult);
+        finishSlugStepAndContinue(key);
+    }
+
+    private void handleFinalBookmarkFailure(final String key,
+                                            @NonNull BookmarkRequest current,
+                                            @Nullable ApiService.BookmarkSaveResult lastResult) {
         lastSavedSignatureBySlug.remove(key);
         String rawErr = lastResult != null ? lastResult.message : null;
         String friendlyError = formatBookmarkErrorToast(rawErr);
@@ -349,6 +385,9 @@ public class BookmarkSyncDispatcher {
         Long prev = lastAutoErrorToastTimeBySlug.get(key);
         if (prev != null && (now - prev) < AUTO_ERROR_TOAST_COOLDOWN_MS) {
             return false;
+        }
+        if (lastAutoErrorToastTimeBySlug.size() >= MAX_HISTORY_ENTRIES) {
+            lastAutoErrorToastTimeBySlug.clear();
         }
         lastAutoErrorToastTimeBySlug.put(key, now);
         return true;
