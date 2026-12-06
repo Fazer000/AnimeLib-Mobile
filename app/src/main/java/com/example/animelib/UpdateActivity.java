@@ -28,6 +28,7 @@ import com.example.animelib.services.AppUpdateDownloadService;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.ThemeUtils;
 import com.example.animelib.util.UpdateManager;
+import com.example.animelib.util.markdown.RichTextRenderer;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
@@ -47,7 +48,7 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
     private TextView tvVersionTitle;
     private TextView tvCurrentVsNew;
     private TextView tvReleaseDate;
-    private TextView tvChangelog;
+    private LinearLayout changelogContainer;
 
     private com.example.animelib.ui.views.M3LinearProgressIndicator progressDownload;
     private TextView tvDownloadStatus;
@@ -260,7 +261,7 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
         tvVersionTitle = findViewById(R.id.tvVersionTitle);
         tvCurrentVsNew = findViewById(R.id.tvCurrentVsNew);
         tvReleaseDate = findViewById(R.id.tvReleaseDate);
-        tvChangelog = findViewById(R.id.tvChangelog);
+        changelogContainer = findViewById(R.id.changelogContainer);
 
         progressDownload = findViewById(R.id.progressDownload);
         tvDownloadStatus = findViewById(R.id.tvDownloadStatus);
@@ -388,13 +389,7 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
                 tvReleaseDate.setVisibility(View.GONE);
             }
 
-            String changelogText = info.getChangelog();
-            if (changelogText != null && !changelogText.trim().isEmpty()) {
-                changelogText = changelogText.replaceAll("(?m)^#+\\s*", "• ");
-                tvChangelog.setText(changelogText.trim());
-            } else {
-                tvChangelog.setText("Описание изменений отсутствует.");
-            }
+            renderChangelog(info.getChangelog(), "Описание изменений отсутствует.");
         } else {
             tvVersionTitle.setText("У вас последняя версия");
             tvCurrentVsNew.setText("Текущая версия: v" + currentVer);
@@ -408,16 +403,10 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
                 } else {
                     tvReleaseDate.setVisibility(View.GONE);
                 }
-                String changelogText = displayInfo.getChangelog();
-                if (changelogText != null && !changelogText.trim().isEmpty()) {
-                    changelogText = changelogText.replaceAll("(?m)^#+\\s*", "• ");
-                    tvChangelog.setText(changelogText.trim());
-                } else {
-                    tvChangelog.setText("Установлена актуальная сборка.");
-                }
+                renderChangelog(displayInfo.getChangelog(), "Установлена актуальная сборка.");
             } else {
                 tvReleaseDate.setVisibility(View.GONE);
-                tvChangelog.setText("Обновления отсутствуют.");
+                renderChangelog(null, "Обновления отсутствуют.");
             }
         }
 
@@ -425,6 +414,17 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
         updateBetaManagementVisibility();
 
         syncWithDownloadService(false);
+    }
+
+    private void renderChangelog(@Nullable String markdown, @NonNull String emptyFallback) {
+        if (changelogContainer == null) return;
+        RichTextRenderer.renderMarkdown(
+                this,
+                changelogContainer,
+                markdown,
+                RichTextRenderer.Options.forChangelog(),
+                emptyFallback
+        );
     }
 
     @SuppressLint("SetTextI18n")

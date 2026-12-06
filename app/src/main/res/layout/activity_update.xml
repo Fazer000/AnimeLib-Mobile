@@ -125,23 +125,12 @@
                 android:layout_marginBottom="8dp" />
 
             <LinearLayout
+                android:id="@+id/changelogContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp"
-                android:background="@drawable/card_bg_rounded">
-
-                <TextView
-                    android:id="@+id/tvChangelog"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/ds_text_primary"
-                    android:textSize="@dimen/ds_text_body"
-                    android:lineSpacingExtra="4dp"
-                    android:textIsSelectable="true"
-                    tools:text="- Исправлены ошибки плеера\n- Добавлены новые настройки\n- Оптимизация загрузок" />
-
-            </LinearLayout>
+                android:background="@drawable/card_bg_rounded" />
 
             <!-- M3 Group: Beta Updates & Rollback Section -->
             <LinearLayout
