@@ -106,7 +106,7 @@
                     android:focusable="true"
                     android:fontFamily="@font/open_sans_bold"
                     android:gravity="center_vertical"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="12dp"
                     android:text="● Продолжения"
                     android:textColor="@color/ds_graph_sequel"
                     android:textSize="@dimen/ds_text_micro" />
@@ -121,7 +121,7 @@
                     android:focusable="true"
                     android:fontFamily="@font/open_sans_bold"
                     android:gravity="center_vertical"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="12dp"
                     android:text="┈ Сайд-стори"
                     android:textColor="@color/ds_graph_side"
                     android:textSize="@dimen/ds_text_micro" />
@@ -136,7 +136,7 @@
                     android:focusable="true"
                     android:fontFamily="@font/open_sans_bold"
                     android:gravity="center_vertical"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="12dp"
                     android:text="┈ Альтернатива"
                     android:textColor="@color/ds_graph_alternative"
                     android:textSize="@dimen/ds_text_micro" />
@@ -150,7 +150,7 @@
                     android:focusable="true"
                     android:fontFamily="@font/open_sans_bold"
                     android:gravity="center_vertical"
-                    android:paddingHorizontal="10dp"
+                    android:paddingHorizontal="12dp"
                     android:text="● Рекап"
                     android:textColor="@color/ds_graph_summary"
                     android:textSize="@dimen/ds_text_micro" />

@@ -18,52 +18,66 @@
         android:layout_height="match_parent"
         android:orientation="horizontal">
 
-        <!-- Frameless Poster Cover (0dp left and vertical margins, clipped cleanly by outer card) -->
-        <FrameLayout
-            android:layout_width="76dp"
+        <!-- Rounded Poster Cover (rounded on all 4 sides) -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="64dp"
             android:layout_height="match_parent"
-            android:background="@color/ds_bg_placeholder">
+            android:layout_marginStart="8dp"
+            android:layout_marginVertical="8dp"
+            android:clickable="false"
+            android:focusable="false"
+            app:cardBackgroundColor="@color/ds_bg_placeholder"
+            app:cardCornerRadius="@dimen/ds_radius_md"
+            app:cardElevation="0dp"
+            app:cardPreventCornerOverlap="false"
+            app:strokeWidth="0dp">
 
-            <ImageView
-                android:id="@+id/ivMapCardCover"
+            <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="Обложка аниме"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_image_placeholder" />
+                android:layout_height="match_parent">
 
-            <!-- Chronological step badge -->
-            <TextView
-                android:id="@+id/tvMapCardStepNumber"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|start"
-                android:layout_margin="5dp"
-                android:background="@drawable/bg_rules_number_circle"
-                android:fontFamily="@font/open_sans_bold"
-                android:gravity="center"
-                android:minWidth="18dp"
-                android:paddingHorizontal="5dp"
-                android:paddingVertical="1dp"
-                android:textColor="@color/ds_text_on_accent"
-                android:textSize="@dimen/ds_text_nano" />
+                <ImageView
+                    android:id="@+id/ivMapCardCover"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Обложка аниме"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_image_placeholder" />
 
-            <!-- Current title subtle bottom ribbon on cover -->
-            <TextView
-                android:id="@+id/tvMapCardCurrentBadge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom"
-                android:background="@color/ds_accent_badge_bg"
-                android:fontFamily="@font/open_sans_bold"
-                android:gravity="center"
-                android:letterSpacing="0.03"
-                android:paddingVertical="2dp"
-                android:text="СМОТРИТЕ"
-                android:textColor="@color/ds_text_on_accent"
-                android:textSize="@dimen/ds_text_badge_xs"
-                android:visibility="gone" />
-        </FrameLayout>
+                <!-- Chronological step badge -->
+                <TextView
+                    android:id="@+id/tvMapCardStepNumber"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:layout_margin="4dp"
+                    android:background="@drawable/bg_rules_number_circle"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center"
+                    android:minWidth="18dp"
+                    android:paddingHorizontal="5dp"
+                    android:paddingVertical="1dp"
+                    android:textColor="@color/ds_text_on_accent"
+                    android:textSize="@dimen/ds_text_nano" />
+
+                <!-- Current title subtle bottom ribbon on cover -->
+                <TextView
+                    android:id="@+id/tvMapCardCurrentBadge"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
+                    android:background="@color/ds_accent_badge_bg"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center"
+                    android:letterSpacing="0.03"
+                    android:paddingVertical="2dp"
+                    android:text="СМОТРИТЕ"
+                    android:textColor="@color/ds_text_on_accent"
+                    android:textSize="@dimen/ds_text_badge_xs"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Right Text Column -->
         <LinearLayout

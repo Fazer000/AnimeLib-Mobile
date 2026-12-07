@@ -161,7 +161,7 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
 
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(DesignTokens.dimen(ctx, R.dimen.ds_radius_sm_plus));
+        bg.setCornerRadius(DesignTokens.dimen(ctx, R.dimen.ds_radius_pill));
 
         if (isSelected) {
             bg.setColor(DesignTokens.withAlpha(catColor, 0.18f));

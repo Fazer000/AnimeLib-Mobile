@@ -343,7 +343,7 @@ public final class FranchiseGraphLayoutEngine {
 
         float contentWidth = Math.max(graphMaxX + metrics.paddingX, metrics.cardWidth + metrics.paddingX * 2f);
         float contentHeight = Math.max(effectiveMaxY + metrics.paddingY, metrics.cardHeight + metrics.paddingY * 2f);
-        float headerCenterY = headerTopY + metrics.headerBandHeight * 0.42f;
+        float headerCenterY = headerTopY + metrics.headerBandHeight * 0.28f;
 
         return new LayoutResult(
                 nodeLayouts,

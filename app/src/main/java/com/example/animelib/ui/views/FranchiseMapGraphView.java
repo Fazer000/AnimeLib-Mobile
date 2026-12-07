@@ -199,9 +199,9 @@ public class FranchiseMapGraphView extends ViewGroup {
         cardHeightPx = Math.round(104 * density);
         columnGapPx = Math.round(140 * density);
         rowGapPx = Math.round(32 * density);
-        headerBandPx = Math.round(46 * density);
-        paddingXPx = Math.round(360 * density);
-        paddingYPx = Math.round(300 * density);
+        headerBandPx = Math.round(64 * density);
+        paddingXPx = Math.round(600 * density);
+        paddingYPx = Math.round(600 * density);
 
         initPaints(context);
         initGestures(context);
@@ -241,7 +241,7 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         colPillTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         colPillTextPaint.setColor(textSecondary);
-        colPillTextPaint.setTextSize(11f * density);
+        colPillTextPaint.setTextSize(12.5f * density);
         colPillTextPaint.setTextAlign(Paint.Align.CENTER);
         colPillTextPaint.setTypeface(boldTf != null ? boldTf : Typeface.DEFAULT_BOLD);
 
@@ -402,8 +402,8 @@ public class FranchiseMapGraphView extends ViewGroup {
                 scroller.fling(
                         getScrollX(), getScrollY(),
                         Math.round(-velocityX), Math.round(-velocityY),
-                        0, getMaxScrollX(),
-                        0, getMaxScrollY()
+                        getMinScrollX(), getMaxScrollX(),
+                        getMinScrollY(), getMaxScrollY()
                 );
                 postInvalidateOnAnimation();
                 return true;
@@ -447,8 +447,8 @@ public class FranchiseMapGraphView extends ViewGroup {
         int newScrollY = Math.round(canvasFocusY * clamped - focusY);
 
         scrollTo(
-                Math.max(0, Math.min(newScrollX, getMaxScrollX())),
-                Math.max(0, Math.min(newScrollY, getMaxScrollY()))
+                Math.max(getMinScrollX(), Math.min(newScrollX, getMaxScrollX())),
+                Math.max(getMinScrollY(), Math.min(newScrollY, getMaxScrollY()))
         );
         invalidate();
 
@@ -672,10 +672,12 @@ public class FranchiseMapGraphView extends ViewGroup {
         final int startX = getScrollX();
         final int startY = getScrollY();
 
-        int maxScrollAtEndX = Math.max(0, Math.round(contentWidth * endScale) - getWidth());
-        int maxScrollAtEndY = Math.max(0, Math.round(contentHeight * endScale) - getHeight());
-        final int endX = Math.max(0, Math.min(rawTargetScrollX, maxScrollAtEndX));
-        final int endY = Math.max(0, Math.min(rawTargetScrollY, maxScrollAtEndY));
+        int minScrollAtEndX = getMinScrollForDimension(contentWidth, endScale, getWidth());
+        int maxScrollAtEndX = getMaxScrollForDimension(contentWidth, endScale, getWidth());
+        int minScrollAtEndY = getMinScrollForDimension(contentHeight, endScale, getHeight());
+        int maxScrollAtEndY = getMaxScrollForDimension(contentHeight, endScale, getHeight());
+        final int endX = Math.max(minScrollAtEndX, Math.min(rawTargetScrollX, maxScrollAtEndX));
+        final int endY = Math.max(minScrollAtEndY, Math.min(rawTargetScrollY, maxScrollAtEndY));
 
         cameraAnimator = ValueAnimator.ofFloat(0f, 1f);
         cameraAnimator.setDuration(280);
@@ -692,8 +694,8 @@ public class FranchiseMapGraphView extends ViewGroup {
 
     private void applyCameraImmediate(float scale, int scrollX, int scrollY) {
         this.scaleFactor = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
-        int clampedX = Math.max(0, Math.min(scrollX, getMaxScrollX()));
-        int clampedY = Math.max(0, Math.min(scrollY, getMaxScrollY()));
+        int clampedX = Math.max(getMinScrollX(), Math.min(scrollX, getMaxScrollX()));
+        int clampedY = Math.max(getMinScrollY(), Math.min(scrollY, getMaxScrollY()));
         scrollTo(clampedX, clampedY);
         invalidate();
         if (zoomChangeListener != null) {
@@ -928,7 +930,7 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         float minCoord = 24f * density;
         pos.x = Math.max(minCoord, canvasX - dragOffsetX);
-        pos.y = Math.max(layoutResult.headerCenterY + 26f * density, canvasY - dragOffsetY);
+        pos.y = Math.max(layoutResult.headerCenterY + 28f * density, canvasY - dragOffsetY);
 
         // Clear stale precomputed bypass lanes on edges attached to the manually moved card
         for (FranchiseGraphLayoutEngine.EdgeLayout e : layoutResult.edges) {
@@ -1056,9 +1058,9 @@ public class FranchiseMapGraphView extends ViewGroup {
         if (layoutResult.columns.isEmpty() || getHeight() <= 0) return;
 
         float headerY = layoutResult.headerCenterY;
-        float pillHeight = 24f * density;
+        float pillHeight = 36f * density;
         float pillHalfH = pillHeight * 0.5f;
-        float pillPadH = 12f * density;
+        float pillPadH = 14f * density;
 
         // Span vertical dashed column guide across the entire height, anchored to the 12dp dash cycle
         // so dashes stay completely steady while scrolling; year pill stays at its fixed headerY.
@@ -1575,19 +1577,49 @@ public class FranchiseMapGraphView extends ViewGroup {
         super.onDetachedFromWindow();
     }
 
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        clampScroll();
+    }
+
     private void clampScroll() {
-        int clampedX = Math.max(0, Math.min(getScrollX(), getMaxScrollX()));
-        int clampedY = Math.max(0, Math.min(getScrollY(), getMaxScrollY()));
+        int clampedX = Math.max(getMinScrollX(), Math.min(getScrollX(), getMaxScrollX()));
+        int clampedY = Math.max(getMinScrollY(), Math.min(getScrollY(), getMaxScrollY()));
         if (clampedX != getScrollX() || clampedY != getScrollY()) {
             scrollTo(clampedX, clampedY);
         }
     }
 
+    private int getMinScrollForDimension(int contentSize, float scale, int viewSize) {
+        int scaled = Math.round(contentSize * scale);
+        if (viewSize > 0 && scaled < viewSize) {
+            return Math.round((scaled - viewSize) * 0.5f);
+        }
+        return 0;
+    }
+
+    private int getMaxScrollForDimension(int contentSize, float scale, int viewSize) {
+        int scaled = Math.round(contentSize * scale);
+        if (viewSize > 0 && scaled < viewSize) {
+            return Math.round((scaled - viewSize) * 0.5f);
+        }
+        return Math.max(0, scaled - viewSize);
+    }
+
+    private int getMinScrollX() {
+        return getMinScrollForDimension(contentWidth, scaleFactor, getWidth());
+    }
+
+    private int getMinScrollY() {
+        return getMinScrollForDimension(contentHeight, scaleFactor, getHeight());
+    }
+
     private int getMaxScrollX() {
-        return Math.max(0, Math.round(contentWidth * scaleFactor) - getWidth());
+        return getMaxScrollForDimension(contentWidth, scaleFactor, getWidth());
     }
 
     private int getMaxScrollY() {
-        return Math.max(0, Math.round(contentHeight * scaleFactor) - getHeight());
+        return getMaxScrollForDimension(contentHeight, scaleFactor, getHeight());
     }
 }
