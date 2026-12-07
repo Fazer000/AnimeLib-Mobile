@@ -220,7 +220,7 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         dotGridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         dotGridPaint.setStyle(Paint.Style.FILL);
-        dotGridPaint.setColor(DesignTokens.withAlpha(textMuted, 0.38f));
+        dotGridPaint.setColor(DesignTokens.withAlpha(textMuted, 0.18f));
 
         guideLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         guideLinePaint.setStyle(Paint.Style.STROKE);
