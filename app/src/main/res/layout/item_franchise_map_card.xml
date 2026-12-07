@@ -18,16 +18,14 @@
         android:layout_height="match_parent"
         android:orientation="horizontal">
 
-        <!-- Rounded Poster Cover (rounded on all 4 sides) -->
+        <!-- Rounded Poster Cover (rounded on all 4 sides, flush to card edge) -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="64dp"
+            android:layout_width="76dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="8dp"
-            android:layout_marginVertical="8dp"
             android:clickable="false"
             android:focusable="false"
             app:cardBackgroundColor="@color/ds_bg_placeholder"
-            app:cardCornerRadius="@dimen/ds_radius_md"
+            app:cardCornerRadius="@dimen/ds_radius_lg"
             app:cardElevation="0dp"
             app:cardPreventCornerOverlap="false"
             app:strokeWidth="0dp">
@@ -50,7 +48,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="top|start"
-                    android:layout_margin="4dp"
+                    android:layout_margin="5dp"
                     android:background="@drawable/bg_rules_number_circle"
                     android:fontFamily="@font/open_sans_bold"
                     android:gravity="center"

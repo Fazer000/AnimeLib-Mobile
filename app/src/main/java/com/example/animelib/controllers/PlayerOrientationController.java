@@ -154,9 +154,14 @@ public class PlayerOrientationController {
 
     public void setupFullscreen(@Nullable PlayerCommentsController commentsController) {
         if (activity == null) return;
+        boolean isPortrait = activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        setupFullscreen(commentsController, isPortrait);
+    }
+
+    public void setupFullscreen(@Nullable PlayerCommentsController commentsController, boolean isPortrait) {
+        if (activity == null) return;
         Window window = activity.getWindow();
         if (window != null) {
-            boolean isPortrait = activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
 
             WindowCompat.setDecorFitsSystemWindows(window, false);
 
@@ -267,15 +272,23 @@ public class PlayerOrientationController {
     }
 
     public void applyOrientationLayout(OrientationLayoutHost host) {
+        applyOrientationLayout(host, null);
+    }
+
+    public void applyOrientationLayout(OrientationLayoutHost host, @Nullable Configuration overrideConfig) {
         if (activity == null || host == null) return;
         PlayerUIBinder ui = host.getUiBinder();
         if (ui == null) return;
 
         try {
-            PlayerCommentsController commentsCtrl = host.getCommentsController();
-            setupFullscreen(commentsCtrl);
+            int orientation = (overrideConfig != null && overrideConfig.orientation != Configuration.ORIENTATION_UNDEFINED)
+                    ? overrideConfig.orientation
+                    : activity.getResources().getConfiguration().orientation;
             boolean isInPip = com.example.animelib.ui.sheets.FlexibleBottomSheetDialog.isActivityInPip(activity);
-            boolean isPortrait = !isInPip && (activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
+            boolean isPortrait = !isInPip && (orientation == Configuration.ORIENTATION_PORTRAIT);
+
+            PlayerCommentsController commentsCtrl = host.getCommentsController();
+            setupFullscreen(commentsCtrl, isPortrait);
             boolean isOfflineMode = host.isOfflineMode();
 
             if (ui.menuPanelContainer != null) {
@@ -309,7 +322,7 @@ public class PlayerOrientationController {
             }
             EpisodesManager episodesManager = host.getEpisodesManager();
             if (episodesManager != null) {
-                episodesManager.hideEpisodesMenu();
+                episodesManager.forceResetForOrientation(isPortrait);
             }
             PlayerRelatedTitlesController relatedCtrl = host.getRelatedTitlesController();
             RelatedTitlesManager rtm = relatedCtrl != null ? relatedCtrl.getRelatedTitlesManager() : null;
@@ -558,6 +571,10 @@ public class PlayerOrientationController {
             }
 
             if (landscapeTargetView != null) {
+                landscapeTargetView.animate().cancel();
+                landscapeTargetView.setAlpha(1f);
+                landscapeTargetView.setScaleX(1f);
+                landscapeTargetView.setScaleY(1f);
                 if (isPortrait) {
                     landscapeTargetView.setVisibility(View.GONE);
                 } else {
@@ -581,6 +598,7 @@ public class PlayerOrientationController {
             View overlayBadgesContainer = controllerView.findViewById(R.id.overlayBadgesContainer);
 
             if (playersControlBarView != null && exoProgress != null && timeAndControlsContainer != null) {
+                playersControlBarView.animate().cancel();
                 playersControlBarView.setClipChildren(false);
                 playersControlBarView.setClipToPadding(false);
 
@@ -668,6 +686,7 @@ public class PlayerOrientationController {
                 playersControlBarView.setVisibility(View.VISIBLE);
                 exoProgress.setVisibility(View.VISIBLE);
                 timeAndControlsContainer.setVisibility(View.VISIBLE);
+                playersControlBarView.requestLayout();
 
                 View timeCodeContainer = controllerView.findViewById(R.id.timeCodeContainer);
                 if (timeCodeContainer != null) timeCodeContainer.setVisibility(View.VISIBLE);

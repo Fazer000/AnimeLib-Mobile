@@ -797,8 +797,22 @@ public class EpisodesManager {
         View targetView = getLandscapeEpisodesView();
 
         if (isPortrait()) {
+            ++episodesTransitionGen;
             endEpisodesTransition(-1);
-            if (targetView != null) targetView.setVisibility(View.GONE);
+            if (targetView != null) {
+                targetView.animate().cancel();
+                targetView.setAlpha(1f);
+                targetView.setScaleX(1f);
+                targetView.setScaleY(1f);
+                targetView.setVisibility(View.GONE);
+            }
+            if (episodesRecyclerView != null) {
+                episodesRecyclerView.animate().cancel();
+                episodesRecyclerView.setAlpha(1f);
+                episodesRecyclerView.setScaleX(1f);
+                episodesRecyclerView.setScaleY(1f);
+                episodesRecyclerView.setVisibility(View.GONE);
+            }
             playersControlBar.animate().cancel();
             playersControlBar.setTranslationY(0f);
             updateEpisodeNavigationButtonsVisibility();
@@ -826,7 +840,7 @@ public class EpisodesManager {
                     .setDuration(150)
                     .setInterpolator(new AccelerateInterpolator())
                     .withEndAction(() -> {
-                        if (myGen == episodesTransitionGen && !isEpisodesMenuVisible && !isVerticalDragging) {
+                        if (myGen == episodesTransitionGen && !isEpisodesMenuVisible && !isVerticalDragging && !isPortrait()) {
                             // Устанавливаем INVISIBLE чтобы сохранить место в layout
                             targetView.setVisibility(View.INVISIBLE);
                         }
@@ -1377,16 +1391,67 @@ public class EpisodesManager {
      */
     public void resetControllerPosition() {
         isVerticalDragging = false;
+        ++episodesTransitionGen;
         endEpisodesTransition(-1);
         closeLandscapeSearch(true);
         if (playersControlBar != null) {
             playersControlBar.animate().cancel();
             playersControlBar.setTranslationY(0f);
         }
+        View targetView = getLandscapeEpisodesView();
+        if (targetView != null) {
+            targetView.animate().cancel();
+            targetView.setAlpha(1f);
+            targetView.setScaleX(1f);
+            targetView.setScaleY(1f);
+            targetView.setVisibility(isPortrait() ? View.GONE : View.INVISIBLE);
+        }
         if (episodesRecyclerView != null) {
+            episodesRecyclerView.animate().cancel();
             episodesRecyclerView.setVisibility(View.GONE);
         }
         isEpisodesMenuVisible = false;
+    }
+
+    /**
+     * Синхронно сбрасывает состояние карусели эпизодов и отменяет отложенные анимации при смене ориентации / выходе из PiP.
+     */
+    public void forceResetForOrientation(boolean isPortrait) {
+        isVerticalDragging = false;
+        isEpisodesMenuVisible = false;
+        ++episodesTransitionGen;
+        endEpisodesTransition(-1);
+        closeLandscapeSearch(true);
+
+        if (playersControlBar != null) {
+            playersControlBar.animate().cancel();
+            playersControlBar.setTranslationY(isPortrait ? 0f : totalOffsetPx);
+        }
+
+        View targetView = getLandscapeEpisodesView();
+        if (targetView != null) {
+            targetView.animate().cancel();
+            targetView.setAlpha(1f);
+            targetView.setScaleX(1f);
+            targetView.setScaleY(1f);
+            targetView.setVisibility(isPortrait ? View.GONE : View.INVISIBLE);
+        }
+
+        if (episodesRecyclerView != null) {
+            episodesRecyclerView.animate().cancel();
+            episodesRecyclerView.setAlpha(1f);
+            episodesRecyclerView.setScaleX(1f);
+            episodesRecyclerView.setScaleY(1f);
+            episodesRecyclerView.setVisibility(isPortrait ? View.GONE : View.VISIBLE);
+        }
+
+        if (playerControlsCallback != null) {
+            playerControlsCallback.onPlayerControlsAutoHideChanged(true);
+        }
+        updateEpisodeNavigationButtonsVisibility();
+        if (visibilityCallback != null) {
+            visibilityCallback.onEpisodesVisibilityChanged(false);
+        }
     }
 
     /**
@@ -1639,7 +1704,7 @@ public class EpisodesManager {
                     .setDuration(150)
                     .setInterpolator(new AccelerateInterpolator())
                     .withEndAction(() -> {
-                        if (myGen == episodesTransitionGen && !isEpisodesMenuVisible && !isVerticalDragging) {
+                        if (myGen == episodesTransitionGen && !isEpisodesMenuVisible && !isVerticalDragging && !isPortrait()) {
                             finalTarget.setVisibility(View.INVISIBLE);
                         }
                     })

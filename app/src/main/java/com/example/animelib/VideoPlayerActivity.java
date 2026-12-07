@@ -592,8 +592,13 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
             @Override
             public void onPipExitUIState() {
+                onPipExitUIState(null);
+            }
+
+            @Override
+            public void onPipExitUIState(@Nullable Configuration newConfig) {
                 pipUiPreparedForEntry = false;
-                showAllUI();
+                showAllUI(newConfig);
             }
 
             @Override
@@ -1961,6 +1966,19 @@ public class VideoPlayerActivity extends AppCompatActivity {
     }
 
     private void checkAndUpdateOrientation() {
+        checkAndUpdateOrientation(null);
+    }
+
+    private void checkAndUpdateOrientation(@Nullable Configuration overrideConfig) {
+        if (overrideConfig != null && overrideConfig.orientation != Configuration.ORIENTATION_UNDEFINED) {
+            boolean isInPip = isInPipMode();
+            boolean isPortrait = !isInPip && (overrideConfig.orientation == Configuration.ORIENTATION_PORTRAIT);
+            if (playerOrientationController != null) {
+                playerOrientationController.setupFullscreen(playerCommentsController, isPortrait);
+                playerOrientationController.applyOrientationLayout(createOrientationLayoutHost(), overrideConfig);
+            }
+            return;
+        }
         setupFullscreen();
         if (playerOrientationController != null) {
             playerOrientationController.applyOrientationLayout(createOrientationLayoutHost());
@@ -2105,7 +2123,11 @@ public class VideoPlayerActivity extends AppCompatActivity {
     }
 
     private void showAllUI() {
-        checkAndUpdateOrientation();
+        showAllUI(null);
+    }
+
+    private void showAllUI(@Nullable Configuration overrideConfig) {
+        checkAndUpdateOrientation(overrideConfig);
         if (timecodeManager != null) {
             timecodeManager.setInPipMode(false);
         }
@@ -2292,8 +2314,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
         if (playerOrientationController != null) {
             playerOrientationController.onConfigurationChanged(newConfig);
         }
-        setupFullscreen();
-        checkAndUpdateOrientation();
+        checkAndUpdateOrientation(newConfig);
         if (ambientLightManager != null) {
             ambientLightManager.onConfigurationChanged();
         }
@@ -2306,7 +2327,26 @@ public class VideoPlayerActivity extends AppCompatActivity {
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @NonNull Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (playerPipController != null) {
-            playerPipController.onPictureInPictureModeChanged(isInPictureInPictureMode);
+            playerPipController.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        }
+        if (!isInPictureInPictureMode && playerUIBinder != null && playerUIBinder.mainVideoLayout != null) {
+            playerUIBinder.mainVideoLayout.post(() -> {
+                if (isFinishing() || isDestroyed() || isInPipMode()) {
+                    return;
+                }
+                boolean portraitNow = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+                if (portraitNow) {
+                    boolean carouselNotGone = playerUIBinder.landscapeEpisodesContainer != null
+                            && playerUIBinder.landscapeEpisodesContainer.getVisibility() != View.GONE;
+                    boolean barTranslated = playerUIBinder.playersControlBar != null
+                            && Math.abs(playerUIBinder.playersControlBar.getTranslationY()) > 0.5f;
+                    boolean bottomHidden = playerUIBinder.portraitBottomContainer != null
+                            && playerUIBinder.portraitBottomContainer.getVisibility() != View.VISIBLE;
+                    if (carouselNotGone || barTranslated || bottomHidden) {
+                        checkAndUpdateOrientation(null);
+                    }
+                }
+            });
         }
     }
 

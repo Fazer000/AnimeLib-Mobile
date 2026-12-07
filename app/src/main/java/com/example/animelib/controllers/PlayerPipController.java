@@ -8,10 +8,13 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.util.Log;
 import android.util.Rational;
+
+import androidx.annotation.Nullable;
 
 import androidx.media3.exoplayer.ExoPlayer;
 
@@ -43,6 +46,9 @@ public class PlayerPipController {
         default void onPipPrepareEnter() {}
         void onPipEnterUIState();
         void onPipExitUIState();
+        default void onPipExitUIState(@Nullable Configuration newConfig) {
+            onPipExitUIState();
+        }
         void onPipSeekingStarted();
         void onPipSeekingEnded();
     }
@@ -228,6 +234,10 @@ public class PlayerPipController {
     }
 
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {
+        onPictureInPictureModeChanged(isInPictureInPictureMode, null);
+    }
+
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @Nullable Configuration newConfig) {
         this.isInPictureInPictureMode = isInPictureInPictureMode;
         if (isInPictureInPictureMode) {
             ExoPlayer player = callback != null ? callback.getPlayer() : null;
@@ -241,7 +251,7 @@ public class PlayerPipController {
             Log.d(TAG, "Entered Picture-in-Picture mode");
         } else {
             shouldResumeOnPipEnter = false;
-            if (callback != null) callback.onPipExitUIState();
+            if (callback != null) callback.onPipExitUIState(newConfig);
             updatePictureInPictureParams();
             Log.d(TAG, "Exited Picture-in-Picture mode");
         }
