@@ -7,22 +7,34 @@ import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
 import com.example.animelib.R;
 import com.example.animelib.data.DatabaseManager;
+import com.example.animelib.data.entity.DownloadedAnimeEntity;
 import com.example.animelib.data.entity.DownloadedEpisodeEntity;
+import com.example.animelib.managers.DownloadsManager;
 import com.example.animelib.managers.EpisodesManager;
+import com.example.animelib.managers.OfflineSyncManager;
 import com.example.animelib.managers.PlayersManager;
+import com.example.animelib.models.DownloadTask;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
+import com.example.animelib.models.OfflineEpisodeMetadata;
 import com.example.animelib.services.DownloadService;
 import com.example.animelib.ui.sheets.DownloadBottomSheet;
 import com.example.animelib.ui.sheets.DownloadProgressBottomSheet;
+import com.example.animelib.util.AutoQualityHelper;
+import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.DownloadAnimationUtils;
+import com.example.animelib.util.FileUtils;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 
 /**
  * Контроллер скачивания серий и отслеживания прогресса скачивания.
@@ -45,6 +57,7 @@ public class PlayerDownloadController {
     private int currentDownloadPercent = 0;
     private DownloadService.ProgressListener progressListener;
     private DownloadService.QueueProgressListener queueProgressListener;
+    private DownloadService.ProgressListener redownloadOfflineListener;
 
     public interface DownloadCallback {
         String getAnimeId();
@@ -452,6 +465,227 @@ public class PlayerDownloadController {
         return com.example.animelib.util.AutoQualityHelper.isDownloadedQuality(quality);
     }
 
+    public void redownloadBrokenEpisode(
+            @Nullable String failedVideoUrl,
+            @Nullable ExecutorService executor,
+            @Nullable EpisodesManager episodesManager,
+            @Nullable PlayersManager playersManager,
+            @Nullable PlayerQualityController qualityController,
+            @Nullable PlayerOfflineController offlineController,
+            @Nullable PlayerVideoResolverController videoResolverController,
+            @Nullable Runnable requestNotificationPermissionAction) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+
+        if (!OfflineSyncManager.isNetworkAvailable(activity)) {
+            CustomToast.showWarning(activity, "Нет подключения к интернету для перекачивания эпизода");
+            return;
+        }
+
+        Runnable work = () -> {
+            DownloadedEpisodeEntity dep = null;
+            if (databaseManager != null && failedVideoUrl != null && !failedVideoUrl.trim().isEmpty()) {
+                dep = databaseManager.findEpisodeByPath(failedVideoUrl);
+            }
+            if (dep == null && offlineController != null) {
+                dep = offlineController.getDownloadedEpisodeForActive();
+                if (dep == null) {
+                    dep = offlineController.getCurrentOfflineEpisode();
+                }
+            }
+
+            EpisodesListResponse.EpisodeItem curEp = episodesManager != null ? episodesManager.getCurrentEpisode() : null;
+            EpisodeResponse.PlayerData curPd = playersManager != null ? playersManager.getCurrentPlayerData() : null;
+
+            String animeId = dep != null && dep.getAnimeId() != null && !dep.getAnimeId().trim().isEmpty()
+                    ? dep.getAnimeId().trim()
+                    : (callback != null ? callback.getAnimeId() : null);
+
+            String animeTitle = dep != null && dep.getAnimeTitle() != null && !dep.getAnimeTitle().trim().isEmpty()
+                    ? dep.getAnimeTitle().trim()
+                    : (callback != null ? callback.getAnimeTitle() : null);
+
+            String posterUrl = callback != null ? callback.getPosterUrl() : null;
+            if ((posterUrl == null || posterUrl.trim().isEmpty()) && databaseManager != null && animeId != null) {
+                DownloadedAnimeEntity animeEntity = databaseManager.getDownloadedAnimeSync(animeId);
+                if (animeEntity != null) {
+                    if (posterUrl == null || posterUrl.trim().isEmpty()) {
+                        posterUrl = animeEntity.getPosterUrl();
+                    }
+                    if ((animeTitle == null || animeTitle.trim().isEmpty()) && animeEntity.getTitle() != null) {
+                        animeTitle = animeEntity.getTitle();
+                    }
+                }
+            }
+
+            int episodeId = dep != null && dep.getEpisodeId() > 0
+                    ? dep.getEpisodeId()
+                    : (curEp != null ? curEp.getId() : 0);
+            String episodeNumber = dep != null && dep.getEpisodeNumber() != null && !dep.getEpisodeNumber().trim().isEmpty()
+                    ? dep.getEpisodeNumber().trim()
+                    : (curEp != null && curEp.getNumber() != null ? curEp.getNumber().trim() : "1");
+            String episodeName = dep != null && dep.getEpisodeName() != null
+                    ? dep.getEpisodeName()
+                    : (curEp != null ? curEp.getName() : "");
+
+            String teamName = dep != null && dep.getTeamName() != null && !dep.getTeamName().trim().isEmpty()
+                    ? dep.getTeamName().trim()
+                    : ((curPd != null && curPd.getTeam() != null && curPd.getTeam().getName() != null)
+                            ? curPd.getTeam().getName().trim() : "Озвучка");
+            int teamId = dep != null && dep.getTeamId() > 0
+                    ? dep.getTeamId()
+                    : ((curPd != null && curPd.getTeam() != null) ? curPd.getTeam().getId() : 0);
+            int playerId = dep != null && dep.getPlayerId() > 0
+                    ? dep.getPlayerId()
+                    : (curPd != null ? curPd.getId() : 0);
+            int translationTypeId = (curPd != null && curPd.getTranslationType() != null)
+                    ? curPd.getTranslationType().getId() : 0;
+            String playerType = dep != null && dep.getPlayerType() != null && !dep.getPlayerType().trim().isEmpty()
+                    ? dep.getPlayerType().trim()
+                    : (curPd != null && curPd.getPlayer() != null ? curPd.getPlayer().trim() : "animelib");
+
+            String rawQuality = dep != null && dep.getQuality() != null && !dep.getQuality().trim().isEmpty()
+                    ? dep.getQuality().trim()
+                    : (qualityController != null ? qualityController.getPreferredQuality() : "1080p");
+            String normalizedQuality = AutoQualityHelper.normalizeResolutionLabel(rawQuality);
+            if (normalizedQuality == null || normalizedQuality.isEmpty() || "Авто".equalsIgnoreCase(normalizedQuality)) {
+                normalizedQuality = "1080p";
+            }
+            String qualityNum = normalizedQuality.replace("p", "").trim();
+            if (qualityNum.isEmpty()) {
+                qualityNum = "1080";
+            }
+
+            if (animeId == null || animeId.isEmpty() || episodeId <= 0) {
+                Runnable warn = () -> CustomToast.showWarning(activity,
+                        "Не удалось определить параметры эпизода для перекачивания");
+                if (callback != null) callback.safeRunOnUiThread(warn);
+                else activity.runOnUiThread(warn);
+                return;
+            }
+
+            final DownloadTask task = new DownloadTask(
+                    animeId,
+                    animeTitle != null && !animeTitle.isEmpty() ? animeTitle : ("Аниме #" + animeId),
+                    posterUrl,
+                    episodeId,
+                    episodeNumber,
+                    episodeName,
+                    teamName,
+                    teamId,
+                    playerId,
+                    translationTypeId,
+                    playerType,
+                    qualityNum
+            );
+
+            // Удаляем повреждённый файл и запись в БД синхронно на фоновом потоке до постановки в очередь
+            if (dep != null && databaseManager != null) {
+                databaseManager.deleteDownloadedEpisodeSync(dep.getId(), dep.getAnimeId());
+            }
+            if (failedVideoUrl != null) {
+                FileUtils.deleteDownloadedEpisodeFiles(failedVideoUrl);
+                FileUtils.deleteDownloadTempFiles(failedVideoUrl);
+            }
+            File expectedOutFile = DownloadsManager.resolveOutputFileForTask(activity, task);
+            FileUtils.deleteDownloadedEpisodeFiles(expectedOutFile.getAbsolutePath());
+            FileUtils.deleteDownloadTempFiles(expectedOutFile.getAbsolutePath());
+
+            final boolean isOfflineMode = offlineController != null && offlineController.isOfflineMode();
+            final DownloadedEpisodeEntity finalDep = dep;
+            final String finalAnimeTitle = task.getAnimeTitle();
+            final String finalEpisodeTitle = "Серия " + episodeNumber;
+
+            Runnable uiAction = () -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+
+                if (requestNotificationPermissionAction != null) {
+                    requestNotificationPermissionAction.run();
+                }
+
+                if (isOfflineMode) {
+                    attachOfflineRedownloadListener(expectedOutFile, finalAnimeTitle, finalEpisodeTitle, offlineController);
+                }
+
+                DownloadService.forceRedownload(activity, task);
+                CustomToast.showInfo(activity, "Перекачивание эпизода запущено: " + finalEpisodeTitle);
+
+                if (qualityController != null) {
+                    qualityController.setUsingDownloadedSource(false);
+                    qualityController.refreshQualityUiState();
+                }
+
+                if (!isOfflineMode) {
+                    boolean canStreamOnline = curPd != null
+                            && (offlineController == null || !offlineController.isSyntheticPlayerData(curPd));
+                    if (canStreamOnline && videoResolverController != null) {
+                        videoResolverController.onPlayerSelected(curPd);
+                    } else if (playersManager != null && episodeId > 0) {
+                        playersManager.loadPlayersForEpisode(episodeId, false);
+                    } else {
+                        showDownloadProgressBottomSheet();
+                    }
+                } else {
+                    showDownloadProgressBottomSheet();
+                }
+            };
+
+            if (callback != null) {
+                callback.safeRunOnUiThread(uiAction);
+            } else {
+                activity.runOnUiThread(uiAction);
+            }
+        };
+
+        if (executor != null) {
+            executor.execute(work);
+        } else {
+            new Thread(work, "redownload-episode-init").start();
+        }
+    }
+
+    private void attachOfflineRedownloadListener(
+            File expectedOutFile,
+            String animeTitle,
+            String episodeTitle,
+            PlayerOfflineController offlineController) {
+        if (redownloadOfflineListener != null) {
+            DownloadService.removeProgressListener(redownloadOfflineListener);
+            redownloadOfflineListener = null;
+        }
+        redownloadOfflineListener = new DownloadService.ProgressListener() {
+            @Override
+            public void onProgress(int currentTaskIndex, int totalTasks, int taskPercent, String currentTaskTitle) {}
+
+            @Override
+            public void onFinished(int totalDownloaded, int errorCount, boolean wasCancelled) {
+                DownloadService.removeProgressListener(this);
+                if (redownloadOfflineListener == this) {
+                    redownloadOfflineListener = null;
+                }
+                if (wasCancelled || activity == null || activity.isFinishing() || activity.isDestroyed()) {
+                    return;
+                }
+                if (expectedOutFile.exists() && expectedOutFile.length() > 0 && offlineController != null) {
+                    Runnable resumePlay = () -> {
+                        if (activity.isFinishing() || activity.isDestroyed()) return;
+                        Fragment sheet = activity.getSupportFragmentManager().findFragmentByTag("DownloadProgressBottomSheet");
+                        if (sheet instanceof DownloadProgressBottomSheet) {
+                            ((DownloadProgressBottomSheet) sheet).dismissAllowingStateLoss();
+                        }
+                        CustomToast.showSuccess(activity, "Эпизод перекачан, запускаем воспроизведение");
+                        offlineController.playOfflineFile(expectedOutFile.getAbsolutePath(), animeTitle, episodeTitle);
+                    };
+                    if (callback != null) callback.safeRunOnUiThread(resumePlay);
+                    else activity.runOnUiThread(resumePlay);
+                }
+            }
+
+            @Override
+            public void onError(String message) {}
+        };
+        DownloadService.addProgressListener(redownloadOfflineListener);
+    }
+
     public void cleanup() {
         if (progressListener != null) {
             DownloadService.removeProgressListener(progressListener);
@@ -460,6 +694,10 @@ public class PlayerDownloadController {
         if (queueProgressListener != null) {
             DownloadService.removeQueueProgressListener(queueProgressListener);
             queueProgressListener = null;
+        }
+        if (redownloadOfflineListener != null) {
+            DownloadService.removeProgressListener(redownloadOfflineListener);
+            redownloadOfflineListener = null;
         }
         if (btnDownloadFromMenu != null) {
             DownloadAnimationUtils.stopDownloadAnimation(btnDownloadFromMenu);

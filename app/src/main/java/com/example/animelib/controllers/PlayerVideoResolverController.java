@@ -10,6 +10,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.datasource.FileDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
@@ -24,11 +25,14 @@ import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
+import com.example.animelib.models.OfflineEpisodeMetadata;
 import com.example.animelib.util.AnimelibCdnManager;
 import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.AutoQualityHelper;
 
+import java.io.EOFException;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -96,6 +100,7 @@ public class PlayerVideoResolverController {
         void onAnimeInfoHeaderFull();
         void switchMediaSource(String newVideoUrl, long startPosition, boolean playWhenReady);
         default void onVoiceoverSelected(@Nullable EpisodeResponse.PlayerData playerData, boolean isNewEpisode) {}
+        default void onRedownloadBrokenEpisode(@Nullable String failedVideoUrl) {}
     }
 
     private final ApiService apiService;
@@ -598,7 +603,7 @@ public class PlayerVideoResolverController {
         String errorMsg = "Ошибка воспроизведения: " + (error != null ? error.getMessage() : "неизвестная ошибка");
         String logDetails = buildErrorLog(error);
         if (dialogsCtrl != null) {
-            dialogsCtrl.showVideoErrorDialog("Ошибка воспроизведения", errorMsg, logDetails, () -> {
+            Runnable retryAction = () -> {
                 resetKodikRecoveryState();
                 resetAnimelibRecoveryState();
                 if (playersManager != null && playersManager.getCurrentPlayerData() != null) {
@@ -611,8 +616,71 @@ public class PlayerVideoResolverController {
                 } else if (currentVideoUrl != null) {
                     retryWithUrl(currentVideoUrl);
                 }
-            }, false);
+            };
+
+            if (isCorruptedDownloadedFileError(error, currentVideoUrl, provider.shouldPlayDownloadedFile())) {
+                String downloadedErrorMsg = "Не удалось воспроизвести скачанный эпизод: файл повреждён или загружен не полностью. Перекачайте эпизод, чтобы восстановить воспроизведение.";
+                dialogsCtrl.showDownloadedVideoErrorDialog(
+                        "Ошибка скачанного файла",
+                        downloadedErrorMsg,
+                        logDetails,
+                        retryAction,
+                        () -> host.onRedownloadBrokenEpisode(currentVideoUrl)
+                );
+                return;
+            }
+
+            dialogsCtrl.showVideoErrorDialog("Ошибка воспроизведения", errorMsg, logDetails, retryAction, false);
         }
+    }
+
+    public static boolean isCorruptedDownloadedFileError(
+            @Nullable PlaybackException error,
+            @Nullable String currentVideoUrl,
+            boolean isPlayingDownloadedSource) {
+        if (error == null) return false;
+        return isCorruptedDownloadedFileError(
+                error.errorCode, error.getCause(), currentVideoUrl, isPlayingDownloadedSource);
+    }
+
+    public static boolean isCorruptedDownloadedFileError(
+            int errorCode,
+            @Nullable Throwable initialCause,
+            @Nullable String currentVideoUrl,
+            boolean isPlayingDownloadedSource) {
+        boolean isLocalFile = OfflineEpisodeMetadata.isLocalMediaPath(currentVideoUrl);
+        if (!isLocalFile) {
+            if (!isPlayingDownloadedSource) {
+                return false;
+            }
+            if (currentVideoUrl != null) {
+                String lower = currentVideoUrl.trim().toLowerCase(Locale.ROOT);
+                if (lower.startsWith("http://") || lower.startsWith("https://")) {
+                    return false;
+                }
+            }
+        }
+
+        if (errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+                || errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+                || errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                || errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) {
+            return true;
+        }
+
+        Throwable cause = initialCause;
+        int depth = 0;
+        while (cause != null && depth < 6) {
+            if (cause instanceof FileDataSource.FileDataSourceException
+                    || cause instanceof EOFException
+                    || cause instanceof FileNotFoundException) {
+                return true;
+            }
+            cause = cause.getCause();
+            depth++;
+        }
+
+        return errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED && isLocalFile;
     }
 
     private String buildErrorLog(PlaybackException error) {

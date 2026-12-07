@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="340dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp"
+    android:background="@drawable/bg_ignore_dialog">
+
+    <!-- Header with Icon, Title, and Close cross -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <FrameLayout
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_btn_ignore_danger"
+            android:layout_marginEnd="12dp">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_exclamation_mark"
+                app:tint="@color/ds_status_danger_fg"
+                android:contentDescription="Ошибка скачанного файла" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/downloadedErrorTitleText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Ошибка скачанного файла"
+            android:textColor="@color/ds_text_strong"
+            android:textSize="@dimen/ds_text_title"
+            android:fontFamily="@font/open_sans_bold"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/closeDownloadedErrorCrossButton"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_close"
+            app:tint="@color/ds_icon_secondary"
+            android:contentDescription="Закрыть"
+            android:padding="6dp" />
+    </LinearLayout>
+
+    <!-- Error message details -->
+    <TextView
+        android:id="@+id/downloadedErrorMessageText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="Не удалось воспроизвести скачанный эпизод: файл повреждён или загружен не полностью. Перекачайте эпизод, чтобы восстановить воспроизведение."
+        android:textColor="@color/ds_text_body_dialog"
+        android:textSize="@dimen/ds_text_body"
+        android:fontFamily="@font/open_sans"
+        android:lineSpacingExtra="2dp" />
+
+    <!-- Current player & quality details -->
+    <TextView
+        android:id="@+id/downloadedErrorPlayerDetailsText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:padding="10dp"
+        android:text="Плеер: -"
+        android:textColor="@color/ds_text_muted"
+        android:textSize="@dimen/ds_text_body_sm"
+        android:fontFamily="@font/open_sans"
+        android:background="@drawable/bg_ignore_info_card"
+        android:visibility="visible" />
+
+    <!-- Full technical log area -->
+    <ScrollView
+        android:id="@+id/downloadedErrorLogScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_ignore_info_card"
+        android:padding="8dp"
+        android:visibility="visible">
+
+        <TextView
+            android:id="@+id/downloadedErrorLogDetailsText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textColor="@color/ds_text_secondary"
+            android:textSize="@dimen/ds_text_micro"
+            android:textIsSelectable="true"
+            android:text="Лог пуст" />
+    </ScrollView>
+
+    <!-- Primary action: Re-download episode -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/redownloadEpisodeButton"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="14dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:text="Перекачать эпизод"
+        android:textColor="@color/ds_text_on_accent"
+        android:textSize="@dimen/ds_text_body_sm"
+        android:fontFamily="@font/open_sans_bold"
+        android:textStyle="bold"
+        app:icon="@drawable/ic_download"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconSize="18dp"
+        app:iconTint="@color/ds_text_on_accent"
+        android:backgroundTint="@color/ds_accent"
+        app:cornerRadius="@dimen/ds_radius_sm_plus"
+        app:strokeWidth="@dimen/ds_stroke_none" />
+
+    <!-- Secondary action buttons: 1. Обновить (icon), 2. Скачанное (icon), 3. Баг-репорт (icon), 4. Копировать лог (icon), 5. Выйти -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="8dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/downloadedRetryButton"
+            android:layout_width="42dp"
+            android:layout_height="46dp"
+            android:padding="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:icon="@drawable/ic_refresh"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:iconTint="@color/ds_text_strong"
+            android:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none"
+            android:contentDescription="Повторить воспроизведение"
+            android:layout_marginEnd="6dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/downloadedGoToDownloadsButton"
+            android:layout_width="42dp"
+            android:layout_height="46dp"
+            android:padding="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:icon="@drawable/ic_download_circle"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:iconTint="@color/ds_accent"
+            android:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none"
+            android:contentDescription="Скачанное"
+            android:layout_marginEnd="6dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/downloadedReportBugButton"
+            android:layout_width="42dp"
+            android:layout_height="46dp"
+            android:padding="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:icon="@drawable/ic_bug_report"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:iconTint="@color/ds_accent"
+            android:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none"
+            android:contentDescription="Сообщить об ошибке на GitHub"
+            android:layout_marginEnd="6dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/downloadedCopyLogButton"
+            android:layout_width="42dp"
+            android:layout_height="46dp"
+            android:padding="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:icon="@drawable/ic_copy"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:iconTint="@color/ds_text_strong"
+            android:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none"
+            android:contentDescription="Скопировать лог"
+            android:layout_marginEnd="6dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/downloadedExitButton"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="46dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:padding="0dp"
+            android:text="Выйти"
+            android:textColor="@color/ds_status_danger_fg"
+            android:textSize="@dimen/ds_text_body_sm"
+            android:fontFamily="@font/open_sans_bold"
+            android:textStyle="bold"
+            android:backgroundTint="@color/ds_status_danger_bg"
+            app:strokeWidth="@dimen/ds_stroke_none"
+            app:cornerRadius="@dimen/ds_radius_sm_plus" />
+    </LinearLayout>
+
+</LinearLayout>

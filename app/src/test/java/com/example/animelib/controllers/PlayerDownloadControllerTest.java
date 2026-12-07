@@ -1,11 +1,16 @@
 package com.example.animelib.controllers;
 
+import androidx.media3.common.PlaybackException;
+import androidx.media3.datasource.FileDataSource;
+
 import com.example.animelib.adapters.PlayerOptionsAdapter;
 import com.example.animelib.data.entity.DownloadedEpisodeEntity;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 
 import org.junit.Test;
+
+import java.io.IOException;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -119,6 +124,30 @@ public class PlayerDownloadControllerTest {
 
         assertFalse(PlayerOptionsAdapter.isMatchingPlayer(p1, p2));
         assertTrue(PlayerOptionsAdapter.isMatchingPlayer(p1, p1NextEp));
+    }
+
+    @Test
+    public void isCorruptedDownloadedFileError_detectsOutOfRangeAndFileDataSourceErrorsOnLocalFile() {
+        FileDataSource.FileDataSourceException fileCause = new FileDataSource.FileDataSourceException(
+                new IOException("eof"),
+                PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+        );
+
+        String localUri = "file:///storage/emulated/0/Android/data/com.aistudio.animelib.mgyxza/files/cached_episodes/15460/ep_81349_12_AniLibria_TV_t32412_animelib.mp4";
+        assertTrue(PlayerVideoResolverController.isCorruptedDownloadedFileError(
+                PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE, fileCause, localUri, true));
+        assertTrue(PlayerVideoResolverController.isCorruptedDownloadedFileError(
+                PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE, fileCause, localUri, false));
+        assertTrue(PlayerVideoResolverController.isCorruptedDownloadedFileError(
+                PlaybackException.ERROR_CODE_IO_UNSPECIFIED, fileCause, localUri, false));
+
+        // Never triggers for online HTTP URLs even if error code matches
+        assertFalse(PlayerVideoResolverController.isCorruptedDownloadedFileError(
+                PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE, fileCause, "https://cdn.example.com/video.mp4", false));
+        assertFalse(PlayerVideoResolverController.isCorruptedDownloadedFileError(
+                PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE, fileCause, "https://cdn.example.com/video.mp4", true));
+        assertFalse(PlayerVideoResolverController.isCorruptedDownloadedFileError(
+                null, localUri, true));
     }
 
     private static EpisodesListResponse.EpisodeItem createEpisode(int id, String number) {

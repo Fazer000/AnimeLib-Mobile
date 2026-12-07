@@ -1114,6 +1114,21 @@ public class DatabaseManager {
 
     public void deleteDownloadedEpisode(String episodeId, String animeId) {
         if (episodeId == null) return;
+        removeDownloadedEpisodeFromCache(episodeId, animeId);
+        executor.execute(() -> deleteDownloadedEpisodeFromDbAndDisk(episodeId, animeId));
+    }
+
+    /**
+     * Синхронно удаляет скачанный эпизод (кэш, файлы на диске и запись в БД).
+     * Должен вызываться из фонового потока перед повторной постановкой эпизода в очередь скачивания.
+     */
+    public void deleteDownloadedEpisodeSync(String episodeId, String animeId) {
+        if (episodeId == null) return;
+        removeDownloadedEpisodeFromCache(episodeId, animeId);
+        deleteDownloadedEpisodeFromDbAndDisk(episodeId, animeId);
+    }
+
+    private void removeDownloadedEpisodeFromCache(String episodeId, String animeId) {
         synchronized (downloadsCacheLock) {
             cachedEpisodesById.remove(episodeId);
             rebuildEpisodesByPathLocked();
@@ -1129,30 +1144,31 @@ public class DatabaseManager {
                     cachedDownloadedAnimeById.remove(animeId);
                 }
             }
-            executor.execute(() -> {
-                try {
-                    DownloadedEpisodeEntity ep = db.downloadedAnimeDao().getEpisodeById(episodeId);
-                    if (ep != null) {
-                        com.example.animelib.util.FileUtils.deleteDownloadedEpisodeFiles(ep.getLocalFilePath());
+        }
+    }
+
+    private void deleteDownloadedEpisodeFromDbAndDisk(String episodeId, String animeId) {
+        try {
+            DownloadedEpisodeEntity ep = db.downloadedAnimeDao().getEpisodeById(episodeId);
+            if (ep != null) {
+                com.example.animelib.util.FileUtils.deleteDownloadedEpisodeFiles(ep.getLocalFilePath());
+            }
+            db.downloadedAnimeDao().deleteEpisodeById(episodeId);
+            if (animeId != null) {
+                int count = db.downloadedAnimeDao().getEpisodeCountForAnime(animeId);
+                if (count == 0) {
+                    DownloadedAnimeEntity anime = db.downloadedAnimeDao().getAnimeByIdSync(animeId);
+                    com.example.animelib.util.FileUtils.deleteLocalPosterAndEmptyDir(
+                            context, animeId, anime != null ? anime.getPosterUrl() : null);
+                    synchronized (downloadsCacheLock) {
+                        deletedAnimeSeqById.put(animeId, animeMutationSeq.incrementAndGet());
+                        cachedDownloadedAnimeById.remove(animeId);
                     }
-                    db.downloadedAnimeDao().deleteEpisodeById(episodeId);
-                    if (animeId != null) {
-                        int count = db.downloadedAnimeDao().getEpisodeCountForAnime(animeId);
-                        if (count == 0) {
-                            DownloadedAnimeEntity anime = db.downloadedAnimeDao().getAnimeByIdSync(animeId);
-                            com.example.animelib.util.FileUtils.deleteLocalPosterAndEmptyDir(
-                                    context, animeId, anime != null ? anime.getPosterUrl() : null);
-                            synchronized (downloadsCacheLock) {
-                                deletedAnimeSeqById.put(animeId, animeMutationSeq.incrementAndGet());
-                                cachedDownloadedAnimeById.remove(animeId);
-                            }
-                            db.downloadedAnimeDao().deleteAnimeById(animeId);
-                        }
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG, "Failed to delete downloaded episode: " + episodeId, e);
+                    db.downloadedAnimeDao().deleteAnimeById(animeId);
                 }
-            });
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to delete downloaded episode: " + episodeId, e);
         }
     }
 

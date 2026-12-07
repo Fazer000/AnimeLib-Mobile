@@ -47,6 +47,7 @@ public class DownloadService extends Service {
     public static final String ACTION_REORDER = "com.example.animelib.action.DOWNLOAD_REORDER";
 
     private static final String EXTRA_TASKS = "download_tasks";
+    private static final String EXTRA_REPLACE_EXISTING = "replace_existing";
     private static final String EXTRA_ANIME_ID = "anime_id";
     private static final String EXTRA_ANIME_IDS = "anime_ids";
 
@@ -367,10 +368,22 @@ public class DownloadService extends Service {
     }
 
     public static void startQueue(Context context, ArrayList<DownloadTask> tasks) {
+        startQueue(context, tasks, false);
+    }
+
+    public static void forceRedownload(Context context, DownloadTask task) {
+        if (context == null || task == null) return;
+        ArrayList<DownloadTask> tasks = new ArrayList<>();
+        tasks.add(task);
+        startQueue(context, tasks, true);
+    }
+
+    public static void startQueue(Context context, ArrayList<DownloadTask> tasks, boolean replaceExisting) {
         if (context == null || tasks == null || tasks.isEmpty()) return;
         Intent intent = new Intent(context, DownloadService.class);
         intent.setAction(ACTION_START_QUEUE);
         intent.putExtra(EXTRA_TASKS, tasks);
+        intent.putExtra(EXTRA_REPLACE_EXISTING, replaceExisting);
         context.startForegroundService(intent);
     }
 
@@ -834,6 +847,7 @@ public class DownloadService extends Service {
                         batchErrorCount = 0;
                     }
 
+                    boolean replaceExisting = intent.getBooleanExtra(EXTRA_REPLACE_EXISTING, false);
                     int addedCount = 0;
                     for (DownloadTask t : tasks) {
                         if (t == null) continue;
@@ -841,11 +855,17 @@ public class DownloadService extends Service {
                         for (int i = activeTaskItems.size() - 1; i >= 0; i--) {
                             TaskProgressItem existingItem = activeTaskItems.get(i);
                             if (existingItem.task != null && isSameEpisodeTask(existingItem.task, t)) {
-                                if (existingItem.status == TaskProgressItem.STATUS_WAITING ||
-                                        existingItem.status == TaskProgressItem.STATUS_DOWNLOADING ||
-                                        existingItem.status == TaskProgressItem.STATUS_COMPLETED) {
+                                if (existingItem.status == TaskProgressItem.STATUS_DOWNLOADING) {
                                     isDuplicate = true;
                                     break;
+                                } else if (existingItem.status == TaskProgressItem.STATUS_WAITING
+                                        || existingItem.status == TaskProgressItem.STATUS_COMPLETED) {
+                                    if (replaceExisting) {
+                                        activeTaskItems.remove(i);
+                                    } else {
+                                        isDuplicate = true;
+                                        break;
+                                    }
                                 } else if (existingItem.status == TaskProgressItem.STATUS_ERROR) {
                                     activeTaskItems.remove(i);
                                 }

@@ -463,6 +463,25 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
 
             @Override
+            public String getDownloadedPlayerDetailsSummary() {
+                if (playerOfflineController == null) return null;
+                DownloadedEpisodeEntity dep = playerOfflineController.getCurrentOfflineEpisode();
+                if (dep == null) return null;
+                String pName = dep.getPlayerType() != null && !dep.getPlayerType().trim().isEmpty()
+                        ? dep.getPlayerType().trim() : "Офлайн";
+                String tName = dep.getTeamName() != null ? dep.getTeamName().trim() : "";
+                String qLabel = PlayerDownloadController.formatDownloadedOptionLabel(dep);
+                StringBuilder sb = new StringBuilder("Плеер: ").append(pName);
+                if (!tName.isEmpty()) {
+                    sb.append(" (").append(tName).append(")");
+                }
+                if (!qLabel.isEmpty()) {
+                    sb.append(" • ").append(qLabel);
+                }
+                return sb.toString();
+            }
+
+            @Override
             public void hideLoading() {
                 if (playerControlsOverlayManager != null) {
                     playerControlsOverlayManager.hideLoading();
@@ -3931,6 +3950,22 @@ public class VideoPlayerActivity extends AppCompatActivity {
             public void onVoiceoverSelected(EpisodeResponse.PlayerData playerData, boolean isNewEpisode) {
                 if (openingAudioDetectorController != null) {
                     openingAudioDetectorController.onVoiceoverSelected(playerData, isNewEpisode);
+                }
+            }
+
+            @Override
+            public void onRedownloadBrokenEpisode(@Nullable String failedVideoUrl) {
+                if (playerDownloadController != null) {
+                    playerDownloadController.redownloadBrokenEpisode(
+                            failedVideoUrl,
+                            executor,
+                            episodesManager,
+                            playersManager,
+                            playerQualityController,
+                            playerOfflineController,
+                            playerVideoResolverController,
+                            VideoPlayerActivity.this::requestNotificationPermission
+                    );
                 }
             }
         };

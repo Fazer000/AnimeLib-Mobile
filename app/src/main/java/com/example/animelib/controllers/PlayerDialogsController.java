@@ -39,6 +39,8 @@ public class PlayerDialogsController {
     public interface DialogCallback {
         PlayersManager getPlayersManager();
         String getPreferredQuality();
+        @Nullable
+        default String getDownloadedPlayerDetailsSummary() { return null; }
         void hideLoading();
         void showLoading(String message);
         void safeRunOnUiThread(Runnable runnable);
@@ -233,6 +235,177 @@ public class PlayerDialogsController {
                     if (retryAction != null) {
                         if (callback != null) callback.showLoading("Повторная попытка...");
                         retryAction.run();
+                    }
+                });
+            }
+
+            if (exitBtn != null) {
+                exitBtn.setOnClickListener(v -> {
+                    dismissErrorDialog();
+                    activity.finish();
+                });
+            }
+
+            if (closeCrossBtn != null) {
+                closeCrossBtn.setOnClickListener(v -> dismissErrorDialog());
+            }
+
+            currentErrorDialog.show();
+        };
+
+        if (callback != null) {
+            callback.safeRunOnUiThread(action);
+        } else {
+            activity.runOnUiThread(action);
+        }
+    }
+
+    public void showDownloadedVideoErrorDialog(String title,
+                                             String message,
+                                             @Nullable String logDetails,
+                                             @Nullable Runnable retryAction,
+                                             @Nullable Runnable redownloadAction) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || FlexibleBottomSheetDialog.isActivityInPip(activity)) return;
+
+        Runnable action = () -> {
+            if (activity.isFinishing() || activity.isDestroyed()
+                    || FlexibleBottomSheetDialog.isActivityInPip(activity)) return;
+            dismissErrorDialog();
+
+            if (callback != null) {
+                callback.hideLoading();
+            }
+
+            LayoutInflater inflater = activity.getLayoutInflater();
+            View dialogView = inflater.inflate(R.layout.dialog_downloaded_video_error, null);
+            TextView titleTv = dialogView.findViewById(R.id.downloadedErrorTitleText);
+            TextView messageTv = dialogView.findViewById(R.id.downloadedErrorMessageText);
+            TextView detailsTv = dialogView.findViewById(R.id.downloadedErrorPlayerDetailsText);
+            TextView logTv = dialogView.findViewById(R.id.downloadedErrorLogDetailsText);
+            MaterialButton redownloadBtn = dialogView.findViewById(R.id.redownloadEpisodeButton);
+            MaterialButton retryBtn = dialogView.findViewById(R.id.downloadedRetryButton);
+            MaterialButton goToDownloadsBtn = dialogView.findViewById(R.id.downloadedGoToDownloadsButton);
+            MaterialButton reportBugBtn = dialogView.findViewById(R.id.downloadedReportBugButton);
+            MaterialButton copyLogBtn = dialogView.findViewById(R.id.downloadedCopyLogButton);
+            MaterialButton exitBtn = dialogView.findViewById(R.id.downloadedExitButton);
+            ImageButton closeCrossBtn = dialogView.findViewById(R.id.closeDownloadedErrorCrossButton);
+
+            String resolvedTitle = (title != null && !title.isEmpty()) ? title : "Ошибка скачанного файла";
+            String resolvedMessage = (message != null && !message.isEmpty())
+                    ? message
+                    : "Не удалось воспроизвести скачанный эпизод: файл повреждён или загружен не полностью. Перекачайте эпизод, чтобы восстановить воспроизведение.";
+
+            if (titleTv != null) {
+                titleTv.setText(resolvedTitle);
+            }
+            if (messageTv != null) {
+                messageTv.setText(resolvedMessage);
+            }
+
+            StringBuilder playerDetailsBuilder = new StringBuilder();
+            PlayersManager pm = callback != null ? callback.getPlayersManager() : null;
+            EpisodeResponse.PlayerData playerData = pm != null ? pm.getCurrentPlayerData() : null;
+            if (playerData != null) {
+                String pName = playerData.getPlayer() != null ? playerData.getPlayer() : "Неизвестный";
+                String tName = playerData.getTeam() != null ? playerData.getTeam().getName() : "";
+                String qName = callback != null ? callback.getPreferredQuality() : "";
+                playerDetailsBuilder.append("Плеер: ").append(pName);
+                if (tName != null && !tName.isEmpty()) {
+                    playerDetailsBuilder.append(" (").append(tName).append(")");
+                }
+                if (qName != null && !qName.isEmpty()) {
+                    playerDetailsBuilder.append(" • ").append(qName);
+                }
+            } else if (callback != null) {
+                String fallbackSummary = callback.getDownloadedPlayerDetailsSummary();
+                if (fallbackSummary != null && !fallbackSummary.trim().isEmpty()) {
+                    playerDetailsBuilder.append(fallbackSummary.trim());
+                }
+            }
+
+            if (detailsTv != null) {
+                if (playerDetailsBuilder.length() > 0) {
+                    detailsTv.setText(playerDetailsBuilder.toString());
+                    detailsTv.setVisibility(View.VISIBLE);
+                } else {
+                    detailsTv.setVisibility(View.GONE);
+                }
+            }
+
+            final StringBuilder fullLogBuilder = new StringBuilder();
+            fullLogBuilder.append("=== ANIME LIB ERROR LOG ===");
+            fullLogBuilder.append("\nTitle: ").append(resolvedTitle);
+            fullLogBuilder.append("\nMessage: ").append(resolvedMessage);
+            if (playerDetailsBuilder.length() > 0) {
+                fullLogBuilder.append("\nDetails: ").append(playerDetailsBuilder);
+            }
+            if (logDetails != null && !logDetails.isEmpty()) {
+                fullLogBuilder.append("\n\n--- TECHNICAL DETAILS ---\n").append(logDetails);
+            }
+            final String fullLogString = fullLogBuilder.toString();
+
+            if (logTv != null) {
+                logTv.setText(fullLogString);
+            }
+
+            AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+            builder.setView(dialogView);
+            currentErrorDialog = builder.create();
+
+            if (currentErrorDialog.getWindow() != null) {
+                currentErrorDialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            }
+
+            if (redownloadBtn != null) {
+                redownloadBtn.setVisibility(redownloadAction != null ? View.VISIBLE : View.GONE);
+                redownloadBtn.setOnClickListener(v -> {
+                    dismissErrorDialog();
+                    if (redownloadAction != null) {
+                        redownloadAction.run();
+                    }
+                });
+            }
+
+            if (retryBtn != null) {
+                retryBtn.setOnClickListener(v -> {
+                    dismissErrorDialog();
+                    if (retryAction != null) {
+                        if (callback != null) callback.showLoading("Повторная попытка...");
+                        retryAction.run();
+                    }
+                });
+            }
+
+            if (goToDownloadsBtn != null) {
+                goToDownloadsBtn.setOnClickListener(v -> {
+                    dismissErrorDialog();
+                    DownloadsActivity.start(activity);
+                });
+            }
+
+            if (reportBugBtn != null) {
+                reportBugBtn.setOnClickListener(v -> {
+                    dismissErrorDialog();
+                    dismissBugReportBottomSheet();
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        currentBugReportBottomSheet = new BugReportBottomSheet(activity, resolvedTitle, fullLogString);
+                        currentBugReportBottomSheet.show();
+                    }
+                });
+            }
+
+            if (copyLogBtn != null) {
+                copyLogBtn.setOnClickListener(v -> {
+                    try {
+                        android.content.ClipboardManager clipboard = (android.content.ClipboardManager) activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                        android.content.ClipData clip = android.content.ClipData.newPlainText("AnimeLib Error Log", fullLogString);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(clip);
+                            CustomToast.showInfo(activity, "Лог скопирован в буфер обмена");
+                        }
+                    } catch (Exception e) {
+                        CustomToast.showWarning(activity, "Ошибка копирования лога");
                     }
                 });
             }
