@@ -9,7 +9,6 @@ import android.graphics.Path;
 import android.graphics.PointF;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.GestureDetector;
@@ -201,8 +200,8 @@ public class FranchiseMapGraphView extends ViewGroup {
         columnGapPx = Math.round(88 * density);
         rowGapPx = Math.round(32 * density);
         headerBandPx = Math.round(46 * density);
-        paddingXPx = Math.round(160 * density);
-        paddingYPx = Math.round(140 * density);
+        paddingXPx = Math.round(360 * density);
+        paddingYPx = Math.round(300 * density);
 
         initPaints(context);
         initGestures(context);
@@ -217,16 +216,17 @@ public class FranchiseMapGraphView extends ViewGroup {
         int elevatedColor = DesignTokens.color(context, R.color.ds_bg_surface_elevated);
         int borderSubtle = DesignTokens.color(context, R.color.ds_border_subtle);
         int textSecondary = DesignTokens.color(context, R.color.ds_text_secondary);
+        int textMuted = DesignTokens.color(context, R.color.ds_text_muted);
 
         dotGridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         dotGridPaint.setStyle(Paint.Style.FILL);
-        dotGridPaint.setColor(DesignTokens.withAlpha(borderSubtle, 0.55f));
+        dotGridPaint.setColor(DesignTokens.withAlpha(textMuted, 0.38f));
 
         guideLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         guideLinePaint.setStyle(Paint.Style.STROKE);
-        guideLinePaint.setStrokeWidth(Math.max(1f, 0.75f * density));
-        guideLinePaint.setColor(DesignTokens.withAlpha(borderSubtle, 0.40f));
-        guideLinePaint.setPathEffect(new DashPathEffect(new float[]{4 * density, 5 * density}, 0));
+        guideLinePaint.setStrokeWidth(Math.max(1f, 1.15f * density));
+        guideLinePaint.setColor(DesignTokens.withAlpha(textMuted, 0.44f));
+        guideLinePaint.setPathEffect(new DashPathEffect(new float[]{6 * density, 6 * density}, 0));
 
         colPillBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         colPillBgPaint.setStyle(Paint.Style.FILL);
@@ -765,15 +765,10 @@ public class FranchiseMapGraphView extends ViewGroup {
             }
 
             if (!TextUtils.isEmpty(relDisplay)) {
-                int pillColor = isCurrent ? accent : getCategoryColor(ctx, relCategory);
+                int labelColor = isCurrent ? accent : getCategoryColor(ctx, relCategory);
                 tvRelation.setText(relDisplay);
-                tvRelation.setTextColor(pillColor);
-
-                GradientDrawable pillBg = new GradientDrawable();
-                pillBg.setShape(GradientDrawable.RECTANGLE);
-                pillBg.setCornerRadius(6f * density);
-                pillBg.setColor(DesignTokens.withAlpha(pillColor, 0.14f));
-                tvRelation.setBackground(pillBg);
+                tvRelation.setTextColor(labelColor);
+                tvRelation.setBackground(null);
                 tvRelation.setVisibility(VISIBLE);
             } else {
                 tvRelation.setVisibility(GONE);
@@ -793,12 +788,12 @@ public class FranchiseMapGraphView extends ViewGroup {
             if (isCurrent) {
                 if (tvCurrentBadge != null) tvCurrentBadge.setVisibility(VISIBLE);
                 card.setStrokeColor(accent);
-                card.setStrokeWidth(Math.round(2f * density));
+                card.setStrokeWidth(DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_medium));
                 card.setCardElevation(5f * density);
                 card.setCardBackgroundColor(DesignTokens.color(ctx, R.color.ds_accent_container));
             } else {
                 card.setStrokeColor(DesignTokens.color(ctx, R.color.ds_border_subtle));
-                card.setStrokeWidth(Math.max(1, Math.round(1f * density)));
+                card.setStrokeWidth(DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_hairline));
                 card.setCardElevation(2f * density);
                 card.setCardBackgroundColor(DesignTokens.color(ctx, R.color.ds_bg_surface_elevated));
             }
@@ -1035,11 +1030,11 @@ public class FranchiseMapGraphView extends ViewGroup {
     }
 
     private void drawDotGrid(@NonNull Canvas canvas) {
-        if (scaleFactor < 0.38f || getWidth() <= 0 || getHeight() <= 0) return;
+        if (getWidth() <= 0 || getHeight() <= 0) return;
 
-        float spacing = 24f * density;
-        float alphaRatio = Math.max(0f, Math.min(1f, (scaleFactor - 0.38f) / 0.35f));
-        dotGridPaint.setAlpha(Math.round(115 * alphaRatio));
+        // Adapt grid spacing across zoom levels so dots remain crisp and balanced from 25% to 200%
+        float spacing = (scaleFactor < 0.55f) ? (48f * density) : (24f * density);
+        float radius = (1.55f * density) / Math.max(0.35f, Math.min(1.35f, scaleFactor));
 
         float visLeft = getScrollX() / scaleFactor;
         float visTop = getScrollY() / scaleFactor;
@@ -1048,10 +1043,9 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         float startX = (float) Math.floor(visLeft / spacing) * spacing;
         float startY = (float) Math.floor(visTop / spacing) * spacing;
-        float radius = 1.15f * density;
 
-        for (float x = startX; x <= visRight; x += spacing) {
-            for (float y = startY; y <= visBottom; y += spacing) {
+        for (float x = startX; x <= visRight + spacing; x += spacing) {
+            for (float y = startY; y <= visBottom + spacing; y += spacing) {
                 canvas.drawCircle(x, y, radius, dotGridPaint);
             }
         }
@@ -1065,14 +1059,19 @@ public class FranchiseMapGraphView extends ViewGroup {
         float pillHalfH = pillHeight * 0.5f;
         float pillPadH = 12f * density;
         float guideStartY = headerY + pillHalfH + 6f * density;
-        float guideEndY = layoutResult.graphMaxY + 12f * density;
+        float guideEndY = layoutResult.graphMaxY + 96f * density;
+
+        // Keep dashed column guide crisp across all zoom levels and render via Path so HWUI honors DashPathEffect
+        guideLinePaint.setStrokeWidth((1.25f * density) / Math.max(0.35f, Math.min(1.25f, scaleFactor)));
 
         Paint.FontMetrics fm = colPillTextPaint.getFontMetrics();
         float textBaselineOffset = -(fm.ascent + fm.descent) * 0.5f;
 
         for (FranchiseGraphLayoutEngine.ColumnHeader col : layoutResult.columns) {
-            // Subtle vertical column guide line
-            canvas.drawLine(col.centerX, guideStartY, col.centerX, guideEndY, guideLinePaint);
+            reusableEdgePath.reset();
+            reusableEdgePath.moveTo(col.centerX, guideStartY);
+            reusableEdgePath.lineTo(col.centerX, guideEndY);
+            canvas.drawPath(reusableEdgePath, guideLinePaint);
 
             // Clean M3 year/era pill header
             float textW = colPillTextPaint.measureText(col.label);

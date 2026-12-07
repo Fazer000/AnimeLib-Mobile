@@ -9,93 +9,84 @@
     app:cardBackgroundColor="@color/ds_bg_surface_elevated"
     app:cardCornerRadius="@dimen/ds_radius_lg"
     app:cardElevation="2dp"
+    app:cardPreventCornerOverlap="false"
     app:strokeColor="@color/ds_border_subtle"
-    app:strokeWidth="@dimen/ds_stroke_thin">
+    app:strokeWidth="@dimen/ds_stroke_hairline">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:padding="6dp">
+        android:orientation="horizontal">
 
-        <!-- Inset M3 Rounded Poster Cover -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="68dp"
+        <!-- Frameless Poster Cover (0dp left and vertical margins, clipped cleanly by outer card) -->
+        <FrameLayout
+            android:layout_width="76dp"
             android:layout_height="match_parent"
-            app:cardBackgroundColor="@color/ds_bg_placeholder"
-            app:cardCornerRadius="@dimen/ds_radius_sm_plus"
-            app:cardElevation="0dp"
-            app:strokeWidth="@dimen/ds_stroke_none">
+            android:background="@color/ds_bg_placeholder">
 
-            <FrameLayout
+            <ImageView
+                android:id="@+id/ivMapCardCover"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="match_parent"
+                android:contentDescription="Обложка аниме"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_image_placeholder" />
 
-                <ImageView
-                    android:id="@+id/ivMapCardCover"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Обложка аниме"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/ic_image_placeholder" />
+            <!-- Chronological step badge -->
+            <TextView
+                android:id="@+id/tvMapCardStepNumber"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_margin="5dp"
+                android:background="@drawable/bg_rules_number_circle"
+                android:fontFamily="@font/open_sans_bold"
+                android:gravity="center"
+                android:minWidth="18dp"
+                android:paddingHorizontal="5dp"
+                android:paddingVertical="1dp"
+                android:textColor="@color/ds_text_on_accent"
+                android:textSize="@dimen/ds_text_nano" />
 
-                <!-- Chronological step badge -->
-                <TextView
-                    android:id="@+id/tvMapCardStepNumber"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="top|start"
-                    android:layout_margin="4dp"
-                    android:background="@drawable/bg_rules_number_circle"
-                    android:fontFamily="@font/open_sans_bold"
-                    android:gravity="center"
-                    android:minWidth="18dp"
-                    android:paddingHorizontal="5dp"
-                    android:paddingVertical="1dp"
-                    android:textColor="@color/ds_text_on_accent"
-                    android:textSize="@dimen/ds_text_nano" />
-
-                <!-- Current title subtle bottom ribbon on cover -->
-                <TextView
-                    android:id="@+id/tvMapCardCurrentBadge"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom"
-                    android:background="@color/ds_accent_badge_bg"
-                    android:fontFamily="@font/open_sans_bold"
-                    android:gravity="center"
-                    android:letterSpacing="0.03"
-                    android:paddingVertical="2dp"
-                    android:text="СМОТРИТЕ"
-                    android:textColor="@color/ds_text_on_accent"
-                    android:textSize="@dimen/ds_text_badge_xs"
-                    android:visibility="gone" />
-            </FrameLayout>
-        </com.google.android.material.card.MaterialCardView>
+            <!-- Current title subtle bottom ribbon on cover -->
+            <TextView
+                android:id="@+id/tvMapCardCurrentBadge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:background="@color/ds_accent_badge_bg"
+                android:fontFamily="@font/open_sans_bold"
+                android:gravity="center"
+                android:letterSpacing="0.03"
+                android:paddingVertical="2dp"
+                android:text="СМОТРИТЕ"
+                android:textColor="@color/ds_text_on_accent"
+                android:textSize="@dimen/ds_text_badge_xs"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <!-- Right Text Column -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:paddingVertical="2dp"
-            android:paddingEnd="4dp">
+            android:paddingStart="10dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp">
 
-            <!-- Color-coded M3 tonal relation pill -->
+            <!-- Clean relation text in semantic relation color (no background fill) -->
             <TextView
                 android:id="@+id/tvMapCardRelation"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
+                android:layout_marginBottom="2dp"
                 android:ellipsize="end"
                 android:fontFamily="@font/open_sans_bold"
                 android:maxLines="1"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="1.5dp"
                 android:textColor="@color/ds_accent"
-                android:textSize="@dimen/ds_text_nano"
+                android:textSize="@dimen/ds_text_micro"
                 android:visibility="gone" />
 
             <!-- Title -->
