@@ -8,21 +8,26 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PointF;
 import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.GestureDetector;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.OverScroller;
 import android.widget.TextView;
 
-import androidx.core.content.ContextCompat;
+import androidx.annotation.ColorInt;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.res.ResourcesCompat;
 
 import com.example.animelib.R;
 import com.example.animelib.models.FranchiseResponse;
@@ -32,26 +37,27 @@ import com.example.animelib.util.ImageLoader;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 import java.util.Set;
 
 /**
- * Интерактивная граф-карта франшизы аниме в виде эластичной паутины (Spiderweb Graph).
- * - Радиальное логическое распределение вокруг текущего аниме (текущий тайтл в центре)
- * - Интерактивное перетягивание карточек с эластичной физикой паутины (связанные айтемы тянутся следом)
- * - Прямые плавные кривые Безье между карточками без искусственного огибания
- * - Поддержка зума (Pinch-to-Zoom), панорамирования (Pan & Fling) и выделения веток
+ * Интерактивная хронологическая граф-карта франшизы аниме в стиле Material 3.
+ *
+ * Архитектура и возможности:
+ * - Читаемая хронологическая Sugiyama-раскладка слева направо ({@link FranchiseGraphLayoutEngine})
+ *   с выделенной центральной магистралью основного сюжета и ветвлением сайд-стори/фильмов.
+ * - Архитектурная точечная сетка холста + шапки колонок по годам выхода.
+ * - Распределённые порты на гранях карточек, плавные S-кривые и автоматический обход
+ *   промежуточных карточек для длинных переходов.
+ * - Интерактивная фильтрация по типу связей и выделение веток с подписями на кривых.
+ * - Удобное управление на телефоне: свайп в любом месте (даже поверх карточек) плавно двигает карту,
+ *   тап по карточке открывает тайтл, двойной тап масштабирует, а долгое нажатие на карточку
+ *   позволяет перетянуть её вручную с живым перестроением линий.
  */
 public class FranchiseMapGraphView extends ViewGroup {
-
-    private static final String TAG = "FranchiseMapGraphView";
 
     public interface OnNodeClickListener {
         void onNodeClick(FranchiseResponse.NodeItem node, String relation);
@@ -59,6 +65,10 @@ public class FranchiseMapGraphView extends ViewGroup {
 
     public interface OnZoomChangeListener {
         void onZoomChanged(float scaleFactor);
+    }
+
+    public interface OnFilterStateListener {
+        void onFilterCleared();
     }
 
     public static class MapLink {
@@ -80,64 +90,88 @@ public class FranchiseMapGraphView extends ViewGroup {
         public String getRelation() { return relation; }
     }
 
+    private static final float MIN_SCALE = 0.25f;
+    private static final float MAX_SCALE = 2.00f;
+    private static final float DEFAULT_READING_SCALE = 0.85f;
+
     private FranchiseResponse franchiseData;
     private OnNodeClickListener listener;
     private OnZoomChangeListener zoomChangeListener;
+    private OnFilterStateListener filterStateListener;
 
+    private FranchiseGraphLayoutEngine.LayoutResult layoutResult = FranchiseGraphLayoutEngine.LayoutResult.empty();
     private final Map<Long, PointF> nodePositionsMap = new HashMap<>();
-    private final List<MapLink> canonicalLinks = new ArrayList<>();
-
     private final Map<Long, View> nodeViewsMap = new HashMap<>();
     private final Map<Long, RectF> nodeBoundsMap = new HashMap<>();
     private final Map<Long, String> nodeRelationsMap = new HashMap<>();
 
+    // Selection & Relation Filter
     private long selectedNodeId = -1;
-    private MapLink selectedLink = null;
-    private final Set<Long> connectedNodeIds = new HashSet<>();
-    private final Map<Long, Integer> chronologicalStepMap = new HashMap<>();
+    @Nullable
+    private FranchiseGraphLayoutEngine.EdgeLayout selectedEdge = null;
+    @Nullable
+    private String activeCategoryFilter = null;
+    private final Set<Long> highlightedNodeIds = new HashSet<>();
+    private final Set<FranchiseGraphLayoutEngine.EdgeLayout> highlightedEdges = new HashSet<>();
 
-    // Zoom & Scale
-    private float scaleFactor = 0.80f;
-    private static final float MIN_SCALE = 0.25f;
-    private static final float MAX_SCALE = 2.00f;
+    // Camera (Scale + 2D Scroll + Smooth Animations)
+    private float scaleFactor = DEFAULT_READING_SCALE;
     private ScaleGestureDetector scaleGestureDetector;
+    private GestureDetector gestureDetector;
+    private OverScroller scroller;
+    @Nullable
+    private ValueAnimator cameraAnimator;
     private boolean wasMultiTouch = false;
 
-    // 2D Scroll & Fling
-    private OverScroller scroller;
-    private GestureDetector gestureDetector;
     private int contentWidth = 0;
     private int contentHeight = 0;
 
-    // Interactive Dragging & Spiderweb Elastic Physics
+    // Long-press manual card dragging
     private long draggedNodeId = -1;
-    private boolean isDraggingNode = false;
-    private boolean hasDragged = false;
-    private float dragStartFingerX = 0f;
-    private float dragStartFingerY = 0f;
-    private float touchSlopPx = 16f;
+    private boolean isDraggingCard = false;
+    private float dragOffsetX = 0f;
+    private float dragOffsetY = 0f;
+    private long pressedNodeId = -1;
 
-    private final Map<Long, PointF> dragStartPositions = new HashMap<>();
-    private final Set<Long> degree1Neighbors = new HashSet<>();
-    private final Set<Long> degree2Neighbors = new HashSet<>();
-    private ValueAnimator settleAnimator = null;
-
-    // Paints for Canvas curves
-    private Paint linePaintSequel;
-    private Paint linePaintSide;
-    private Paint linePaintSummary;
-    private Paint linePaintMain;
-    private Paint linePaintDefault;
-    private Paint linePaintDimmed;
-    private Paint linePaintAlternative;
-    private Paint dotPaint;
-
-    // Layout dimensions in dp
+    // Metrics
     private int cardWidthPx;
     private int cardHeightPx;
-    private int paddingX;
-    private int paddingY;
-    private long currentFocalId = -1;
+    private int columnGapPx;
+    private int rowGapPx;
+    private int headerBandPx;
+    private int paddingXPx;
+    private int paddingYPx;
+    private float density;
+
+    // Pre-allocated Paints & Paths (zero allocations in dispatchDraw!)
+    private Paint dotGridPaint;
+    private Paint guideLinePaint;
+    private Paint colPillBgPaint;
+    private Paint colPillStrokePaint;
+    private Paint colPillTextPaint;
+
+    private Paint linePaintSequel;
+    private Paint linePaintMain;
+    private Paint linePaintSide;
+    private Paint linePaintAlternative;
+    private Paint linePaintSummary;
+    private Paint linePaintDefault;
+    private Paint linePaintDimmed;
+
+    private Paint edgeHaloPaint;
+    private Paint edgeGlowPaint;
+    private Paint portOuterPaint;
+    private Paint portInnerPaint;
+    private Paint arrowFillPaint;
+
+    private Paint badgeBgPaint;
+    private Paint badgeStrokePaint;
+    private Paint badgeTextPaint;
+
+    private final Path reusableEdgePath = new Path();
+    private final Path reusableArrowPath = new Path();
+    private final RectF reusableRect = new RectF();
+    private final EdgeGeometry reusableGeom = new EdgeGeometry();
 
     public FranchiseMapGraphView(Context context) {
         super(context);
@@ -159,86 +193,57 @@ public class FranchiseMapGraphView extends ViewGroup {
         setClipChildren(false);
         setClipToPadding(false);
 
+        density = context.getResources().getDisplayMetrics().density;
         scroller = new OverScroller(context);
-        touchSlopPx = ViewConfiguration.get(context).getScaledTouchSlop();
 
-        float density = context.getResources().getDisplayMetrics().density;
-        cardWidthPx = (int) (260 * density);
-        cardHeightPx = (int) (105 * density);
-        paddingX = (int) (220 * density);
-        paddingY = (int) (220 * density);
+        cardWidthPx = Math.round(244 * density);
+        cardHeightPx = Math.round(104 * density);
+        columnGapPx = Math.round(88 * density);
+        rowGapPx = Math.round(32 * density);
+        headerBandPx = Math.round(46 * density);
+        paddingXPx = Math.round(160 * density);
+        paddingYPx = Math.round(140 * density);
 
-        initPaints(context, density);
-
-        scaleGestureDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            @Override
-            public boolean onScale(ScaleGestureDetector detector) {
-                float factor = detector.getScaleFactor();
-                if (Float.isNaN(factor) || Float.isInfinite(factor) || factor <= 0f) {
-                    return true;
-                }
-                float focusX = detector.getFocusX();
-                float focusY = detector.getFocusY();
-                if (Float.isNaN(focusX) || Float.isInfinite(focusX)) {
-                    focusX = getWidth() > 0 ? getWidth() / 2f : 0f;
-                }
-                if (Float.isNaN(focusY) || Float.isInfinite(focusY)) {
-                    focusY = getHeight() > 0 ? getHeight() / 2f : 0f;
-                }
-                setScaleFactor(scaleFactor * factor, focusX, focusY);
-                return true;
-            }
-        });
-
-        gestureDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
-            @Override
-            public boolean onSingleTapUp(MotionEvent e) {
-                float canvasX = (e.getX() + getScrollX()) / scaleFactor;
-                float canvasY = (e.getY() + getScrollY()) / scaleFactor;
-
-                // 1. Tap on empty space: check for branch curve selection
-                MapLink clickedLink = findLinkAt(canvasX, canvasY);
-                if (clickedLink != null) {
-                    selectBranchLink(clickedLink);
-                    return true;
-                } else {
-                    // Tap on background clears selection
-                    selectBranchLink(null);
-                    return true;
-                }
-            }
-
-            @Override
-            public boolean onScroll(MotionEvent e1, MotionEvent e2, float distanceX, float distanceY) {
-                scrollBy((int) distanceX, (int) distanceY);
-                clampScroll();
-                return true;
-            }
-
-            @Override
-            public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
-                scroller.fling(getScrollX(), getScrollY(),
-                        (int) -velocityX, (int) -velocityY,
-                        0, getMaxScrollX(),
-                        0, getMaxScrollY());
-                invalidate();
-                return true;
-            }
-
-            @Override
-            public boolean onDown(MotionEvent e) {
-                if (!scroller.isFinished()) {
-                    scroller.forceFinished(true);
-                }
-                return true;
-            }
-        });
+        initPaints(context);
+        initGestures(context);
     }
 
-    private void initPaints(Context context, float density) {
-        float heavyStroke = DesignTokens.dimen(context, R.dimen.ds_stroke_heavy);
-        float mediumStroke = DesignTokens.dimen(context, R.dimen.ds_stroke_medium);
-        float thinStroke = DesignTokens.dimen(context, R.dimen.ds_stroke_thin);
+    private void initPaints(Context context) {
+        float heavyStroke = 2.6f * density;
+        float mediumStroke = 1.9f * density;
+        float thinStroke = 1.2f * density;
+
+        int surfaceColor = DesignTokens.color(context, R.color.ds_bg_surface);
+        int elevatedColor = DesignTokens.color(context, R.color.ds_bg_surface_elevated);
+        int borderSubtle = DesignTokens.color(context, R.color.ds_border_subtle);
+        int textSecondary = DesignTokens.color(context, R.color.ds_text_secondary);
+
+        dotGridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dotGridPaint.setStyle(Paint.Style.FILL);
+        dotGridPaint.setColor(DesignTokens.withAlpha(borderSubtle, 0.55f));
+
+        guideLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        guideLinePaint.setStyle(Paint.Style.STROKE);
+        guideLinePaint.setStrokeWidth(Math.max(1f, 0.75f * density));
+        guideLinePaint.setColor(DesignTokens.withAlpha(borderSubtle, 0.40f));
+        guideLinePaint.setPathEffect(new DashPathEffect(new float[]{4 * density, 5 * density}, 0));
+
+        colPillBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        colPillBgPaint.setStyle(Paint.Style.FILL);
+        colPillBgPaint.setColor(elevatedColor);
+
+        colPillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        colPillStrokePaint.setStyle(Paint.Style.STROKE);
+        colPillStrokePaint.setStrokeWidth(Math.max(1f, 0.8f * density));
+        colPillStrokePaint.setColor(borderSubtle);
+
+        Typeface boldTf = loadFont(context, true);
+
+        colPillTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        colPillTextPaint.setColor(textSecondary);
+        colPillTextPaint.setTextSize(11f * density);
+        colPillTextPaint.setTextAlign(Paint.Align.CENTER);
+        colPillTextPaint.setTypeface(boldTf != null ? boldTf : Typeface.DEFAULT_BOLD);
 
         linePaintSequel = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_sequel), heavyStroke, false);
         linePaintMain = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_main), heavyStroke, false);
@@ -248,111 +253,250 @@ public class FranchiseMapGraphView extends ViewGroup {
         linePaintDefault = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_default), mediumStroke, false);
         linePaintDimmed = createCurvePaint(DesignTokens.color(context, R.color.ds_graph_dimmed), thinStroke, false);
 
-        dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        dotPaint.setStyle(Paint.Style.FILL);
+        edgeHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edgeHaloPaint.setStyle(Paint.Style.STROKE);
+        edgeHaloPaint.setStrokeCap(Paint.Cap.ROUND);
+        edgeHaloPaint.setStrokeJoin(Paint.Join.ROUND);
+        edgeHaloPaint.setColor(DesignTokens.withAlpha(surfaceColor, 0.86f));
+
+        edgeGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edgeGlowPaint.setStyle(Paint.Style.STROKE);
+        edgeGlowPaint.setStrokeCap(Paint.Cap.ROUND);
+        edgeGlowPaint.setStrokeJoin(Paint.Join.ROUND);
+
+        portOuterPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        portOuterPaint.setStyle(Paint.Style.FILL);
+        portOuterPaint.setColor(surfaceColor);
+
+        portInnerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        portInnerPaint.setStyle(Paint.Style.FILL);
+
+        arrowFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        arrowFillPaint.setStyle(Paint.Style.FILL);
+
+        badgeBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        badgeBgPaint.setStyle(Paint.Style.FILL);
+        badgeBgPaint.setColor(elevatedColor);
+
+        badgeStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        badgeStrokePaint.setStyle(Paint.Style.STROKE);
+        badgeStrokePaint.setStrokeWidth(1.1f * density);
+
+        badgeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        badgeTextPaint.setTextSize(10f * density);
+        badgeTextPaint.setTextAlign(Paint.Align.CENTER);
+        badgeTextPaint.setTypeface(boldTf != null ? boldTf : Typeface.DEFAULT_BOLD);
     }
 
-    private Paint createCurvePaint(int color, float strokeWidth, boolean isDashed) {
+    private Paint createCurvePaint(@ColorInt int color, float strokeWidth, boolean dashed) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setColor(color);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(strokeWidth);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
-
-        if (isDashed) {
-            float d = getContext().getResources().getDisplayMetrics().density;
-            paint.setPathEffect(new DashPathEffect(new float[]{10 * d, 6 * d}, 0));
+        if (dashed) {
+            paint.setPathEffect(new DashPathEffect(new float[]{8f * density, 5.5f * density}, 0));
         }
         return paint;
     }
 
-    public void setOnZoomChangeListener(OnZoomChangeListener listener) {
+    @Nullable
+    private Typeface loadFont(Context context, boolean bold) {
+        try {
+            return ResourcesCompat.getFont(context, bold ? R.font.open_sans_bold : R.font.open_sans);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void initGestures(Context context) {
+        scaleGestureDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(@NonNull ScaleGestureDetector detector) {
+                cancelCameraAnimation();
+                float factor = detector.getScaleFactor();
+                if (Float.isNaN(factor) || Float.isInfinite(factor) || factor <= 0f) return true;
+                float fx = detector.getFocusX();
+                float fy = detector.getFocusY();
+                if (Float.isNaN(fx) || Float.isInfinite(fx)) fx = getWidth() / 2f;
+                if (Float.isNaN(fy) || Float.isInfinite(fy)) fy = getHeight() / 2f;
+                setScaleFactor(scaleFactor * factor, fx, fy);
+                return true;
+            }
+        });
+
+        gestureDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDown(@NonNull MotionEvent e) {
+                cancelCameraAnimation();
+                if (!scroller.isFinished()) {
+                    scroller.forceFinished(true);
+                }
+                float cx = (e.getX() + getScrollX()) / scaleFactor;
+                float cy = (e.getY() + getScrollY()) / scaleFactor;
+                long hit = findNodeAt(cx, cy);
+                setPressedNode(hit);
+                return true;
+            }
+
+            @Override
+            public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
+                float cx = (e.getX() + getScrollX()) / scaleFactor;
+                float cy = (e.getY() + getScrollY()) / scaleFactor;
+
+                long hitNode = findNodeAt(cx, cy);
+                if (hitNode > 0) {
+                    onCardTapped(hitNode);
+                    return true;
+                }
+
+                FranchiseGraphLayoutEngine.EdgeLayout hitEdge = findEdgeAt(cx, cy);
+                if (hitEdge != null) {
+                    selectBranchEdge(hitEdge);
+                    return true;
+                }
+
+                // Clear active selection/filter when tapping empty canvas
+                clearSelectionAndFilter();
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(@NonNull MotionEvent e) {
+                if (scaleFactor < 0.92f) {
+                    float targetScale = 1.05f;
+                    float canvasX = (e.getX() + getScrollX()) / scaleFactor;
+                    float canvasY = (e.getY() + getScrollY()) / scaleFactor;
+                    int targetScrollX = Math.round(canvasX * targetScale - getWidth() / 2f);
+                    int targetScrollY = Math.round(canvasY * targetScale - getHeight() / 2f);
+                    animateCamera(targetScale, targetScrollX, targetScrollY);
+                } else {
+                    fitAll(true);
+                }
+                return true;
+            }
+
+            @Override
+            public void onLongPress(@NonNull MotionEvent e) {
+                if (wasMultiTouch || scaleGestureDetector.isInProgress()) return;
+                float cx = (e.getX() + getScrollX()) / scaleFactor;
+                float cy = (e.getY() + getScrollY()) / scaleFactor;
+                long hitNode = findNodeAt(cx, cy);
+                if (hitNode > 0) {
+                    startCardDrag(hitNode, cx, cy);
+                }
+            }
+
+            @Override
+            public boolean onScroll(MotionEvent e1, @NonNull MotionEvent e2, float distanceX, float distanceY) {
+                setPressedNode(-1);
+                scrollBy(Math.round(distanceX), Math.round(distanceY));
+                clampScroll();
+                return true;
+            }
+
+            @Override
+            public boolean onFling(MotionEvent e1, @NonNull MotionEvent e2, float velocityX, float velocityY) {
+                setPressedNode(-1);
+                scroller.fling(
+                        getScrollX(), getScrollY(),
+                        Math.round(-velocityX), Math.round(-velocityY),
+                        0, getMaxScrollX(),
+                        0, getMaxScrollY()
+                );
+                postInvalidateOnAnimation();
+                return true;
+            }
+        });
+    }
+
+    // ==================== Public API ====================
+
+    public void setOnZoomChangeListener(@Nullable OnZoomChangeListener listener) {
         this.zoomChangeListener = listener;
+    }
+
+    public void setOnFilterStateListener(@Nullable OnFilterStateListener listener) {
+        this.filterStateListener = listener;
     }
 
     public float getScaleFactor() {
         return scaleFactor;
     }
 
-    public void setScaleFactor(float newScale, float focusX, float focusY) {
-        if (Float.isNaN(newScale) || Float.isInfinite(newScale) || newScale <= 0f) {
-            return;
-        }
-        if (Float.isNaN(focusX) || Float.isInfinite(focusX)) {
-            focusX = getWidth() > 0 ? getWidth() / 2f : 0f;
-        }
-        if (Float.isNaN(focusY) || Float.isInfinite(focusY)) {
-            focusY = getHeight() > 0 ? getHeight() / 2f : 0f;
-        }
-
-        float clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
-        if (Math.abs(this.scaleFactor - clamped) > 0.001f) {
-            float oldScale = this.scaleFactor;
-            if (oldScale <= 0.001f || Float.isNaN(oldScale)) {
-                oldScale = 1.0f;
-            }
-            this.scaleFactor = clamped;
-
-            float canvasFocusX = (getScrollX() + focusX) / oldScale;
-            float canvasFocusY = (getScrollY() + focusY) / oldScale;
-
-            int newScrollX = Math.round(canvasFocusX * clamped - focusX);
-            int newScrollY = Math.round(canvasFocusY * clamped - focusY);
-
-            int maxScrollX = getMaxScrollX();
-            int maxScrollY = getMaxScrollY();
-
-            newScrollX = Math.max(0, Math.min(newScrollX, maxScrollX));
-            newScrollY = Math.max(0, Math.min(newScrollY, maxScrollY));
-
-            scrollTo(newScrollX, newScrollY);
-            invalidate();
-
-            if (zoomChangeListener != null) {
-                zoomChangeListener.onZoomChanged(this.scaleFactor);
-            }
-        }
+    public void setScaleFactor(float newScale) {
+        setScaleFactor(newScale, getWidth() / 2f, getHeight() / 2f);
     }
 
-    public void setScaleFactor(float newScale) {
-        float focusX = getWidth() > 0 ? getWidth() / 2f : 0f;
-        float focusY = getHeight() > 0 ? getHeight() / 2f : 0f;
-        setScaleFactor(newScale, focusX, focusY);
+    public void setScaleFactor(float newScale, float focusX, float focusY) {
+        if (Float.isNaN(newScale) || Float.isInfinite(newScale) || newScale <= 0f) return;
+        if (Float.isNaN(focusX) || Float.isInfinite(focusX)) focusX = getWidth() / 2f;
+        if (Float.isNaN(focusY) || Float.isInfinite(focusY)) focusY = getHeight() / 2f;
+
+        float clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
+        if (Math.abs(this.scaleFactor - clamped) <= 0.001f) return;
+
+        float oldScale = this.scaleFactor > 0.001f ? this.scaleFactor : 1f;
+        this.scaleFactor = clamped;
+
+        float canvasFocusX = (getScrollX() + focusX) / oldScale;
+        float canvasFocusY = (getScrollY() + focusY) / oldScale;
+
+        int newScrollX = Math.round(canvasFocusX * clamped - focusX);
+        int newScrollY = Math.round(canvasFocusY * clamped - focusY);
+
+        scrollTo(
+                Math.max(0, Math.min(newScrollX, getMaxScrollX())),
+                Math.max(0, Math.min(newScrollY, getMaxScrollY()))
+        );
+        invalidate();
+
+        if (zoomChangeListener != null) {
+            zoomChangeListener.onZoomChanged(this.scaleFactor);
+        }
     }
 
     public void zoomIn() {
-        float focusX = getWidth() > 0 ? getWidth() / 2f : 0f;
-        float focusY = getHeight() > 0 ? getHeight() / 2f : 0f;
-        setScaleFactor(scaleFactor + 0.15f, focusX, focusY);
+        float target = Math.min(MAX_SCALE, scaleFactor + 0.18f);
+        float canvasCenterX = (getScrollX() + getWidth() / 2f) / scaleFactor;
+        float canvasCenterY = (getScrollY() + getHeight() / 2f) / scaleFactor;
+        animateCamera(
+                target,
+                Math.round(canvasCenterX * target - getWidth() / 2f),
+                Math.round(canvasCenterY * target - getHeight() / 2f)
+        );
     }
 
     public void zoomOut() {
-        float focusX = getWidth() > 0 ? getWidth() / 2f : 0f;
-        float focusY = getHeight() > 0 ? getHeight() / 2f : 0f;
-        setScaleFactor(scaleFactor - 0.15f, focusX, focusY);
+        float target = Math.max(MIN_SCALE, scaleFactor - 0.18f);
+        float canvasCenterX = (getScrollX() + getWidth() / 2f) / scaleFactor;
+        float canvasCenterY = (getScrollY() + getHeight() / 2f) / scaleFactor;
+        animateCamera(
+                target,
+                Math.round(canvasCenterX * target - getWidth() / 2f),
+                Math.round(canvasCenterY * target - getHeight() / 2f)
+        );
     }
 
-    public void setFranchiseData(FranchiseResponse franchise, OnNodeClickListener listener) {
+    public void setFranchiseData(@Nullable FranchiseResponse franchise, @Nullable OnNodeClickListener listener) {
         this.franchiseData = franchise;
         this.listener = listener;
 
+        cancelCameraAnimation();
         removeAllViews();
         nodePositionsMap.clear();
         nodeViewsMap.clear();
         nodeBoundsMap.clear();
         nodeRelationsMap.clear();
-        chronologicalStepMap.clear();
-        canonicalLinks.clear();
+        highlightedNodeIds.clear();
+        highlightedEdges.clear();
         selectedNodeId = -1;
-        selectedLink = null;
-        connectedNodeIds.clear();
-
-        if (settleAnimator != null && settleAnimator.isRunning()) {
-            settleAnimator.cancel();
-        }
+        selectedEdge = null;
+        activeCategoryFilter = null;
 
         if (franchise == null || franchise.getNodes() == null || franchise.getNodes().isEmpty()) {
+            layoutResult = FranchiseGraphLayoutEngine.LayoutResult.empty();
             contentWidth = 0;
             contentHeight = 0;
             requestLayout();
@@ -360,14 +504,26 @@ public class FranchiseMapGraphView extends ViewGroup {
             return;
         }
 
-        buildCanonicalLinks();
+        List<FranchiseResponse.NodeItem> chronoOrder =
+                FranchiseChronologyBottomSheet.sortNodesChronologically(franchise);
         nodeRelationsMap.putAll(FranchiseChronologyBottomSheet.buildRelationsMap(franchise));
 
-        calculateSpiderwebLayout();
+        FranchiseGraphLayoutEngine.Metrics metrics = new FranchiseGraphLayoutEngine.Metrics(
+                cardWidthPx, cardHeightPx, columnGapPx, rowGapPx, headerBandPx, paddingXPx, paddingYPx
+        );
+        layoutResult = FranchiseGraphLayoutEngine.computeLayout(franchise, chronoOrder, metrics);
+
+        contentWidth = Math.round(layoutResult.contentWidth);
+        contentHeight = Math.round(layoutResult.contentHeight);
 
         LayoutInflater inflater = LayoutInflater.from(getContext());
         for (FranchiseResponse.NodeItem node : franchise.getNodes()) {
-            View cardView = createNodeCardView(inflater, node, franchise.getCurrentId());
+            if (node == null) continue;
+            FranchiseGraphLayoutEngine.NodeLayout nl = layoutResult.nodes.get(node.getId());
+            if (nl == null) continue;
+            nodePositionsMap.put(node.getId(), new PointF(nl.x, nl.y));
+
+            View cardView = createNodeCardView(inflater, node, nl, franchise.getCurrentId());
             nodeViewsMap.put(node.getId(), cardView);
             addView(cardView);
         }
@@ -375,466 +531,191 @@ public class FranchiseMapGraphView extends ViewGroup {
         requestLayout();
         invalidate();
 
-        // Автоцентрирование на текущем тайтле после построения карты
-        post(() -> centerOnCurrent(false));
+        post(this::applyInitialSmartViewport);
+    }
+
+    /**
+     * Умная стартовая камера: компактные франшизы вмещает целиком на экран,
+     * а крупные сразу центрирует на текущем аниме в комфортном масштабе чтения.
+     */
+    private void applyInitialSmartViewport() {
+        if (getWidth() <= 0 || getHeight() <= 0 || layoutResult.nodes.isEmpty()) return;
+
+        float fitScale = computeFitAllScale();
+        if (fitScale >= 0.72f) {
+            fitAll(false);
+        } else {
+            scaleFactor = DEFAULT_READING_SCALE;
+            if (zoomChangeListener != null) {
+                zoomChangeListener.onZoomChanged(scaleFactor);
+            }
+            centerOnCurrent(false);
+        }
+    }
+
+    public void fitAll(boolean animate) {
+        if (getWidth() <= 0 || getHeight() <= 0 || layoutResult.nodes.isEmpty()) return;
+
+        float targetScale = computeFitAllScale();
+        float graphCenterX = (layoutResult.graphMinX + layoutResult.graphMaxX) * 0.5f;
+        float graphCenterY = (layoutResult.graphMinY + layoutResult.graphMaxY) * 0.5f;
+
+        int targetScrollX = Math.round(graphCenterX * targetScale - getWidth() * 0.5f);
+        int targetScrollY = Math.round(graphCenterY * targetScale - getHeight() * 0.5f);
+
+        if (animate) {
+            animateCamera(targetScale, targetScrollX, targetScrollY);
+        } else {
+            applyCameraImmediate(targetScale, targetScrollX, targetScrollY);
+        }
     }
 
     public void centerOnCurrent(boolean animate) {
-        if (currentFocalId > 0) {
-            centerOnNode(currentFocalId, animate);
-        }
+        long focalId = layoutResult.focalNodeId;
+        if (focalId <= 0) return;
+        centerOnNode(focalId, animate, Math.max(scaleFactor, DEFAULT_READING_SCALE));
     }
 
     public void centerOnNode(long nodeId, boolean animate) {
+        centerOnNode(nodeId, animate, scaleFactor);
+    }
+
+    private void centerOnNode(long nodeId, boolean animate, float desiredScale) {
         PointF pos = nodePositionsMap.get(nodeId);
-        if (pos == null) return;
+        if (pos == null || getWidth() <= 0 || getHeight() <= 0) return;
 
-        float cardCenterX = pos.x + cardWidthPx / 2f;
-        float cardCenterY = pos.y + cardHeightPx / 2f;
+        float clampedScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, desiredScale));
+        float cardCenterX = pos.x + cardWidthPx * 0.5f;
+        float cardCenterY = pos.y + cardHeightPx * 0.5f;
 
-        int targetScrollX = Math.round(cardCenterX * scaleFactor - getWidth() / 2f);
-        int targetScrollY = Math.round(cardCenterY * scaleFactor - getHeight() / 2f);
-
-        int clampedX = Math.max(0, Math.min(targetScrollX, getMaxScrollX()));
-        int clampedY = Math.max(0, Math.min(targetScrollY, getMaxScrollY()));
+        int targetScrollX = Math.round(cardCenterX * clampedScale - getWidth() * 0.5f);
+        int targetScrollY = Math.round(cardCenterY * clampedScale - getHeight() * 0.5f);
 
         if (animate) {
-            scroller.startScroll(getScrollX(), getScrollY(), clampedX - getScrollX(), clampedY - getScrollY(), 350);
-            postInvalidateOnAnimation();
+            animateCamera(clampedScale, targetScrollX, targetScrollY);
         } else {
-            scrollTo(clampedX, clampedY);
+            applyCameraImmediate(clampedScale, targetScrollX, targetScrollY);
         }
     }
 
-    private void buildCanonicalLinks() {
-        canonicalLinks.clear();
-        if (franchiseData == null || franchiseData.getLinks() == null) return;
+    public void setRelationFilter(@Nullable String category) {
+        if (category == null || category.equals(activeCategoryFilter)) {
+            activeCategoryFilter = null;
+            selectedEdge = null;
+            selectedNodeId = -1;
+            highlightedNodeIds.clear();
+            highlightedEdges.clear();
+            updateCardHighlightAlphas();
+            invalidate();
+            return;
+        }
 
-        Map<Long, Long> nodeDateMap = new HashMap<>();
-        if (franchiseData.getNodes() != null) {
-            for (FranchiseResponse.NodeItem node : franchiseData.getNodes()) {
-                long sortKey = (node.getYear() > 0 ? (long) node.getYear() * 10000000000L : 0L) + node.getDate();
-                nodeDateMap.put(node.getId(), sortKey);
+        activeCategoryFilter = category;
+        selectedEdge = null;
+        selectedNodeId = -1;
+        highlightedNodeIds.clear();
+        highlightedEdges.clear();
+
+        for (FranchiseGraphLayoutEngine.EdgeLayout edge : layoutResult.edges) {
+            if (category.equals(edge.category)) {
+                highlightedEdges.add(edge);
+                highlightedNodeIds.add(edge.sourceId);
+                highlightedNodeIds.add(edge.targetId);
             }
         }
 
-        Map<String, MapLink> deduplicated = new LinkedHashMap<>();
-
-        for (FranchiseResponse.LinkItem link : franchiseData.getLinks()) {
-            long s = link.getSourceId();
-            long t = link.getTargetId();
-            if (s <= 0 || t <= 0 || s == t) continue;
-
-            String rel = link.getRelation() != null ? link.getRelation().toLowerCase().trim() : "";
-
-            long normSource = s;
-            long normTarget = t;
-            String normRel = rel;
-
-            // Нормализуем направление Parent/Predecessor -> Child/Branch
-            if (rel.equals("prequel")) {
-                normSource = t;
-                normTarget = s;
-                normRel = "sequel";
-            } else if (rel.equals("parent_story") || rel.equals("full_story")) {
-                normSource = t;
-                normTarget = s;
-                normRel = "side_story";
-            } else if (rel.equals("sequel") || rel.equals("side_story") || rel.equals("spin_off") || rel.equals("summary")) {
-                normSource = s;
-                normTarget = t;
-                normRel = rel;
-            } else {
-                long dateS = nodeDateMap.containsKey(s) ? nodeDateMap.get(s) : 0L;
-                long dateT = nodeDateMap.containsKey(t) ? nodeDateMap.get(t) : 0L;
-                if (dateS > dateT || (dateS == dateT && s > t)) {
-                    normSource = t;
-                    normTarget = s;
-                } else {
-                    normSource = s;
-                    normTarget = t;
-                }
-                normRel = rel;
-            }
-
-            String pairKey = Math.min(s, t) + "_" + Math.max(s, t);
-            MapLink candidate = new MapLink(link.getId(), normSource, normTarget, normRel);
-
-            if (!deduplicated.containsKey(pairKey)) {
-                deduplicated.put(pairKey, candidate);
-            } else {
-                MapLink existing = deduplicated.get(pairKey);
-                int existingPriority = getRelationPriority(existing.getRelation());
-                int candidatePriority = getRelationPriority(candidate.getRelation());
-                if (candidatePriority < existingPriority) {
-                    deduplicated.put(pairKey, candidate);
-                }
-            }
-        }
-
-        canonicalLinks.addAll(deduplicated.values());
+        updateCardHighlightAlphas();
+        invalidate();
     }
 
-    private static int getRelationPriority(String relation) {
-        if (relation == null) return 10;
-        switch (relation.toLowerCase().trim()) {
-            case "sequel": return 1;
-            case "side_story": return 2;
-            case "spin_off": return 3;
-            case "summary": return 4;
-            case "alternative_version": return 5;
-            case "alternative_setting": return 6;
-            case "character": return 7;
-            default: return 8;
+    @Nullable
+    public String getActiveRelationFilter() {
+        return activeCategoryFilter;
+    }
+
+    public void clearSelectionAndFilter() {
+        boolean hadFilter = activeCategoryFilter != null;
+        if (selectedNodeId <= 0 && selectedEdge == null && !hadFilter && highlightedNodeIds.isEmpty()) {
+            return;
+        }
+        selectedNodeId = -1;
+        selectedEdge = null;
+        activeCategoryFilter = null;
+        highlightedNodeIds.clear();
+        highlightedEdges.clear();
+        updateCardHighlightAlphas();
+        invalidate();
+        if (hadFilter && filterStateListener != null) {
+            filterStateListener.onFilterCleared();
         }
     }
 
-    /**
-     * Оптимизированное радиальное распределение графа франшизы (Clean Spiderweb Radial Layout).
-     * - Транзитивная редукция прямых переходов для устранения путаницы дублирующих линий.
-     * - Четкое зонирование секторов (хронологическая ось сиквелов вправо, предыстория влево, спин-оффы и адаптации по вертикали).
-     * - Существенно увеличенные радиальные орбиты и безопасные дистанции между карточками.
-     * - Итеративная 2D релаксация коллизий с увеличенными зазорами.
-     * - Просторные внешние отступы холста (paddingX/paddingY = 220dp).
-     */
-    private void calculateSpiderwebLayout() {
-        if (franchiseData == null || franchiseData.getNodes() == null || franchiseData.getNodes().isEmpty()) return;
+    // ==================== Camera Helpers ====================
 
-        float density = getResources().getDisplayMetrics().density;
-        List<FranchiseResponse.NodeItem> allNodes = franchiseData.getNodes();
+    private float computeFitAllScale() {
+        float graphW = Math.max(cardWidthPx, layoutResult.graphMaxX - layoutResult.graphMinX);
+        float graphH = Math.max(cardHeightPx, layoutResult.graphMaxY - layoutResult.graphMinY);
+        float marginPx = 44f * density;
+        float availW = Math.max(1f, getWidth() - marginPx * 2f);
+        float availH = Math.max(1f, getHeight() - marginPx * 2f);
 
-        List<FranchiseResponse.NodeItem> allSorted = FranchiseChronologyBottomSheet.sortNodesChronologically(franchiseData);
-        if (allSorted.isEmpty()) return;
-
-        int totalCount = allSorted.size();
-        chronologicalStepMap.clear();
-        for (int i = 0; i < totalCount; i++) {
-            chronologicalStepMap.put(allSorted.get(i).getId(), i + 1);
-        }
-
-        // 1. Находим фокальный тайтл (текущее аниме)
-        long focalId = franchiseData.getCurrentId();
-        boolean focalExists = false;
-        for (FranchiseResponse.NodeItem n : allNodes) {
-            if (n.getId() == focalId) {
-                focalExists = true;
-                break;
-            }
-        }
-        if (!focalExists) {
-            focalId = allNodes.get(0).getId();
-        }
-        currentFocalId = focalId;
-
-        // Транзитивная редукция избыточных длинных связей для минимизации путаницы линий:
-        // Если между A и B есть альтернативный путь через другие ноды (например A->C->B),
-        // убираем прямую диагональную хорду A->B, чтобы линии не пересекались и не путались.
-        simplifyCanonicalLinksTransitive();
-
-        // 2. Индексируем ноды и двунаправленные связи графа
-        Map<Long, FranchiseResponse.NodeItem> nodeMap = new HashMap<>();
-        Map<Long, List<Long>> adj = new HashMap<>();
-        for (FranchiseResponse.NodeItem n : allNodes) {
-            nodeMap.put(n.getId(), n);
-            adj.put(n.getId(), new ArrayList<>());
-        }
-
-        for (MapLink link : canonicalLinks) {
-            long s = link.getSourceId();
-            long t = link.getTargetId();
-            if (adj.containsKey(s) && adj.containsKey(t)) {
-                if (!adj.get(s).contains(t)) adj.get(s).add(t);
-                if (!adj.get(t).contains(s)) adj.get(t).add(s);
-            }
-        }
-
-        // 3. Вычисляем орбитальные слои (BFS глубину от текущего тайтла)
-        Map<Long, Integer> depthMap = new HashMap<>();
-        Map<Long, Long> parentMap = new HashMap<>();
-        Queue<Long> queue = new LinkedList<>();
-
-        depthMap.put(focalId, 0);
-        queue.add(focalId);
-
-        while (!queue.isEmpty()) {
-            long curr = queue.poll();
-            int currDepth = depthMap.get(curr);
-            List<Long> neighbors = adj.get(curr);
-            if (neighbors != null) {
-                for (long neighbor : neighbors) {
-                    if (!depthMap.containsKey(neighbor)) {
-                        depthMap.put(neighbor, currDepth + 1);
-                        parentMap.put(neighbor, curr);
-                        queue.add(neighbor);
-                    }
-                }
-            }
-        }
-
-        for (FranchiseResponse.NodeItem n : allNodes) {
-            if (!depthMap.containsKey(n.getId())) {
-                depthMap.put(n.getId(), 1);
-            }
-        }
-
-        // Центр виртуального холста паутины с большим запасом свободного пространства
-        float centerX = 2400f * density;
-        float centerY = 2400f * density;
-
-        nodePositionsMap.clear();
-        nodePositionsMap.put(focalId, new PointF(centerX - cardWidthPx / 2f, centerY - cardHeightPx / 2f));
-
-        // Группируем элементы по орбитальным слоям (слой 1, слой 2...)
-        Map<Integer, List<Long>> nodesByDepth = new HashMap<>();
-        for (Map.Entry<Long, Integer> entry : depthMap.entrySet()) {
-            int d = entry.getValue();
-            if (d == 0) continue;
-            if (!nodesByDepth.containsKey(d)) {
-                nodesByDepth.put(d, new ArrayList<>());
-            }
-            nodesByDepth.get(d).add(entry.getKey());
-        }
-
-        List<Integer> sortedDepths = new ArrayList<>(nodesByDepth.keySet());
-        Collections.sort(sortedDepths);
-
-        Map<Long, Float> nodeAngleMap = new HashMap<>();
-
-        // 4. Распределяем карточки по угловым секторам на просторных радиальных кольцах
-        for (int depth : sortedDepths) {
-            List<Long> layerNodes = nodesByDepth.get(depth);
-            if (layerNodes == null || layerNodes.isEmpty()) continue;
-
-            // Увеличенный радиус орбит для создания простора между слоями: 380dp + шаг 340dp
-            float baseRadius = (380f + (depth - 1) * 340f) * density;
-            int count = layerNodes.size();
-
-            // Категоризация нод слоя по смысловым секторам для минимизации пересечений
-            List<Long> sequels = new ArrayList<>();
-            List<Long> prequels = new ArrayList<>();
-            List<Long> sideStories = new ArrayList<>();
-            List<Long> spinOffs = new ArrayList<>();
-            List<Long> others = new ArrayList<>();
-
-            for (long nId : layerNodes) {
-                String rel = nodeRelationsMap.get(nId);
-                if (rel == null) rel = "";
-                String relLower = rel.toLowerCase();
-                FranchiseResponse.NodeItem node = nodeMap.get(nId);
-                String kind = node != null && node.getKind() != null ? node.getKind().toLowerCase() : "";
-
-                if (relLower.contains("сиквел") || relLower.contains("sequel")) {
-                    sequels.add(nId);
-                } else if (relLower.contains("приквел") || relLower.contains("prequel") || relLower.contains("parent")) {
-                    prequels.add(nId);
-                } else if (relLower.contains("сайд") || relLower.contains("side")) {
-                    sideStories.add(nId);
-                } else if (relLower.contains("спин") || relLower.contains("spin") || relLower.contains("alternat")) {
-                    spinOffs.add(nId);
-                } else if (kind.contains("movie") || kind.contains("ova") || kind.contains("special")) {
-                    sideStories.add(nId);
-                } else {
-                    others.add(nId);
-                }
-            }
-
-            if (depth == 1) {
-                // Первый слой: строгое разделение по 4 четвертям компаса без наложения веток
-                assignAnglesToSubgroup(sequels, -25f, 25f, nodeAngleMap);      // Восток: сиквелы
-                assignAnglesToSubgroup(prequels, 155f, 205f, nodeAngleMap);    // Запад: приквелы
-                assignAnglesToSubgroup(sideStories, 65f, 115f, nodeAngleMap);  // Юг: сайд-стори / фильмы
-                assignAnglesToSubgroup(spinOffs, -115f, -65f, nodeAngleMap);   // Север: спин-оффы / альтернативы
-                assignAnglesToSubgroup(others, 215f, 325f, nodeAngleMap);      // Диагонали: прочие части
-            } else {
-                // Ноды следующих слоев наследуют угол родителя с веерным разнесением, не перехлестываясь
-                Map<Long, List<Long>> childrenByParent = new HashMap<>();
-                for (long nId : layerNodes) {
-                    Long pId = parentMap.get(nId);
-                    if (pId == null) pId = focalId;
-                    if (!childrenByParent.containsKey(pId)) {
-                        childrenByParent.put(pId, new ArrayList<>());
-                    }
-                    childrenByParent.get(pId).add(nId);
-                }
-
-                for (Map.Entry<Long, List<Long>> entry : childrenByParent.entrySet()) {
-                    long pId = entry.getKey();
-                    List<Long> siblings = entry.getValue();
-                    float parentAngle = nodeAngleMap.containsKey(pId) ? nodeAngleMap.get(pId) : 0f;
-                    int sibCount = siblings.size();
-                    float angularSpread = Math.min(60f, Math.max(24f, sibCount * 18f));
-                    float startAngle = parentAngle - (float) Math.toRadians(angularSpread / 2f);
-                    float step = sibCount > 1 ? (float) Math.toRadians(angularSpread / (sibCount - 1)) : 0f;
-
-                    for (int s = 0; s < sibCount; s++) {
-                        float angleRad = sibCount == 1 ? parentAngle : (startAngle + s * step);
-                        nodeAngleMap.put(siblings.get(s), angleRad);
-                    }
-                }
-            }
-
-            for (long nodeId : layerNodes) {
-                float angleRad = nodeAngleMap.containsKey(nodeId) ? nodeAngleMap.get(nodeId) : 0f;
-                float px = centerX + (float) Math.cos(angleRad) * baseRadius - cardWidthPx / 2f;
-                float py = centerY + (float) Math.sin(angleRad) * baseRadius - cardHeightPx / 2f;
-                nodePositionsMap.put(nodeId, new PointF(px, py));
-            }
-        }
-
-        // 5. Двухмерная физическая релаксация коллизий с увеличенными безопасными зазорами
-        // Зазор между карточками увеличен до 70dp по горизонтали и 55dp по вертикали
-        float minGapX = cardWidthPx + (70f * density);
-        float minGapY = cardHeightPx + (55f * density);
-        float minDist = (float) Math.hypot(minGapX, minGapY);
-
-        for (int iter = 0; iter < 32; iter++) {
-            for (int i = 0; i < allNodes.size(); i++) {
-                long idA = allNodes.get(i).getId();
-                if (idA == focalId) continue; // Центральный айтем зафиксирован в центре
-                PointF posA = nodePositionsMap.get(idA);
-                if (posA == null) continue;
-
-                for (int j = i + 1; j < allNodes.size(); j++) {
-                    long idB = allNodes.get(j).getId();
-                    PointF posB = nodePositionsMap.get(idB);
-                    if (posB == null) continue;
-
-                    float cAx = posA.x + cardWidthPx / 2f;
-                    float cAy = posA.y + cardHeightPx / 2f;
-                    float cBx = posB.x + cardWidthPx / 2f;
-                    float cBy = posB.y + cardHeightPx / 2f;
-
-                    float dx = cBx - cAx;
-                    float dy = cBy - cAy;
-                    float dist = (float) Math.hypot(dx, dy);
-
-                    if (dist < minDist && dist > 0.001f) {
-                        float overlap = minDist - dist;
-                        float nx = dx / dist;
-                        float ny = dy / dist;
-
-                        float pushX = nx * overlap * 0.45f;
-                        float pushY = ny * overlap * 0.45f;
-
-                        if (idA != focalId) {
-                            posA.x -= pushX * 0.5f;
-                            posA.y -= pushY * 0.5f;
-                        }
-                        if (idB != focalId) {
-                            posB.x += pushX * 0.5f;
-                            posB.y += pushY * 0.5f;
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Нормализация координат с большими отступами (paddingX/paddingY = 220dp)
-        float minX = Float.MAX_VALUE;
-        float minY = Float.MAX_VALUE;
-        for (PointF pt : nodePositionsMap.values()) {
-            if (pt.x < minX) minX = pt.x;
-            if (pt.y < minY) minY = pt.y;
-        }
-
-        float shiftX = paddingX - minX;
-        float shiftY = paddingY - minY;
-        for (PointF pt : nodePositionsMap.values()) {
-            pt.x += shiftX;
-            pt.y += shiftY;
-        }
-
-        nodeBoundsMap.clear();
-        float maxX = 0;
-        float maxY = 0;
-        for (Map.Entry<Long, PointF> entry : nodePositionsMap.entrySet()) {
-            long nodeId = entry.getKey();
-            PointF pt = entry.getValue();
-            if (pt.x + cardWidthPx > maxX) maxX = pt.x + cardWidthPx;
-            if (pt.y + cardHeightPx > maxY) maxY = pt.y + cardHeightPx;
-            nodeBoundsMap.put(nodeId, new RectF(pt.x, pt.y, pt.x + cardWidthPx, pt.y + cardHeightPx));
-        }
-
-        // Холст гарантированно имеет избыточное свободное пространство вокруг со всех сторон
-        contentWidth = Math.max((int) (2200 * density), (int) (maxX + paddingX * 1.5f));
-        contentHeight = Math.max((int) (1800 * density), (int) (maxY + paddingY * 1.5f));
+        float fit = Math.min(availW / graphW, availH / graphH);
+        return Math.max(MIN_SCALE, Math.min(1.05f, fit));
     }
 
-    private void assignAnglesToSubgroup(List<Long> nodes, float startDeg, float endDeg, Map<Long, Float> targetMap) {
-        if (nodes == null || nodes.isEmpty()) return;
-        int count = nodes.size();
-        if (count == 1) {
-            float midDeg = (startDeg + endDeg) / 2f;
-            targetMap.put(nodes.get(0), (float) Math.toRadians(midDeg));
-        } else {
-            float step = (endDeg - startDeg) / (count - 1);
-            for (int i = 0; i < count; i++) {
-                float deg = startDeg + i * step;
-                targetMap.put(nodes.get(i), (float) Math.toRadians(deg));
-            }
+    private void animateCamera(float targetScale, int rawTargetScrollX, int rawTargetScrollY) {
+        cancelCameraAnimation();
+        if (!scroller.isFinished()) scroller.forceFinished(true);
+
+        final float startScale = this.scaleFactor;
+        final float endScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, targetScale));
+        final int startX = getScrollX();
+        final int startY = getScrollY();
+
+        int maxScrollAtEndX = Math.max(0, Math.round(contentWidth * endScale) - getWidth());
+        int maxScrollAtEndY = Math.max(0, Math.round(contentHeight * endScale) - getHeight());
+        final int endX = Math.max(0, Math.min(rawTargetScrollX, maxScrollAtEndX));
+        final int endY = Math.max(0, Math.min(rawTargetScrollY, maxScrollAtEndY));
+
+        cameraAnimator = ValueAnimator.ofFloat(0f, 1f);
+        cameraAnimator.setDuration(280);
+        cameraAnimator.setInterpolator(new DecelerateInterpolator(1.6f));
+        cameraAnimator.addUpdateListener(anim -> {
+            float f = (float) anim.getAnimatedValue();
+            float s = startScale + (endScale - startScale) * f;
+            int sx = Math.round(startX + (endX - startX) * f);
+            int sy = Math.round(startY + (endY - startY) * f);
+            applyCameraImmediate(s, sx, sy);
+        });
+        cameraAnimator.start();
+    }
+
+    private void applyCameraImmediate(float scale, int scrollX, int scrollY) {
+        this.scaleFactor = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+        int clampedX = Math.max(0, Math.min(scrollX, getMaxScrollX()));
+        int clampedY = Math.max(0, Math.min(scrollY, getMaxScrollY()));
+        scrollTo(clampedX, clampedY);
+        invalidate();
+        if (zoomChangeListener != null) {
+            zoomChangeListener.onZoomChanged(this.scaleFactor);
         }
     }
 
-    /**
-     * Устраняет транзитивные избыточные связи (например, если есть A->B и B->C, а также A->C,
-     * то длинная диагональная связь A->C удаляется, чтобы не перечеркивать граф).
-     */
-    private void simplifyCanonicalLinksTransitive() {
-        if (canonicalLinks.size() <= 2) return;
-
-        Map<Long, Set<Long>> directNeighbors = new HashMap<>();
-        for (MapLink l : canonicalLinks) {
-            long s = l.getSourceId();
-            long t = l.getTargetId();
-            if (!directNeighbors.containsKey(s)) directNeighbors.put(s, new HashSet<>());
-            if (!directNeighbors.containsKey(t)) directNeighbors.put(t, new HashSet<>());
-            directNeighbors.get(s).add(t);
-            directNeighbors.get(t).add(s);
+    private void cancelCameraAnimation() {
+        if (cameraAnimator != null && cameraAnimator.isRunning()) {
+            cameraAnimator.cancel();
         }
-
-        List<MapLink> filtered = new ArrayList<>();
-        for (MapLink candidate : canonicalLinks) {
-            long s = candidate.getSourceId();
-            long t = candidate.getTargetId();
-
-            // Проверяем: есть ли альтернативный короткий путь длины 2 (s -> k -> t),
-            // где k соединен с обоими узлами
-            boolean hasBridge = false;
-            Set<Long> sNeighbors = directNeighbors.get(s);
-            Set<Long> tNeighbors = directNeighbors.get(t);
-            if (sNeighbors != null && tNeighbors != null) {
-                for (long bridge : sNeighbors) {
-                    if (bridge != t && tNeighbors.contains(bridge)) {
-                        // Исключаем удаление связи, если обе ноды являются прямыми сиквелами в цепочке
-                        int candPriority = getRelationPriority(candidate.getRelation());
-                        if (candPriority > 1) {
-                            hasBridge = true;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if (!hasBridge) {
-                filtered.add(candidate);
-            }
-        }
-
-        // Если редукция не оставила оторванных островов, сохраняем очищенный набор
-        if (filtered.size() >= canonicalLinks.size() / 2) {
-            canonicalLinks.clear();
-            canonicalLinks.addAll(filtered);
-        }
+        cameraAnimator = null;
     }
 
-    private boolean isLikelyMainTitle(FranchiseResponse.NodeItem item) {
-        if (item == null) return false;
-        String kind = item.getKind() != null ? item.getKind().toLowerCase() : "";
-        return kind.contains("tv") || kind.contains("serial") || (!kind.contains("movie") && !kind.contains("ova") && !kind.contains("special"));
-    }
+    // ==================== Card Creation & Selection ====================
 
-    private View createNodeCardView(LayoutInflater inflater, FranchiseResponse.NodeItem node, long currentId) {
+    private View createNodeCardView(LayoutInflater inflater,
+                                    FranchiseResponse.NodeItem node,
+                                    FranchiseGraphLayoutEngine.NodeLayout nl,
+                                    long currentId) {
         View view = inflater.inflate(R.layout.item_franchise_map_card, this, false);
+        Context ctx = getContext();
 
         MaterialCardView card = view.findViewById(R.id.cardMapNode);
         ImageView ivCover = view.findViewById(R.id.ivMapCardCover);
@@ -845,30 +726,62 @@ public class FranchiseMapGraphView extends ViewGroup {
         TextView tvKind = view.findViewById(R.id.tvMapCardKind);
 
         if (tvTitle != null) tvTitle.setText(node.getName());
-        if (tvKind != null) tvKind.setText(node.getFormattedKind());
+
+        if (tvKind != null) {
+            String kindStr = node.getFormattedKind();
+            int year = node.getYear();
+            if (!TextUtils.isEmpty(kindStr) && year > 0) {
+                tvKind.setText(kindStr + " • " + year);
+            } else if (year > 0) {
+                tvKind.setText(String.valueOf(year));
+            } else {
+                tvKind.setText(kindStr);
+            }
+        }
 
         if (tvStepNumber != null) {
-            Integer step = chronologicalStepMap.get(node.getId());
-            if (step != null && step > 0) {
-                tvStepNumber.setText(String.valueOf(step));
+            if (nl.chronologicalStep > 0) {
+                tvStepNumber.setText("#" + nl.chronologicalStep);
                 tvStepNumber.setVisibility(VISIBLE);
             } else {
                 tvStepNumber.setVisibility(GONE);
             }
         }
 
-        String relation = nodeRelationsMap.get(node.getId());
+        boolean isCurrent = (node.getId() == currentId);
+        int accent = DesignTokens.attrColor(ctx, R.attr.dsAccent, R.color.ds_accent);
+
         if (tvRelation != null) {
-            if (!TextUtils.isEmpty(relation)) {
-                tvRelation.setText(relation);
+            String relDisplay = nodeRelationsMap.get(node.getId());
+            String relCategory = nl.incomingRelation != null
+                    ? FranchiseGraphLayoutEngine.classifyCategory(nl.incomingRelation)
+                    : FranchiseGraphLayoutEngine.classifyCategory(relDisplay);
+
+            if (TextUtils.isEmpty(relDisplay) && nl.incomingRelation != null) {
+                relDisplay = FranchiseGraphLayoutEngine.getRelationShortLabel(nl.incomingRelation);
+            } else if (TextUtils.isEmpty(relDisplay) && nl.onMainSpine) {
+                relDisplay = nl.col == 0 ? "Начало" : "Основной сюжет";
+                relCategory = FranchiseGraphLayoutEngine.CATEGORY_SEQUEL;
+            }
+
+            if (!TextUtils.isEmpty(relDisplay)) {
+                int pillColor = isCurrent ? accent : getCategoryColor(ctx, relCategory);
+                tvRelation.setText(relDisplay);
+                tvRelation.setTextColor(pillColor);
+
+                GradientDrawable pillBg = new GradientDrawable();
+                pillBg.setShape(GradientDrawable.RECTANGLE);
+                pillBg.setCornerRadius(6f * density);
+                pillBg.setColor(DesignTokens.withAlpha(pillColor, 0.14f));
+                tvRelation.setBackground(pillBg);
                 tvRelation.setVisibility(VISIBLE);
             } else {
                 tvRelation.setVisibility(GONE);
             }
         }
 
-        String imageUrl = node.getFullImageUrl();
         if (ivCover != null) {
+            String imageUrl = node.getFullImageUrl();
             if (!TextUtils.isEmpty(imageUrl)) {
                 ImageLoader.getInstance().loadInto(ivCover, imageUrl, R.drawable.ic_image_placeholder);
             } else {
@@ -876,509 +789,219 @@ public class FranchiseMapGraphView extends ViewGroup {
             }
         }
 
-        boolean isCurrent = (node.getId() == currentId);
-        if (isCurrent && card != null && tvCurrentBadge != null) {
-            tvCurrentBadge.setVisibility(VISIBLE);
-            card.setStrokeColor(DesignTokens.color(getContext(), R.color.ds_accent));
-            card.setStrokeWidth(DesignTokens.dimenPx(getContext(), R.dimen.ds_stroke_medium));
-        }
-
-        view.setClickable(false);
-        view.setFocusable(false);
         if (card != null) {
+            if (isCurrent) {
+                if (tvCurrentBadge != null) tvCurrentBadge.setVisibility(VISIBLE);
+                card.setStrokeColor(accent);
+                card.setStrokeWidth(Math.round(2f * density));
+                card.setCardElevation(5f * density);
+                card.setCardBackgroundColor(DesignTokens.color(ctx, R.color.ds_accent_container));
+            } else {
+                card.setStrokeColor(DesignTokens.color(ctx, R.color.ds_border_subtle));
+                card.setStrokeWidth(Math.max(1, Math.round(1f * density)));
+                card.setCardElevation(2f * density);
+                card.setCardBackgroundColor(DesignTokens.color(ctx, R.color.ds_bg_surface_elevated));
+            }
             card.setClickable(false);
             card.setFocusable(false);
         }
 
+        view.setClickable(false);
+        view.setFocusable(false);
         return view;
     }
 
-    public void selectNode(long nodeId) {
-        this.selectedLink = null;
-        this.selectedNodeId = nodeId;
-        this.connectedNodeIds.clear();
-
-        if (nodeId > 0) {
-            connectedNodeIds.add(nodeId);
-            for (MapLink link : canonicalLinks) {
-                if (link.getSourceId() == nodeId) {
-                    connectedNodeIds.add(link.getTargetId());
-                } else if (link.getTargetId() == nodeId) {
-                    connectedNodeIds.add(link.getSourceId());
-                }
+    private void onCardTapped(long nodeId) {
+        if (listener == null || franchiseData == null || franchiseData.getNodes() == null) return;
+        for (FranchiseResponse.NodeItem node : franchiseData.getNodes()) {
+            if (node != null && node.getId() == nodeId) {
+                listener.onNodeClick(node, nodeRelationsMap.get(nodeId));
+                return;
             }
         }
-
-        for (Map.Entry<Long, View> entry : nodeViewsMap.entrySet()) {
-            View view = entry.getValue();
-            long id = entry.getKey();
-            if (selectedNodeId <= 0 || connectedNodeIds.contains(id)) {
-                view.setAlpha(1.0f);
-            } else {
-                view.setAlpha(0.25f);
-            }
-        }
-
-        invalidate();
     }
 
-    public void selectBranchLink(MapLink link) {
-        if (link == null || (selectedLink != null && (selectedLink.getId() == link.getId() ||
-                (selectedLink.getSourceId() == link.getSourceId() && selectedLink.getTargetId() == link.getTargetId())))) {
-            this.selectedLink = null;
-            this.selectedNodeId = -1;
-            this.connectedNodeIds.clear();
-            for (View view : nodeViewsMap.values()) {
-                view.setAlpha(1.0f);
-            }
-            invalidate();
+    private void selectBranchEdge(@NonNull FranchiseGraphLayoutEngine.EdgeLayout edge) {
+        if (selectedEdge != null && selectedEdge.sourceId == edge.sourceId && selectedEdge.targetId == edge.targetId) {
+            clearSelectionAndFilter();
             return;
         }
+        boolean hadFilter = activeCategoryFilter != null;
+        activeCategoryFilter = null;
+        selectedNodeId = -1;
+        selectedEdge = edge;
+        highlightedNodeIds.clear();
+        highlightedEdges.clear();
 
-        this.selectedLink = link;
-        this.selectedNodeId = -1;
-        this.connectedNodeIds.clear();
+        // Collect full directed lineage through this edge (ancestors of source + edge + descendants of target)
+        highlightedEdges.add(edge);
+        highlightedNodeIds.add(edge.sourceId);
+        highlightedNodeIds.add(edge.targetId);
 
-        Set<Long> lineNodes = findNodesForLine(link);
-        this.connectedNodeIds.addAll(lineNodes);
-
-        for (Map.Entry<Long, View> entry : nodeViewsMap.entrySet()) {
-            View view = entry.getValue();
-            long id = entry.getKey();
-            if (connectedNodeIds.contains(id)) {
-                view.setAlpha(1.0f);
-            } else {
-                view.setAlpha(0.25f);
-            }
-        }
-
-        invalidate();
-    }
-
-    private Set<Long> findNodesForLine(MapLink link) {
-        Set<Long> result = new HashSet<>();
-        if (link == null) return result;
-
-        result.add(link.getSourceId());
-        result.add(link.getTargetId());
-
-        // Рекурсивно собираем всю ветвь потомков
-        List<Long> queue = new ArrayList<>();
-        queue.add(link.getTargetId());
-        int head = 0;
-        while (head < queue.size()) {
-            long curr = queue.get(head++);
-            for (MapLink l : canonicalLinks) {
-                if (l.getSourceId() == curr) {
-                    long childId = l.getTargetId();
-                    if (!result.contains(childId)) {
-                        result.add(childId);
-                        queue.add(childId);
+        // Descendants forward
+        List<Long> fwd = new ArrayList<>();
+        fwd.add(edge.targetId);
+        for (int i = 0; i < fwd.size(); i++) {
+            long cur = fwd.get(i);
+            for (FranchiseGraphLayoutEngine.EdgeLayout e : layoutResult.edges) {
+                if (e.sourceId == cur) {
+                    highlightedEdges.add(e);
+                    if (highlightedNodeIds.add(e.targetId)) {
+                        fwd.add(e.targetId);
                     }
                 }
             }
         }
 
-        return result;
-    }
-
-    public MapLink getSelectedLink() {
-        return selectedLink;
-    }
-
-    private static class CurvePoints {
-        float startX, startY;
-        float c1x, c1y;
-        float c2x, c2y;
-        float endX, endY;
-    }
-
-    /**
-     * Плавная кривая Безье между карточками с интеллектуальным выбором естественных точек привязки.
-     * Выбирает ближайшие грани карточек (право->лево, низ->верх и т.д.), исключая прохождение линий
-     * сквозь тела карточек и создавая эстетичные направляющие усики без петель и заломов.
-     */
-    private CurvePoints calculateCurvePoints(MapLink link, float density) {
-        RectF sourceRect = nodeBoundsMap.get(link.getSourceId());
-        RectF targetRect = nodeBoundsMap.get(link.getTargetId());
-        if (sourceRect == null || targetRect == null) return null;
-
-        float scx = sourceRect.centerX();
-        float scy = sourceRect.centerY();
-        float tcx = targetRect.centerX();
-        float tcy = targetRect.centerY();
-
-        float dx = tcx - scx;
-        float dy = tcy - scy;
-
-        CurvePoints pts = new CurvePoints();
-
-        // 1. Горизонтальное доминирование: когда карточки разнесены по X дальше, чем перекрытие
-        if (dx > cardWidthPx * 0.45f) {
-            // Целевая карточка справа (хронологическое развитие вперед)
-            pts.startX = sourceRect.right;
-            pts.startY = scy;
-            pts.endX = targetRect.left;
-            pts.endY = tcy;
-            float lead = Math.max(45f * density, (pts.endX - pts.startX) * 0.48f);
-            pts.c1x = pts.startX + lead;
-            pts.c1y = pts.startY;
-            pts.c2x = pts.endX - lead;
-            pts.c2y = pts.endY;
-        } else if (dx < -cardWidthPx * 0.45f) {
-            // Целевая карточка слева (приквел / возврат к началу)
-            pts.startX = sourceRect.left;
-            pts.startY = scy;
-            pts.endX = targetRect.right;
-            pts.endY = tcy;
-            float lead = Math.max(45f * density, (pts.startX - pts.endX) * 0.48f);
-            pts.c1x = pts.startX - lead;
-            pts.c1y = pts.startY;
-            pts.c2x = pts.endX + lead;
-            pts.c2y = pts.endY;
-        } else {
-            // 2. Вертикальное доминирование: когда карточки одна над другой (спин-оффы, спешлы, фильмы)
-            if (dy >= 0) {
-                // Целевая карточка снизу
-                pts.startX = scx;
-                pts.startY = sourceRect.bottom;
-                pts.endX = tcx;
-                pts.endY = targetRect.top;
-                float lead = Math.max(38f * density, (pts.endY - pts.startY) * 0.45f);
-                pts.c1x = pts.startX;
-                pts.c1y = pts.startY + lead;
-                pts.c2x = pts.endX;
-                pts.c2y = pts.endY - lead;
-            } else {
-                // Целевая карточка сверху
-                pts.startX = scx;
-                pts.startY = sourceRect.top;
-                pts.endX = tcx;
-                pts.endY = targetRect.bottom;
-                float lead = Math.max(38f * density, (pts.startY - pts.endY) * 0.45f);
-                pts.c1x = pts.startX;
-                pts.c1y = pts.startY - lead;
-                pts.c2x = pts.endX;
-                pts.c2y = pts.endY + lead;
-            }
-        }
-
-        return pts;
-    }
-
-    private MapLink findLinkAt(float canvasX, float canvasY) {
-        if (canonicalLinks.isEmpty()) return null;
-
-        float density = getResources().getDisplayMetrics().density;
-        float effectiveScale = Math.max(0.30f, Math.min(1.5f, scaleFactor));
-        float maxTouchDistPx = (24f * density) / effectiveScale;
-        MapLink bestLink = null;
-        float minDistance = maxTouchDistPx;
-
-        final int sampleSteps = 20;
-
-        for (MapLink link : canonicalLinks) {
-            CurvePoints pts = calculateCurvePoints(link, density);
-            if (pts == null) continue;
-
-            float prevPx = pts.startX;
-            float prevPy = pts.startY;
-
-            for (int i = 1; i <= sampleSteps; i++) {
-                float t = (float) i / sampleSteps;
-                float oneMinusT = 1f - t;
-
-                float px = oneMinusT * oneMinusT * oneMinusT * pts.startX
-                        + 3f * oneMinusT * oneMinusT * t * pts.c1x
-                        + 3f * oneMinusT * t * t * pts.c2x
-                        + t * t * t * pts.endX;
-
-                float py = oneMinusT * oneMinusT * oneMinusT * pts.startY
-                        + 3f * oneMinusT * oneMinusT * t * pts.c1y
-                        + 3f * oneMinusT * t * t * pts.c2y
-                        + t * t * t * pts.endY;
-
-                float dist = distanceToSegment(canvasX, canvasY, prevPx, prevPy, px, py);
-                if (dist < minDistance) {
-                    minDistance = dist;
-                    bestLink = link;
+        // Ancestors backward
+        List<Long> bwd = new ArrayList<>();
+        bwd.add(edge.sourceId);
+        for (int i = 0; i < bwd.size(); i++) {
+            long cur = bwd.get(i);
+            for (FranchiseGraphLayoutEngine.EdgeLayout e : layoutResult.edges) {
+                if (e.targetId == cur) {
+                    highlightedEdges.add(e);
+                    if (highlightedNodeIds.add(e.sourceId)) {
+                        bwd.add(e.sourceId);
+                    }
                 }
-
-                prevPx = px;
-                prevPy = py;
             }
         }
-        return bestLink;
-    }
 
-    private static float distanceToSegment(float px, float py, float x1, float y1, float x2, float y2) {
-        float dx = x2 - x1;
-        float dy = y2 - y1;
-        float lenSq = dx * dx + dy * dy;
-        if (lenSq == 0f) {
-            return (float) Math.hypot(px - x1, py - y1);
+        updateCardHighlightAlphas();
+        invalidate();
+        if (hadFilter && filterStateListener != null) {
+            filterStateListener.onFilterCleared();
         }
-        float t = Math.max(0f, Math.min(1f, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-        float projX = x1 + t * dx;
-        float projY = y1 + t * dy;
-        return (float) Math.hypot(px - projX, py - projY);
     }
 
-    private long findNodeAt(float canvasX, float canvasY) {
-        for (Map.Entry<Long, RectF> entry : nodeBoundsMap.entrySet()) {
-            RectF bounds = entry.getValue();
-            if (bounds != null && bounds.contains(canvasX, canvasY)) {
-                return entry.getKey();
+    private void updateCardHighlightAlphas() {
+        boolean active = isHighlightModeActive();
+        for (Map.Entry<Long, View> entry : nodeViewsMap.entrySet()) {
+            View v = entry.getValue();
+            float targetAlpha = (!active || highlightedNodeIds.contains(entry.getKey())) ? 1.0f : 0.24f;
+            v.animate().alpha(targetAlpha).setDuration(180).start();
+        }
+    }
+
+    private boolean isHighlightModeActive() {
+        return activeCategoryFilter != null || selectedEdge != null || selectedNodeId > 0;
+    }
+
+    private void setPressedNode(long nodeId) {
+        if (pressedNodeId == nodeId) return;
+        if (pressedNodeId > 0) {
+            View prev = nodeViewsMap.get(pressedNodeId);
+            if (prev != null && !isDraggingCard) {
+                prev.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
             }
         }
-        return -1;
+        pressedNodeId = nodeId;
+        if (pressedNodeId > 0) {
+            View next = nodeViewsMap.get(pressedNodeId);
+            if (next != null) {
+                next.animate().scaleX(0.975f).scaleY(0.975f).setDuration(90).start();
+            }
+        }
     }
 
-    // ==========================================
-    // Эластичная физика паутины (Spiderweb Elastic Drag)
-    // ==========================================
+    // ==================== Manual Long-Press Dragging ====================
 
-    private void initDragPhysics(long nodeId, float fingerX, float fingerY) {
-        if (settleAnimator != null && settleAnimator.isRunning()) {
-            settleAnimator.cancel();
-        }
+    private void startCardDrag(long nodeId, float canvasX, float canvasY) {
+        PointF pos = nodePositionsMap.get(nodeId);
+        View card = nodeViewsMap.get(nodeId);
+        if (pos == null || card == null) return;
 
         draggedNodeId = nodeId;
-        isDraggingNode = true;
-        hasDragged = false;
-        dragStartFingerX = fingerX;
-        dragStartFingerY = fingerY;
+        isDraggingCard = true;
+        dragOffsetX = canvasX - pos.x;
+        dragOffsetY = canvasY - pos.y;
 
-        dragStartPositions.clear();
-        for (Map.Entry<Long, PointF> entry : nodePositionsMap.entrySet()) {
-            dragStartPositions.put(entry.getKey(), new PointF(entry.getValue().x, entry.getValue().y));
-        }
-
-        degree1Neighbors.clear();
-        degree2Neighbors.clear();
-
-        // Поиск соседей 1-й степени (напрямую соединены в графе)
-        for (MapLink link : canonicalLinks) {
-            if (link.getSourceId() == nodeId) {
-                degree1Neighbors.add(link.getTargetId());
-            } else if (link.getTargetId() == nodeId) {
-                degree1Neighbors.add(link.getSourceId());
-            }
-        }
-
-        // Поиск соседей 2-й степени (соединены с соседями 1-й степени)
-        for (MapLink link : canonicalLinks) {
-            long s = link.getSourceId();
-            long t = link.getTargetId();
-            if (degree1Neighbors.contains(s) && t != nodeId && !degree1Neighbors.contains(t)) {
-                degree2Neighbors.add(t);
-            } else if (degree1Neighbors.contains(t) && s != nodeId && !degree1Neighbors.contains(s)) {
-                degree2Neighbors.add(s);
-            }
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        card.bringToFront();
+        card.animate().scaleX(1.04f).scaleY(1.04f).setDuration(130).start();
+        if (card instanceof MaterialCardView) {
+            ((MaterialCardView) card).setCardElevation(10f * density);
         }
     }
 
-    private void applyDragMove(float fingerX, float fingerY) {
-        if (!isDraggingNode || draggedNodeId <= 0) return;
+    private void updateCardDrag(float canvasX, float canvasY) {
+        if (!isDraggingCard || draggedNodeId <= 0) return;
+        PointF pos = nodePositionsMap.get(draggedNodeId);
+        if (pos == null) return;
 
-        float deltaX = fingerX - dragStartFingerX;
-        float deltaY = fingerY - dragStartFingerY;
+        float minCoord = 24f * density;
+        pos.x = Math.max(minCoord, canvasX - dragOffsetX);
+        pos.y = Math.max(layoutResult.headerCenterY + 26f * density, canvasY - dragOffsetY);
 
-        if (!hasDragged && Math.hypot(deltaX, deltaY) > (touchSlopPx / scaleFactor)) {
-            hasDragged = true;
-        }
-
-        if (!hasDragged) return;
-
-        PointF startDragged = dragStartPositions.get(draggedNodeId);
-        if (startDragged == null) return;
-
-        float density = getResources().getDisplayMetrics().density;
-        float minSafeCoord = 20f * density;
-
-        // 1. Перемещаемая нода точно следует за пальцем
-        PointF currentDragged = nodePositionsMap.get(draggedNodeId);
-        if (currentDragged != null) {
-            currentDragged.x = Math.max(minSafeCoord, startDragged.x + deltaX);
-            currentDragged.y = Math.max(minSafeCoord, startDragged.y + deltaY);
-        }
-
-        // 2. Соседи 1-й степени натягиваются эластично (натяжение 32%)
-        float tension1 = 0.32f;
-        for (long id1 : degree1Neighbors) {
-            PointF startPos = dragStartPositions.get(id1);
-            PointF currPos = nodePositionsMap.get(id1);
-            if (startPos != null && currPos != null) {
-                currPos.x = Math.max(minSafeCoord, startPos.x + deltaX * tension1);
-                currPos.y = Math.max(minSafeCoord, startPos.y + deltaY * tension1);
+        // Clear stale precomputed bypass lanes on edges attached to the manually moved card
+        for (FranchiseGraphLayoutEngine.EdgeLayout e : layoutResult.edges) {
+            if (e.sourceId == draggedNodeId || e.targetId == draggedNodeId) {
+                e.bypassLaneY = null;
+                e.sameColumnBypass = false;
             }
         }
 
-        // 3. Соседи 2-й степени передают волновое натяжение паутины (натяжение 10%)
-        float tension2 = 0.10f;
-        for (long id2 : degree2Neighbors) {
-            PointF startPos = dragStartPositions.get(id2);
-            PointF currPos = nodePositionsMap.get(id2);
-            if (startPos != null && currPos != null) {
-                currPos.x = Math.max(minSafeCoord, startPos.x + deltaX * tension2);
-                currPos.y = Math.max(minSafeCoord, startPos.y + deltaY * tension2);
-            }
+        if (pos.x + cardWidthPx + paddingXPx > contentWidth) {
+            contentWidth = Math.round(pos.x + cardWidthPx + paddingXPx);
         }
-
-        // Авто-расширение холста если перетянули близко к краю
-        if (currentDragged != null) {
-            if (currentDragged.x + cardWidthPx + paddingX > contentWidth) {
-                contentWidth = (int) (currentDragged.x + cardWidthPx + paddingX * 1.5f);
-            }
-            if (currentDragged.y + cardHeightPx + paddingY > contentHeight) {
-                contentHeight = (int) (currentDragged.y + cardHeightPx + paddingY * 1.5f);
-            }
+        if (pos.y + cardHeightPx + paddingYPx > contentHeight) {
+            contentHeight = Math.round(pos.y + cardHeightPx + paddingYPx);
         }
 
         updateViewPositionsAndBounds();
         invalidate();
     }
 
-    private void finishDrag(boolean isUp) {
-        if (!isDraggingNode) return;
-
-        if (!hasDragged && isUp && draggedNodeId > 0) {
-            // Клик по карточке
-            long tappedId = draggedNodeId;
-            selectNode(tappedId);
-            if (listener != null && franchiseData != null && franchiseData.getNodes() != null) {
-                for (FranchiseResponse.NodeItem node : franchiseData.getNodes()) {
-                    if (node.getId() == tappedId) {
-                        String relation = nodeRelationsMap.get(node.getId());
-                        listener.onNodeClick(node, relation);
-                        break;
-                    }
-                }
+    private void endCardDrag() {
+        if (!isDraggingCard) return;
+        View card = nodeViewsMap.get(draggedNodeId);
+        boolean isCurrent = franchiseData != null && draggedNodeId == franchiseData.getCurrentId();
+        if (card != null) {
+            card.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
+            if (card instanceof MaterialCardView) {
+                ((MaterialCardView) card).setCardElevation((isCurrent ? 5f : 2f) * density);
             }
-            isDraggingNode = false;
-            draggedNodeId = -1;
-            hasDragged = false;
-            return;
         }
-
-        if (hasDragged) {
-            // Плавное успокоение паутины: соседи мягко стабилизируются в новом равновесии
-            animateSpiderwebSettle();
-        } else {
-            isDraggingNode = false;
-            draggedNodeId = -1;
-            hasDragged = false;
-        }
+        isDraggingCard = false;
+        draggedNodeId = -1;
+        clampScroll();
+        invalidate();
     }
 
-    private void animateSpiderwebSettle() {
-        final Map<Long, PointF> fromMap = new HashMap<>();
-        final Map<Long, PointF> toMap = new HashMap<>();
-
-        PointF startDragged = dragStartPositions.get(draggedNodeId);
-        PointF currentDragged = nodePositionsMap.get(draggedNodeId);
-
-        float totalDeltaX = (startDragged != null && currentDragged != null) ? (currentDragged.x - startDragged.x) : 0f;
-        float totalDeltaY = (startDragged != null && currentDragged != null) ? (currentDragged.y - startDragged.y) : 0f;
-
-        // Перемещенная карточка остается там, куда ее перетянул пользователь!
-        // Соседи мягко расслабляют избыточное натяжение до гармоничного равновесия
-        for (long id1 : degree1Neighbors) {
-            PointF curr = nodePositionsMap.get(id1);
-            PointF orig = dragStartPositions.get(id1);
-            if (curr != null && orig != null) {
-                fromMap.put(id1, new PointF(curr.x, curr.y));
-                toMap.put(id1, new PointF(orig.x + totalDeltaX * 0.16f, orig.y + totalDeltaY * 0.16f));
-            }
-        }
-
-        for (long id2 : degree2Neighbors) {
-            PointF curr = nodePositionsMap.get(id2);
-            PointF orig = dragStartPositions.get(id2);
-            if (curr != null && orig != null) {
-                fromMap.put(id2, new PointF(curr.x, curr.y));
-                toMap.put(id2, new PointF(orig.x + totalDeltaX * 0.04f, orig.y + totalDeltaY * 0.04f));
-            }
-        }
-
-        if (fromMap.isEmpty()) {
-            isDraggingNode = false;
-            draggedNodeId = -1;
-            hasDragged = false;
-            clampScroll();
-            return;
-        }
-
-        settleAnimator = ValueAnimator.ofFloat(0f, 1f);
-        settleAnimator.setDuration(260);
-        settleAnimator.setInterpolator(new DecelerateInterpolator());
-        settleAnimator.addUpdateListener(animation -> {
-            float fraction = (float) animation.getAnimatedValue();
-            for (Map.Entry<Long, PointF> entry : fromMap.entrySet()) {
-                long nId = entry.getKey();
-                PointF from = entry.getValue();
-                PointF to = toMap.get(nId);
-                PointF curr = nodePositionsMap.get(nId);
-                if (from != null && to != null && curr != null) {
-                    curr.x = from.x + (to.x - from.x) * fraction;
-                    curr.y = from.y + (to.y - from.y) * fraction;
-                }
-            }
-            updateViewPositionsAndBounds();
-            invalidate();
-        });
-
-        settleAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                isDraggingNode = false;
-                draggedNodeId = -1;
-                hasDragged = false;
-                clampScroll();
-            }
-
-            @Override
-            public void onAnimationCancel(android.animation.Animator animation) {
-                isDraggingNode = false;
-                draggedNodeId = -1;
-                hasDragged = false;
-            }
-        });
-
-        settleAnimator.start();
-    }
+    // ==================== Layout & Drawing ====================
 
     private void updateViewPositionsAndBounds() {
         for (Map.Entry<Long, PointF> entry : nodePositionsMap.entrySet()) {
             long nodeId = entry.getKey();
             PointF pos = entry.getValue();
             View child = nodeViewsMap.get(nodeId);
-
             if (child != null && pos != null) {
                 int left = Math.round(pos.x);
                 int top = Math.round(pos.y);
                 int right = left + cardWidthPx;
                 int bottom = top + cardHeightPx;
-
                 child.layout(left, top, right, bottom);
-                nodeBoundsMap.put(nodeId, new RectF(left, top, right, bottom));
+                RectF r = nodeBoundsMap.get(nodeId);
+                if (r == null) {
+                    nodeBoundsMap.put(nodeId, new RectF(left, top, right, bottom));
+                } else {
+                    r.set(left, top, right, bottom);
+                }
             }
         }
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int childWidthSpec = MeasureSpec.makeMeasureSpec(cardWidthPx, MeasureSpec.EXACTLY);
-        int childHeightSpec = MeasureSpec.makeMeasureSpec(cardHeightPx, MeasureSpec.EXACTLY);
-
+        int childW = MeasureSpec.makeMeasureSpec(cardWidthPx, MeasureSpec.EXACTLY);
+        int childH = MeasureSpec.makeMeasureSpec(cardHeightPx, MeasureSpec.EXACTLY);
         for (int i = 0; i < getChildCount(); i++) {
-            getChildAt(i).measure(childWidthSpec, childHeightSpec);
+            getChildAt(i).measure(childW, childH);
         }
-
-        int measuredWidth = resolveSize((int) (contentWidth * scaleFactor), widthMeasureSpec);
-        int measuredHeight = resolveSize((int) (contentHeight * scaleFactor), heightMeasureSpec);
-
-        setMeasuredDimension(measuredWidth, measuredHeight);
+        int measuredW = resolveSize(Math.round(contentWidth * scaleFactor), widthMeasureSpec);
+        int measuredH = resolveSize(Math.round(contentHeight * scaleFactor), heightMeasureSpec);
+        setMeasuredDimension(measuredW, measuredH);
     }
 
     @Override
@@ -1387,140 +1010,488 @@ public class FranchiseMapGraphView extends ViewGroup {
     }
 
     @Override
-    protected void dispatchDraw(Canvas canvas) {
+    protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
         canvas.scale(scaleFactor, scaleFactor);
 
-        // 1. Рисуем соединительные кривые паутины под карточками
+        // 1. Subtle architectural M3 dot-grid canvas backdrop (viewport-culled)
+        drawDotGrid(canvas);
+
+        // 2. Chronological column guides and year pills
+        drawColumnHeadersAndGuides(canvas);
+
+        // 3. Connection curves (two passes: dimmed/inactive first, highlighted on top)
         drawConnectionCurves(canvas);
 
-        // 2. Рисуем сами нативные дочерние вьюшки (карточки)
+        // 4. Native M3 CardViews
         super.dispatchDraw(canvas);
+
+        // 5. Floating relation badges on actively highlighted curves (drawn crisp above curves)
+        if (isHighlightModeActive()) {
+            drawHighlightedEdgeBadges(canvas);
+        }
 
         canvas.restore();
     }
 
-    private void drawConnectionCurves(Canvas canvas) {
-        if (canonicalLinks.isEmpty()) return;
+    private void drawDotGrid(@NonNull Canvas canvas) {
+        if (scaleFactor < 0.38f || getWidth() <= 0 || getHeight() <= 0) return;
 
-        float density = getResources().getDisplayMetrics().density;
-        Path bezierPath = new Path();
+        float spacing = 24f * density;
+        float alphaRatio = Math.max(0f, Math.min(1f, (scaleFactor - 0.38f) / 0.35f));
+        dotGridPaint.setAlpha(Math.round(115 * alphaRatio));
 
-        boolean isSelectionActive = !connectedNodeIds.isEmpty() || selectedNodeId > 0;
+        float visLeft = getScrollX() / scaleFactor;
+        float visTop = getScrollY() / scaleFactor;
+        float visRight = (getScrollX() + getWidth()) / scaleFactor;
+        float visBottom = (getScrollY() + getHeight()) / scaleFactor;
 
-        for (MapLink link : canonicalLinks) {
-            CurvePoints pts = calculateCurvePoints(link, density);
-            if (pts == null) continue;
+        float startX = (float) Math.floor(visLeft / spacing) * spacing;
+        float startY = (float) Math.floor(visTop / spacing) * spacing;
+        float radius = 1.15f * density;
 
-            boolean isLinkInActiveBranch = isSelectionActive &&
-                    connectedNodeIds.contains(link.getSourceId()) &&
-                    connectedNodeIds.contains(link.getTargetId());
-
-            Paint paintToUse;
-            if (isSelectionActive && !isLinkInActiveBranch) {
-                paintToUse = linePaintDimmed;
-            } else {
-                paintToUse = getPaintForRelation(link.getRelation());
-            }
-
-            bezierPath.reset();
-            bezierPath.moveTo(pts.startX, pts.startY);
-            bezierPath.cubicTo(pts.c1x, pts.c1y, pts.c2x, pts.c2y, pts.endX, pts.endY);
-
-            boolean isMain = isMainRelation(link.getRelation());
-            float origWidth = paintToUse.getStrokeWidth();
-            if (isSelectionActive && isLinkInActiveBranch) {
-                paintToUse.setStrokeWidth(isMain ? (4.2f * density) : (2.8f * density));
-            }
-
-            canvas.drawPath(bezierPath, paintToUse);
-
-            dotPaint.setColor(paintToUse.getColor());
-            float dotRadius = isMain ? (3.8f * density) : (2.6f * density);
-            canvas.drawCircle(pts.startX, pts.startY, dotRadius * 0.75f, dotPaint);
-
-            // Направленная стрелочка слева направо в точку входа в карточку
-            drawArrowHead(canvas, pts, paintToUse, density, isMain);
-
-            if (isSelectionActive && isLinkInActiveBranch) {
-                paintToUse.setStrokeWidth(origWidth);
+        for (float x = startX; x <= visRight; x += spacing) {
+            for (float y = startY; y <= visBottom; y += spacing) {
+                canvas.drawCircle(x, y, radius, dotGridPaint);
             }
         }
     }
 
-    private void drawArrowHead(Canvas canvas, CurvePoints pts, Paint paint, float density, boolean isMain) {
-        float arrowSize = (isMain ? 7.5f : 6.0f) * density;
-        Path arrowPath = new Path();
+    private void drawColumnHeadersAndGuides(@NonNull Canvas canvas) {
+        if (layoutResult.columns.isEmpty()) return;
 
-        float vx = pts.endX - pts.c2x;
-        float vy = pts.endY - pts.c2y;
+        float headerY = layoutResult.headerCenterY;
+        float pillHeight = 24f * density;
+        float pillHalfH = pillHeight * 0.5f;
+        float pillPadH = 12f * density;
+        float guideStartY = headerY + pillHalfH + 6f * density;
+        float guideEndY = layoutResult.graphMaxY + 12f * density;
+
+        Paint.FontMetrics fm = colPillTextPaint.getFontMetrics();
+        float textBaselineOffset = -(fm.ascent + fm.descent) * 0.5f;
+
+        for (FranchiseGraphLayoutEngine.ColumnHeader col : layoutResult.columns) {
+            // Subtle vertical column guide line
+            canvas.drawLine(col.centerX, guideStartY, col.centerX, guideEndY, guideLinePaint);
+
+            // Clean M3 year/era pill header
+            float textW = colPillTextPaint.measureText(col.label);
+            float pillHalfW = textW * 0.5f + pillPadH;
+            reusableRect.set(
+                    col.centerX - pillHalfW,
+                    headerY - pillHalfH,
+                    col.centerX + pillHalfW,
+                    headerY + pillHalfH
+            );
+            canvas.drawRoundRect(reusableRect, pillHalfH, pillHalfH, colPillBgPaint);
+            canvas.drawRoundRect(reusableRect, pillHalfH, pillHalfH, colPillStrokePaint);
+            canvas.drawText(col.label, col.centerX, headerY + textBaselineOffset, colPillTextPaint);
+        }
+    }
+
+    private void drawConnectionCurves(@NonNull Canvas canvas) {
+        if (layoutResult.edges.isEmpty()) return;
+
+        boolean highlightActive = isHighlightModeActive();
+
+        // Pass 1: Non-highlighted (or all normal) edges
+        for (FranchiseGraphLayoutEngine.EdgeLayout edge : layoutResult.edges) {
+            boolean isActive = highlightActive && highlightedEdges.contains(edge);
+            if (isActive) continue;
+
+            if (!computeEdgeGeometry(edge, reusableGeom)) continue;
+            Paint paint = highlightActive ? linePaintDimmed : getPaintForCategory(edge.category, edge.relation);
+            drawSingleEdge(canvas, reusableGeom, paint, false, !highlightActive);
+        }
+
+        // Pass 2: Highlighted edges drawn crisply on top with M3 tonal glow
+        if (highlightActive) {
+            for (FranchiseGraphLayoutEngine.EdgeLayout edge : layoutResult.edges) {
+                if (!highlightedEdges.contains(edge)) continue;
+                if (!computeEdgeGeometry(edge, reusableGeom)) continue;
+                Paint paint = getPaintForCategory(edge.category, edge.relation);
+                drawSingleEdge(canvas, reusableGeom, paint, true, true);
+            }
+        }
+    }
+
+    private void drawSingleEdge(@NonNull Canvas canvas,
+                                @NonNull EdgeGeometry geom,
+                                @NonNull Paint paint,
+                                boolean emphasized,
+                                boolean drawHalo) {
+        buildEdgePath(geom, reusableEdgePath);
+        float origStroke = paint.getStrokeWidth();
+        float strokeWidth = emphasized ? (origStroke * 1.38f) : origStroke;
+
+        // Soft surface halo prevents visual collision where curves cross
+        if (drawHalo) {
+            edgeHaloPaint.setStrokeWidth(strokeWidth + 3.2f * density);
+            canvas.drawPath(reusableEdgePath, edgeHaloPaint);
+        }
+
+        // Subtle M3 glow behind highlighted path
+        if (emphasized) {
+            edgeGlowPaint.setColor(DesignTokens.withAlpha(paint.getColor(), 0.20f));
+            edgeGlowPaint.setStrokeWidth(strokeWidth * 2.9f);
+            canvas.drawPath(reusableEdgePath, edgeGlowPaint);
+            paint.setStrokeWidth(strokeWidth);
+        }
+
+        canvas.drawPath(reusableEdgePath, paint);
+
+        // Source socket port dot (outer surface ring + inner colored dot)
+        float dotR = emphasized ? (4.0f * density) : (3.0f * density);
+        canvas.drawCircle(geom.startX, geom.startY, dotR + 1.4f * density, portOuterPaint);
+        portInnerPaint.setColor(paint.getColor());
+        canvas.drawCircle(geom.startX, geom.startY, dotR, portInnerPaint);
+
+        // Sleek dart arrowhead docked cleanly at target port
+        drawDartArrowHead(canvas, geom, paint.getColor(), emphasized);
+
+        if (emphasized) {
+            paint.setStrokeWidth(origStroke);
+        }
+    }
+
+    private void drawDartArrowHead(@NonNull Canvas canvas,
+                                   @NonNull EdgeGeometry geom,
+                                   @ColorInt int color,
+                                   boolean emphasized) {
+        float arrowLen = (emphasized ? 9.5f : 7.8f) * density;
+        float arrowHalfW = arrowLen * 0.56f;
+
+        float vx = geom.endX - geom.lastCtrlX;
+        float vy = geom.endY - geom.lastCtrlY;
         float len = (float) Math.hypot(vx, vy);
-        if (len == 0f) {
+        if (len < 0.001f) {
             vx = 1f;
             vy = 0f;
             len = 1f;
         }
         float ux = vx / len;
         float uy = vy / len;
-
         float nx = -uy;
         float ny = ux;
 
-        float tipX = pts.endX;
-        float tipY = pts.endY;
-        float baseX = tipX - ux * arrowSize;
-        float baseY = tipY - uy * arrowSize;
+        float tipX = geom.endX;
+        float tipY = geom.endY;
+        float backX = tipX - ux * arrowLen;
+        float backY = tipY - uy * arrowLen;
+        float notchX = tipX - ux * (arrowLen * 0.72f);
+        float notchY = tipY - uy * (arrowLen * 0.72f);
 
-        float wing1X = baseX + nx * (arrowSize * 0.55f);
-        float wing1Y = baseY + ny * (arrowSize * 0.55f);
-        float wing2X = baseX - nx * (arrowSize * 0.55f);
-        float wing2Y = baseY - ny * (arrowSize * 0.55f);
+        reusableArrowPath.reset();
+        reusableArrowPath.moveTo(tipX, tipY);
+        reusableArrowPath.lineTo(backX + nx * arrowHalfW, backY + ny * arrowHalfW);
+        reusableArrowPath.lineTo(notchX, notchY);
+        reusableArrowPath.lineTo(backX - nx * arrowHalfW, backY - ny * arrowHalfW);
+        reusableArrowPath.close();
 
-        arrowPath.moveTo(tipX, tipY);
-        arrowPath.lineTo(wing1X, wing1Y);
-        arrowPath.lineTo(wing2X, wing2Y);
-        arrowPath.close();
-
-        Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setColor(paint.getColor());
-        canvas.drawPath(arrowPath, fillPaint);
+        arrowFillPaint.setColor(color);
+        canvas.drawPath(reusableArrowPath, arrowFillPaint);
     }
 
-    private boolean isMainRelation(String relation) {
-        if (relation == null) return false;
-        String r = relation.toLowerCase().trim();
-        return r.contains("sequel") || r.contains("prequel") ||
-                r.contains("parent") || r.contains("full") ||
-                r.contains("main") || r.contains("сиквел") ||
-                r.contains("приквел") || r.contains("основной");
+    private void drawHighlightedEdgeBadges(@NonNull Canvas canvas) {
+        Paint.FontMetrics fm = badgeTextPaint.getFontMetrics();
+        float baselineOffset = -(fm.ascent + fm.descent) * 0.5f;
+        float pillH = 20f * density;
+        float halfH = pillH * 0.5f;
+        float padH = 7f * density;
+
+        for (FranchiseGraphLayoutEngine.EdgeLayout edge : highlightedEdges) {
+            if (!computeEdgeGeometry(edge, reusableGeom)) continue;
+            String label = FranchiseGraphLayoutEngine.getRelationShortLabel(edge.relation);
+            int color = getCategoryColor(getContext(), edge.category);
+
+            float textW = badgeTextPaint.measureText(label);
+            float halfW = textW * 0.5f + padH;
+            reusableRect.set(
+                    reusableGeom.midX - halfW,
+                    reusableGeom.midY - halfH,
+                    reusableGeom.midX + halfW,
+                    reusableGeom.midY + halfH
+            );
+
+            badgeStrokePaint.setColor(DesignTokens.withAlpha(color, 0.55f));
+            badgeTextPaint.setColor(color);
+
+            canvas.drawRoundRect(reusableRect, halfH, halfH, badgeBgPaint);
+            canvas.drawRoundRect(reusableRect, halfH, halfH, badgeStrokePaint);
+            canvas.drawText(label, reusableGeom.midX, reusableGeom.midY + baselineOffset, badgeTextPaint);
+        }
     }
 
-    private Paint getPaintForRelation(String relation) {
-        if (relation == null) return linePaintDefault;
-        switch (relation.toLowerCase().trim()) {
-            case "sequel":
-            case "prequel":
+    // ==================== Smart Edge Geometry & Hit Testing ====================
+
+    private static final class EdgeGeometry {
+        boolean isBypassTwoSegment;
+        float startX, startY;
+        float c1x, c1y, c2x, c2y;
+        float midX, midY;
+        float c3x, c3y, c4x, c4y;
+        float endX, endY;
+        float lastCtrlX, lastCtrlY;
+    }
+
+    private boolean computeEdgeGeometry(@NonNull FranchiseGraphLayoutEngine.EdgeLayout edge,
+                                        @NonNull EdgeGeometry out) {
+        RectF src = nodeBoundsMap.get(edge.sourceId);
+        RectF dst = nodeBoundsMap.get(edge.targetId);
+        if (src == null || dst == null) return false;
+
+        float srcPortY = computePortY(src, edge.sourcePortIndex, edge.sourcePortCount);
+        float dstPortY = computePortY(dst, edge.targetPortIndex, edge.targetPortCount);
+        float dx = dst.centerX() - src.centerX();
+        float dy = dst.centerY() - src.centerY();
+
+        // Case 1: Long-span edge arching cleanly above/below obstructing intermediate cards
+        if (edge.bypassLaneY != null && dx > cardWidthPx * 0.6f) {
+            float laneY = edge.bypassLaneY;
+            out.isBypassTwoSegment = true;
+            out.startX = src.right;
+            out.startY = srcPortY;
+            out.endX = dst.left;
+            out.endY = dstPortY;
+            out.midX = (out.startX + out.endX) * 0.5f;
+            out.midY = laneY;
+
+            float leg1 = Math.max(36f * density, (out.midX - out.startX) * 0.55f);
+            out.c1x = out.startX + leg1 * 0.55f;
+            out.c1y = out.startY;
+            out.c2x = out.startX + leg1 * 0.72f;
+            out.c2y = laneY;
+
+            float leg2 = Math.max(36f * density, (out.endX - out.midX) * 0.55f);
+            out.c3x = out.endX - leg2 * 0.72f;
+            out.c3y = laneY;
+            out.c4x = out.endX - leg2 * 0.55f;
+            out.c4y = out.endY;
+
+            out.lastCtrlX = out.c4x;
+            out.lastCtrlY = out.c4y;
+            return true;
+        }
+
+        out.isBypassTwoSegment = false;
+
+        // Case 2: Same-column non-adjacent edge -> clean right-gutter C-curve
+        if (edge.sameColumnBypass && Math.abs(dx) < cardWidthPx * 0.5f) {
+            out.startX = src.right;
+            out.startY = srcPortY;
+            out.endX = dst.right;
+            out.endY = dstPortY;
+            float arch = Math.max(44f * density, columnGapPx * 0.58f);
+            out.c1x = out.startX + arch;
+            out.c1y = out.startY;
+            out.c2x = out.endX + arch;
+            out.c2y = out.endY;
+            out.lastCtrlX = out.c2x;
+            out.lastCtrlY = out.c2y;
+            computeCubicMidpoint(out);
+            return true;
+        }
+
+        // Case 3: Standard left-to-right chronological flow (source.right -> target.left)
+        if (dx > cardWidthPx * 0.35f) {
+            out.startX = src.right;
+            out.startY = srcPortY;
+            out.endX = dst.left;
+            out.endY = dstPortY;
+            float lead = Math.max(36f * density, Math.min(130f * density, (out.endX - out.startX) * 0.48f));
+            out.c1x = out.startX + lead;
+            out.c1y = out.startY;
+            out.c2x = out.endX - lead;
+            out.c2y = out.endY;
+            out.lastCtrlX = out.c2x;
+            out.lastCtrlY = out.c2y;
+            computeCubicMidpoint(out);
+            return true;
+        }
+
+        // Case 4: Right-to-left (only if manually dragged left of source)
+        if (dx < -cardWidthPx * 0.35f) {
+            out.startX = src.left;
+            out.startY = srcPortY;
+            out.endX = dst.right;
+            out.endY = dstPortY;
+            float lead = Math.max(36f * density, Math.min(130f * density, (out.startX - out.endX) * 0.48f));
+            out.c1x = out.startX - lead;
+            out.c1y = out.startY;
+            out.c2x = out.endX + lead;
+            out.c2y = out.endY;
+            out.lastCtrlX = out.c2x;
+            out.lastCtrlY = out.c2y;
+            computeCubicMidpoint(out);
+            return true;
+        }
+
+        // Case 5: Vertical same-column adjacent edge
+        out.startX = src.centerX();
+        out.endX = dst.centerX();
+        if (dy >= 0f) {
+            out.startY = src.bottom;
+            out.endY = dst.top;
+            float lead = Math.max(24f * density, (out.endY - out.startY) * 0.45f);
+            out.c1x = out.startX;
+            out.c1y = out.startY + lead;
+            out.c2x = out.endX;
+            out.c2y = out.endY - lead;
+        } else {
+            out.startY = src.top;
+            out.endY = dst.bottom;
+            float lead = Math.max(24f * density, (out.startY - out.endY) * 0.45f);
+            out.c1x = out.startX;
+            out.c1y = out.startY - lead;
+            out.c2x = out.endX;
+            out.c2y = out.endY + lead;
+        }
+        out.lastCtrlX = out.c2x;
+        out.lastCtrlY = out.c2y;
+        computeCubicMidpoint(out);
+        return true;
+    }
+
+    private float computePortY(@NonNull RectF rect, int portIndex, int portCount) {
+        if (portCount <= 1) return rect.centerY();
+        float span = rect.height() * 0.52f;
+        float topY = rect.centerY() - span * 0.5f;
+        float ratio = (float) portIndex / (portCount - 1);
+        return topY + span * ratio;
+    }
+
+    private void computeCubicMidpoint(@NonNull EdgeGeometry g) {
+        g.midX = 0.125f * g.startX + 0.375f * g.c1x + 0.375f * g.c2x + 0.125f * g.endX;
+        g.midY = 0.125f * g.startY + 0.375f * g.c1y + 0.375f * g.c2y + 0.125f * g.endY;
+    }
+
+    private void buildEdgePath(@NonNull EdgeGeometry g, @NonNull Path path) {
+        path.reset();
+        path.moveTo(g.startX, g.startY);
+        if (g.isBypassTwoSegment) {
+            path.cubicTo(g.c1x, g.c1y, g.c2x, g.c2y, g.midX, g.midY);
+            path.cubicTo(g.c3x, g.c3y, g.c4x, g.c4y, g.endX, g.endY);
+        } else {
+            path.cubicTo(g.c1x, g.c1y, g.c2x, g.c2y, g.endX, g.endY);
+        }
+    }
+
+    @Nullable
+    private FranchiseGraphLayoutEngine.EdgeLayout findEdgeAt(float canvasX, float canvasY) {
+        if (layoutResult.edges.isEmpty()) return null;
+        float effectiveScale = Math.max(0.30f, Math.min(1.5f, scaleFactor));
+        float bestDist = (22f * density) / effectiveScale;
+        FranchiseGraphLayoutEngine.EdgeLayout best = null;
+
+        for (FranchiseGraphLayoutEngine.EdgeLayout edge : layoutResult.edges) {
+            if (!computeEdgeGeometry(edge, reusableGeom)) continue;
+            float dist;
+            if (reusableGeom.isBypassTwoSegment) {
+                float d1 = minDistanceToCubic(canvasX, canvasY,
+                        reusableGeom.startX, reusableGeom.startY,
+                        reusableGeom.c1x, reusableGeom.c1y,
+                        reusableGeom.c2x, reusableGeom.c2y,
+                        reusableGeom.midX, reusableGeom.midY);
+                float d2 = minDistanceToCubic(canvasX, canvasY,
+                        reusableGeom.midX, reusableGeom.midY,
+                        reusableGeom.c3x, reusableGeom.c3y,
+                        reusableGeom.c4x, reusableGeom.c4y,
+                        reusableGeom.endX, reusableGeom.endY);
+                dist = Math.min(d1, d2);
+            } else {
+                dist = minDistanceToCubic(canvasX, canvasY,
+                        reusableGeom.startX, reusableGeom.startY,
+                        reusableGeom.c1x, reusableGeom.c1y,
+                        reusableGeom.c2x, reusableGeom.c2y,
+                        reusableGeom.endX, reusableGeom.endY);
+            }
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = edge;
+            }
+        }
+        return best;
+    }
+
+    private static float minDistanceToCubic(float px, float py,
+                                            float x0, float y0, float c1x, float c1y,
+                                            float c2x, float c2y, float x3, float y3) {
+        float minD = Float.MAX_VALUE;
+        float prevX = x0;
+        float prevY = y0;
+        final int steps = 16;
+        for (int i = 1; i <= steps; i++) {
+            float t = (float) i / steps;
+            float u = 1f - t;
+            float x = u * u * u * x0 + 3f * u * u * t * c1x + 3f * u * t * t * c2x + t * t * t * x3;
+            float y = u * u * u * y0 + 3f * u * u * t * c1y + 3f * u * t * t * c2y + t * t * t * y3;
+            float d = distanceToSegment(px, py, prevX, prevY, x, y);
+            if (d < minD) minD = d;
+            prevX = x;
+            prevY = y;
+        }
+        return minD;
+    }
+
+    private static float distanceToSegment(float px, float py, float x1, float y1, float x2, float y2) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float lenSq = dx * dx + dy * dy;
+        if (lenSq == 0f) return (float) Math.hypot(px - x1, py - y1);
+        float t = Math.max(0f, Math.min(1f, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return (float) Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    private long findNodeAt(float canvasX, float canvasY) {
+        for (Map.Entry<Long, RectF> entry : nodeBoundsMap.entrySet()) {
+            RectF b = entry.getValue();
+            if (b != null && b.contains(canvasX, canvasY)) {
+                return entry.getKey();
+            }
+        }
+        return -1L;
+    }
+
+    // ==================== Colors & Paints Lookup ====================
+
+    private Paint getPaintForCategory(@NonNull String category, @NonNull String relation) {
+        switch (category) {
+            case FranchiseGraphLayoutEngine.CATEGORY_SEQUEL:
+                if ("parent_story".equals(relation) || "full_story".equals(relation)) {
+                    return linePaintMain;
+                }
                 return linePaintSequel;
-            case "parent_story":
-            case "full_story":
-                return linePaintMain;
-            case "side_story":
-            case "spin_off":
+            case FranchiseGraphLayoutEngine.CATEGORY_SIDE:
                 return linePaintSide;
-            case "alternative_setting":
-            case "alternative_version":
+            case FranchiseGraphLayoutEngine.CATEGORY_ALTERNATIVE:
                 return linePaintAlternative;
-            case "summary":
+            case FranchiseGraphLayoutEngine.CATEGORY_SUMMARY:
                 return linePaintSummary;
             default:
                 return linePaintDefault;
         }
     }
 
+    @ColorInt
+    private static int getCategoryColor(@NonNull Context context, @NonNull String category) {
+        switch (category) {
+            case FranchiseGraphLayoutEngine.CATEGORY_SEQUEL:
+                return DesignTokens.color(context, R.color.ds_graph_sequel);
+            case FranchiseGraphLayoutEngine.CATEGORY_SIDE:
+                return DesignTokens.color(context, R.color.ds_graph_side);
+            case FranchiseGraphLayoutEngine.CATEGORY_ALTERNATIVE:
+                return DesignTokens.color(context, R.color.ds_graph_alternative);
+            case FranchiseGraphLayoutEngine.CATEGORY_SUMMARY:
+                return DesignTokens.color(context, R.color.ds_graph_summary);
+            default:
+                return DesignTokens.color(context, R.color.ds_graph_default);
+        }
+    }
+
+    // ==================== Touch & Scroll Lifecycle ====================
+
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
-        // Перехватываем все касания: граф сам обрабатывает зум, драг и скролл
         return true;
     }
 
@@ -1546,22 +1517,17 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         if (ev.getPointerCount() > 1 || action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) {
             wasMultiTouch = true;
-            if (isDraggingNode) {
-                isDraggingNode = false;
-                draggedNodeId = -1;
-                hasDragged = false;
+            setPressedNode(-1);
+            if (isDraggingCard) {
+                endCardDrag();
             }
         }
 
-        // 1. Масштабирование щипком (Pinch-to-zoom)
         scaleGestureDetector.onTouchEvent(ev);
-
         if (scaleGestureDetector.isInProgress() || ev.getPointerCount() > 1) {
             return true;
         }
 
-        // 2. Если Жест был мультитачем (щипком), поглощаем оставшиеся события отпускания пальцев,
-        // предотвращая рывок/сдвиг карты к месту последнего пальца и ложный флинг.
         if (wasMultiTouch) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 wasMultiTouch = false;
@@ -1570,54 +1536,23 @@ public class FranchiseMapGraphView extends ViewGroup {
             return true;
         }
 
-        float canvasX = (ev.getX() + getScrollX()) / scaleFactor;
-        float canvasY = (ev.getY() + getScrollY()) / scaleFactor;
-
-        switch (action) {
-            case MotionEvent.ACTION_DOWN:
-                if (!scroller.isFinished()) {
-                    scroller.forceFinished(true);
-                }
-                long hitId = findNodeAt(canvasX, canvasY);
-                if (hitId > 0) {
-                    initDragPhysics(hitId, canvasX, canvasY);
-                    return true;
-                } else {
-                    isDraggingNode = false;
-                    draggedNodeId = -1;
-                    return gestureDetector.onTouchEvent(ev);
-                }
-
-            case MotionEvent.ACTION_MOVE:
-                if (isDraggingNode) {
-                    applyDragMove(canvasX, canvasY);
-                    return true;
-                } else {
-                    return gestureDetector.onTouchEvent(ev);
-                }
-
-            case MotionEvent.ACTION_UP:
-                if (isDraggingNode) {
-                    finishDrag(true);
-                    return true;
-                } else {
-                    boolean handled = gestureDetector.onTouchEvent(ev);
-                    clampScroll();
-                    return handled;
-                }
-
-            case MotionEvent.ACTION_CANCEL:
-                if (isDraggingNode) {
-                    finishDrag(false);
-                    return true;
-                } else {
-                    boolean handled = gestureDetector.onTouchEvent(ev);
-                    clampScroll();
-                    return handled;
-                }
+        if (isDraggingCard) {
+            float canvasX = (ev.getX() + getScrollX()) / scaleFactor;
+            float canvasY = (ev.getY() + getScrollY()) / scaleFactor;
+            if (action == MotionEvent.ACTION_MOVE) {
+                updateCardDrag(canvasX, canvasY);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                endCardDrag();
+            }
+            return true;
         }
 
-        return gestureDetector.onTouchEvent(ev);
+        boolean handled = gestureDetector.onTouchEvent(ev);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            setPressedNode(-1);
+            clampScroll();
+        }
+        return handled || true;
     }
 
     @Override
@@ -1628,23 +1563,25 @@ public class FranchiseMapGraphView extends ViewGroup {
         }
     }
 
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelCameraAnimation();
+        super.onDetachedFromWindow();
+    }
+
     private void clampScroll() {
-        int maxScrollX = getMaxScrollX();
-        int maxScrollY = getMaxScrollY();
-
-        int clampedX = Math.max(0, Math.min(getScrollX(), maxScrollX));
-        int clampedY = Math.max(0, Math.min(getScrollY(), maxScrollY));
-
+        int clampedX = Math.max(0, Math.min(getScrollX(), getMaxScrollX()));
+        int clampedY = Math.max(0, Math.min(getScrollY(), getMaxScrollY()));
         if (clampedX != getScrollX() || clampedY != getScrollY()) {
             scrollTo(clampedX, clampedY);
         }
     }
 
     private int getMaxScrollX() {
-        return Math.max(0, (int) (contentWidth * scaleFactor) - getWidth());
+        return Math.max(0, Math.round(contentWidth * scaleFactor) - getWidth());
     }
 
     private int getMaxScrollY() {
-        return Math.max(0, (int) (contentHeight * scaleFactor) - getHeight());
+        return Math.max(0, Math.round(contentHeight * scaleFactor) - getHeight());
     }
 }

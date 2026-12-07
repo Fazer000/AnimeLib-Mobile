@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_map_bottom_sheet"
     android:orientation="vertical"
-    android:paddingTop="12dp">
+    android:paddingTop="10dp">
 
     <!-- Bottom sheet drag header area -->
     <LinearLayout
@@ -27,12 +27,12 @@
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:minHeight="40dp"
             android:paddingHorizontal="16dp"
             android:paddingTop="2dp"
-            android:paddingBottom="10dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
+            android:paddingBottom="10dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -45,10 +45,10 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Интерактивная карта"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:text="Карта хронологии"
                     android:textColor="@color/ds_text_primary"
-                    android:textSize="@dimen/ds_text_title"
-                    android:fontFamily="@font/open_sans_bold" />
+                    android:textSize="@dimen/ds_text_title" />
 
                 <TextView
                     android:id="@+id/tvMapCountBadge"
@@ -56,90 +56,104 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="@drawable/bg_sticky_badge"
+                    android:fontFamily="@font/open_sans_bold"
                     android:paddingHorizontal="8dp"
                     android:paddingVertical="2dp"
                     android:text="0 частей"
                     android:textColor="@color/ds_text_on_accent"
-                    android:textSize="@dimen/ds_text_micro"
-                    android:fontFamily="@font/open_sans_bold" />
+                    android:textSize="@dimen/ds_text_micro" />
             </LinearLayout>
 
             <ImageButton
                 android:id="@+id/btnCloseMap"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:background="@drawable/button_close_background"
                 android:clipToOutline="true"
-                android:contentDescription="Close"
-                android:padding="6dp"
+                android:contentDescription="Закрыть карту"
+                android:padding="7dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_close"
                 app:tint="@color/ds_text_secondary" />
         </RelativeLayout>
 
-        <!-- Legend Bar for Connection Curve Colors -->
+        <!-- Interactive M3 Legend / Filter Chips -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
             android:paddingHorizontal="16dp"
             android:paddingBottom="10dp"
-            android:scrollbars="none"
-            android:overScrollMode="never">
+            android:scrollbars="none">
 
             <LinearLayout
+                android:id="@+id/legendChipsRow"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/chipLegendSequel"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="30dp"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/bg_anime_info_stat_pill"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="3dp"
-                    android:text="● Сиквел / Приквел"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="10dp"
+                    android:text="● Продолжения"
                     android:textColor="@color/ds_graph_sequel"
-                    android:textSize="@dimen/ds_text_nano"
-                    android:fontFamily="@font/open_sans_bold" />
+                    android:textSize="@dimen/ds_text_micro" />
 
                 <TextView
+                    android:id="@+id/chipLegendSide"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="30dp"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/bg_anime_info_stat_pill"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="3dp"
-                    android:text="● Основной сюжет"
-                    android:textColor="@color/ds_graph_main"
-                    android:textSize="@dimen/ds_text_nano"
-                    android:fontFamily="@font/open_sans_bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_anime_info_stat_pill"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="3dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="10dp"
                     android:text="┈ Сайд-стори"
                     android:textColor="@color/ds_graph_side"
-                    android:textSize="@dimen/ds_text_nano"
-                    android:fontFamily="@font/open_sans_bold" />
+                    android:textSize="@dimen/ds_text_micro" />
 
                 <TextView
+                    android:id="@+id/chipLegendAlternative"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="6dp"
                     android:background="@drawable/bg_anime_info_stat_pill"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="3dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="10dp"
+                    android:text="┈ Альтернатива"
+                    android:textColor="@color/ds_graph_alternative"
+                    android:textSize="@dimen/ds_text_micro" />
+
+                <TextView
+                    android:id="@+id/chipLegendSummary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_anime_info_stat_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="10dp"
                     android:text="● Рекап"
                     android:textColor="@color/ds_graph_summary"
-                    android:textSize="@dimen/ds_text_nano"
-                    android:fontFamily="@font/open_sans_bold" />
+                    android:textSize="@dimen/ds_text_micro" />
             </LinearLayout>
         </HorizontalScrollView>
 
@@ -177,28 +191,29 @@
             <ImageView
                 android:layout_width="44dp"
                 android:layout_height="44dp"
+                android:layout_marginBottom="10dp"
+                android:contentDescription="Ошибка"
                 android:src="@drawable/ic_exclamation_mark"
-                app:tint="@color/ds_text_secondary"
-                android:layout_marginBottom="10dp" />
+                app:tint="@color/ds_text_secondary" />
 
             <TextView
                 android:id="@+id/tvMapErrorMessage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="@font/open_sans_bold"
+                android:gravity="center"
                 android:text="Не удалось загрузить карту"
                 android:textColor="@color/ds_text_primary"
-                android:textSize="@dimen/ds_text_body_lg"
-                android:fontFamily="@font/open_sans_bold"
-                android:gravity="center" />
+                android:textSize="@dimen/ds_text_body_lg" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:gravity="center"
                 android:text="Проверьте соединение с интернетом"
                 android:textColor="@color/ds_text_secondary"
-                android:textSize="@dimen/ds_text_body_sm"
-                android:gravity="center" />
+                android:textSize="@dimen/ds_text_body_sm" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRetryMapLoad"
@@ -209,14 +224,14 @@
                 android:text="Повторить"
                 android:textColor="@color/ds_accent"
                 android:textSize="@dimen/ds_text_body_sm"
+                app:cornerRadius="@dimen/ds_radius_md"
                 app:icon="@drawable/ic_refresh"
                 app:iconTint="@color/ds_accent"
                 app:strokeColor="@color/ds_accent"
-                app:strokeWidth="@dimen/ds_stroke_thin"
-                app:cornerRadius="@dimen/ds_radius_md" />
+                app:strokeWidth="@dimen/ds_stroke_thin" />
         </LinearLayout>
 
-        <!-- Pinned Watermark: Shikimori API (Frameless in Bottom-Left Corner) -->
+        <!-- Pinned Watermark: Shikimori API (Subtle M3 Pill in Bottom-Left Corner) -->
         <LinearLayout
             android:id="@+id/shikimoriWatermarkContainer"
             android:layout_width="wrap_content"
@@ -225,28 +240,28 @@
             android:layout_margin="14dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="4dp"
+            android:paddingHorizontal="6dp"
             android:paddingVertical="4dp">
 
             <ImageView
                 android:layout_width="14dp"
                 android:layout_height="14dp"
+                android:contentDescription="Shikimori"
                 android:src="@drawable/ic_shikimori"
-                app:tint="@color/ds_accent"
-                android:contentDescription="Shikimori Icon" />
+                app:tint="@color/ds_accent" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="5dp"
-                android:text="Shikimori API"
-                android:textColor="@color/ds_text_secondary"
-                android:textSize="@dimen/ds_text_nano"
                 android:fontFamily="@font/open_sans_bold"
-                android:letterSpacing="0.04" />
+                android:letterSpacing="0.04"
+                android:text="Shikimori"
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_nano" />
         </LinearLayout>
 
-        <!-- Floating Zoom Control Buttons (+ / - / %) in Bottom-Right Corner -->
+        <!-- Floating M3 Action Toolbar (Zoom - / % / + | Fit All | Center Current) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/zoomControlsCard"
             android:layout_width="wrap_content"
@@ -254,47 +269,80 @@
             android:layout_gravity="bottom|end"
             android:layout_margin="14dp"
             app:cardBackgroundColor="@color/ds_bg_surface_elevated"
-            app:cardCornerRadius="@dimen/ds_radius_md"
-            app:cardElevation="6dp"
+            app:cardCornerRadius="@dimen/ds_radius_lg"
+            app:cardElevation="4dp"
             app:strokeColor="@color/ds_border_default"
             app:strokeWidth="@dimen/ds_stroke_hairline">
 
             <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="4dp">
+                android:paddingHorizontal="6dp">
 
                 <ImageButton
                     android:id="@+id/btnZoomOut"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Zoom Out"
-                    android:padding="6dp"
+                    android:contentDescription="Уменьшить масштаб"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_zoom_out"
                     app:tint="@color/ds_text_primary" />
 
                 <TextView
                     android:id="@+id/tvZoomPercentage"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="6dp"
-                    android:text="75%"
+                    android:layout_height="34dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:fontFamily="@font/open_sans_bold"
+                    android:gravity="center"
+                    android:minWidth="42dp"
+                    android:paddingHorizontal="4dp"
+                    android:text="80%"
                     android:textColor="@color/ds_text_primary"
-                    android:textSize="@dimen/ds_text_caption"
-                    android:fontFamily="@font/open_sans_bold" />
+                    android:textSize="@dimen/ds_text_caption" />
 
                 <ImageButton
                     android:id="@+id/btnZoomIn"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Zoom In"
-                    android:padding="6dp"
+                    android:contentDescription="Увеличить масштаб"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_zoom_in"
                     app:tint="@color/ds_text_primary" />
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="18dp"
+                    android:layout_marginHorizontal="4dp"
+                    android:background="@color/ds_divider" />
+
+                <ImageButton
+                    android:id="@+id/btnFitMap"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Поместить всю карту"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_resize_mode_fit"
+                    app:tint="@color/ds_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btnCenterCurrent"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Центрировать на текущем аниме"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_map_center_focus"
+                    app:tint="?attr/dsAccent" />
 
             </LinearLayout>
 
@@ -337,8 +385,8 @@
                     android:ellipsize="end"
                     android:fontFamily="@font/open_sans_bold"
                     android:gravity="center"
-                    android:maxLines="2"
                     android:maxWidth="280dp"
+                    android:maxLines="2"
                     android:text="Загрузка тайтла…"
                     android:textAlignment="center"
                     android:textColor="@color/ds_text_primary"

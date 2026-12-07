@@ -2,29 +2,30 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/cardMapNode"
-    android:layout_width="260dp"
-    android:layout_height="105dp"
+    android:layout_width="244dp"
+    android:layout_height="104dp"
     android:clickable="false"
     android:focusable="false"
     app:cardBackgroundColor="@color/ds_bg_surface_elevated"
-    app:cardCornerRadius="@dimen/ds_radius_md_plus"
+    app:cardCornerRadius="@dimen/ds_radius_lg"
     app:cardElevation="2dp"
-    app:strokeWidth="@dimen/ds_stroke_none">
+    app:strokeColor="@color/ds_border_subtle"
+    app:strokeWidth="@dimen/ds_stroke_thin">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:padding="6dp">
 
-        <!-- Poster Cover: Frameless (0dp margin), rounded on all corners -->
+        <!-- Inset M3 Rounded Poster Cover -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="84dp"
+            android:layout_width="68dp"
             android:layout_height="match_parent"
-            android:layout_margin="0dp"
-            app:cardCornerRadius="@dimen/ds_radius_md"
+            app:cardBackgroundColor="@color/ds_bg_placeholder"
+            app:cardCornerRadius="@dimen/ds_radius_sm_plus"
             app:cardElevation="0dp"
-            app:strokeWidth="@dimen/ds_stroke_none"
-            app:cardBackgroundColor="@color/ds_bg_placeholder">
+            app:strokeWidth="@dimen/ds_stroke_none">
 
             <FrameLayout
                 android:layout_width="match_parent"
@@ -34,11 +35,11 @@
                     android:id="@+id/ivMapCardCover"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:contentDescription="Обложка аниме"
                     android:scaleType="centerCrop"
-                    android:src="@drawable/ic_image_placeholder"
-                    android:contentDescription="Cover" />
+                    android:src="@drawable/ic_image_placeholder" />
 
-                <!-- Sequence step number in chronology -->
+                <!-- Chronological step badge -->
                 <TextView
                     android:id="@+id/tvMapCardStepNumber"
                     android:layout_width="wrap_content"
@@ -46,77 +47,81 @@
                     android:layout_gravity="top|start"
                     android:layout_margin="4dp"
                     android:background="@drawable/bg_rules_number_circle"
+                    android:fontFamily="@font/open_sans_bold"
                     android:gravity="center"
+                    android:minWidth="18dp"
                     android:paddingHorizontal="5dp"
                     android:paddingVertical="1dp"
                     android:textColor="@color/ds_text_on_accent"
-                    android:textSize="@dimen/ds_text_nano"
-                    android:fontFamily="@font/open_sans_bold" />
+                    android:textSize="@dimen/ds_text_nano" />
 
+                <!-- Current title subtle bottom ribbon on cover -->
                 <TextView
                     android:id="@+id/tvMapCardCurrentBadge"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom"
                     android:background="@color/ds_accent_badge_bg"
+                    android:fontFamily="@font/open_sans_bold"
                     android:gravity="center"
-                    android:paddingVertical="1.5dp"
+                    android:letterSpacing="0.03"
+                    android:paddingVertical="2dp"
                     android:text="СМОТРИТЕ"
                     android:textColor="@color/ds_text_on_accent"
                     android:textSize="@dimen/ds_text_badge_xs"
-                    android:fontFamily="@font/open_sans_bold"
                     android:visibility="gone" />
             </FrameLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Node info container with marginStart 10dp -->
+        <!-- Right Text Column -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="10dp"
+            android:layout_weight="1"
             android:orientation="vertical"
-            android:paddingEnd="10dp"
-            android:paddingVertical="8dp">
+            android:paddingVertical="2dp"
+            android:paddingEnd="4dp">
 
-            <!-- Top section: Relation type in blue and Title name -->
-            <LinearLayout
+            <!-- Color-coded M3 tonal relation pill -->
+            <TextView
+                android:id="@+id/tvMapCardRelation"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans_bold"
+                android:maxLines="1"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="1.5dp"
+                android:textColor="@color/ds_accent"
+                android:textSize="@dimen/ds_text_nano"
+                android:visibility="gone" />
+
+            <!-- Title -->
+            <TextView
+                android:id="@+id/tvMapCardTitle"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:orientation="vertical">
+                android:ellipsize="end"
+                android:fontFamily="@font/open_sans_bold"
+                android:lineSpacingExtra="1dp"
+                android:maxLines="2"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body_sm" />
 
-                <TextView
-                    android:id="@+id/tvMapCardRelation"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/ds_text_link"
-                    android:textSize="@dimen/ds_text_micro"
-                    android:fontFamily="@font/open_sans_bold"
-                    android:maxLines="1"
-                    android:ellipsize="end" />
-
-                <TextView
-                    android:id="@+id/tvMapCardTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/ds_text_primary"
-                    android:textSize="@dimen/ds_text_body_sm"
-                    android:fontFamily="@font/open_sans_bold"
-                    android:maxLines="3"
-                    android:ellipsize="end"
-                    android:lineSpacingExtra="1dp" />
-            </LinearLayout>
-
-            <!-- Bottom section: Kind and Year -->
+            <!-- Metadata footer: Kind • Year -->
             <TextView
                 android:id="@+id/tvMapCardKind"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/ds_text_secondary"
-                android:textSize="@dimen/ds_text_micro"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
                 android:fontFamily="@font/open_sans"
                 android:maxLines="1"
-                android:ellipsize="end" />
+                android:textColor="@color/ds_text_secondary"
+                android:textSize="@dimen/ds_text_micro" />
 
         </LinearLayout>
 

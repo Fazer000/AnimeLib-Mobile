@@ -3,6 +3,7 @@ package com.example.animelib.ui.sheets;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.DisplayMetrics;
@@ -13,19 +14,21 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
+import androidx.annotation.ColorRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
-import com.example.animelib.MainActivity;
 import com.example.animelib.R;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.models.FranchiseResponse;
 import com.example.animelib.models.SearchResponse;
-import com.example.animelib.util.CustomToast;
+import com.example.animelib.ui.views.FranchiseGraphLayoutEngine;
 import com.example.animelib.ui.views.FranchiseMapGraphView;
+import com.example.animelib.util.DesignTokens;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 /**
- * Интерактивная карта франшизы аниме в виде таблицы по годам
+ * Интерактивная хронологическая карта франшизы аниме в стиле Material 3.
  */
 public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
 
@@ -40,13 +43,19 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
     private FranchiseMapGraphView franchiseGraphView;
     private View mapGraphContainer;
     private View mapLoadingOverlay;
-    private View mapLoadingProgress;
     private TextView tvMapLoadingText;
     private View mapErrorContainer;
     private View zoomControlsCard;
     private ImageButton btnZoomIn;
     private ImageButton btnZoomOut;
+    private ImageButton btnFitMap;
+    private ImageButton btnCenterCurrent;
     private TextView tvZoomPercentage;
+
+    private TextView chipLegendSequel;
+    private TextView chipLegendSide;
+    private TextView chipLegendAlternative;
+    private TextView chipLegendSummary;
 
     public FranchiseMapBottomSheet(@NonNull Context context, FranchiseResponse response) {
         this(context, response, -1);
@@ -82,14 +91,20 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
         franchiseGraphView = findViewById(R.id.franchiseGraphView);
         mapGraphContainer = findViewById(R.id.mapGraphContainer);
         mapLoadingOverlay = findViewById(R.id.mapLoadingOverlay);
-        mapLoadingProgress = findViewById(R.id.mapLoadingProgress);
         tvMapLoadingText = findViewById(R.id.tvMapLoadingText);
         mapErrorContainer = findViewById(R.id.mapErrorContainer);
         zoomControlsCard = findViewById(R.id.zoomControlsCard);
 
         btnZoomIn = findViewById(R.id.btnZoomIn);
         btnZoomOut = findViewById(R.id.btnZoomOut);
+        btnFitMap = findViewById(R.id.btnFitMap);
+        btnCenterCurrent = findViewById(R.id.btnCenterCurrent);
         tvZoomPercentage = findViewById(R.id.tvZoomPercentage);
+
+        chipLegendSequel = findViewById(R.id.chipLegendSequel);
+        chipLegendSide = findViewById(R.id.chipLegendSide);
+        chipLegendAlternative = findViewById(R.id.chipLegendAlternative);
+        chipLegendSummary = findViewById(R.id.chipLegendSummary);
 
         View btnRetry = findViewById(R.id.btnRetryMapLoad);
         if (btnRetry != null) {
@@ -99,6 +114,59 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
         if (btnCloseMap != null) {
             btnCloseMap.setOnClickListener(v -> dismiss());
         }
+
+        setupLegendFilterChips();
+    }
+
+    private void setupLegendFilterChips() {
+        bindLegendChip(chipLegendSequel, FranchiseGraphLayoutEngine.CATEGORY_SEQUEL);
+        bindLegendChip(chipLegendSide, FranchiseGraphLayoutEngine.CATEGORY_SIDE);
+        bindLegendChip(chipLegendAlternative, FranchiseGraphLayoutEngine.CATEGORY_ALTERNATIVE);
+        bindLegendChip(chipLegendSummary, FranchiseGraphLayoutEngine.CATEGORY_SUMMARY);
+        refreshLegendChipStyles(null);
+    }
+
+    private void bindLegendChip(@Nullable TextView chip, @NonNull String category) {
+        if (chip == null) return;
+        chip.setOnClickListener(v -> {
+            if (franchiseGraphView == null) return;
+            franchiseGraphView.setRelationFilter(category);
+            refreshLegendChipStyles(franchiseGraphView.getActiveRelationFilter());
+        });
+    }
+
+    private void refreshLegendChipStyles(@Nullable String activeCategory) {
+        styleLegendChip(chipLegendSequel, FranchiseGraphLayoutEngine.CATEGORY_SEQUEL, activeCategory, R.color.ds_graph_sequel);
+        styleLegendChip(chipLegendSide, FranchiseGraphLayoutEngine.CATEGORY_SIDE, activeCategory, R.color.ds_graph_side);
+        styleLegendChip(chipLegendAlternative, FranchiseGraphLayoutEngine.CATEGORY_ALTERNATIVE, activeCategory, R.color.ds_graph_alternative);
+        styleLegendChip(chipLegendSummary, FranchiseGraphLayoutEngine.CATEGORY_SUMMARY, activeCategory, R.color.ds_graph_summary);
+    }
+
+    private void styleLegendChip(@Nullable TextView chip,
+                                 @NonNull String category,
+                                 @Nullable String activeCategory,
+                                 @ColorRes int colorRes) {
+        if (chip == null) return;
+        Context ctx = getContext();
+        float d = ctx.getResources().getDisplayMetrics().density;
+        int catColor = DesignTokens.color(ctx, colorRes);
+        boolean isSelected = category.equals(activeCategory);
+        boolean isDimmed = activeCategory != null && !isSelected;
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(DesignTokens.dimen(ctx, R.dimen.ds_radius_sm_plus));
+
+        if (isSelected) {
+            bg.setColor(DesignTokens.withAlpha(catColor, 0.18f));
+            bg.setStroke(Math.round(1.4f * d), catColor);
+        } else {
+            bg.setColor(DesignTokens.color(ctx, R.color.ds_bg_surface_elevated));
+            bg.setStroke(Math.max(1, Math.round(0.75f * d)), DesignTokens.color(ctx, R.color.ds_border_default));
+        }
+
+        chip.setBackground(bg);
+        chip.setAlpha(isDimmed ? 0.50f : 1.0f);
     }
 
     private void showLoadingOverlay(boolean animate, String message) {
@@ -168,6 +236,7 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
                 if (act == null || act.isFinishing()) return;
 
                 act.runOnUiThread(() -> {
+                    if (!isShowing()) return;
                     franchiseResponse = response;
                     hideLoadingOverlay(true);
                     if (mapErrorContainer != null) mapErrorContainer.setVisibility(View.GONE);
@@ -183,6 +252,7 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
                 if (act == null || act.isFinishing()) return;
 
                 act.runOnUiThread(() -> {
+                    if (!isShowing()) return;
                     hideLoadingOverlay(false);
                     showError("Не удалось загрузить карту франшизы");
                 });
@@ -210,12 +280,15 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
         }
 
         if (tvMapCountBadge != null) {
-            tvMapCountBadge.setText(response.getNodes().size() + " частей");
+            tvMapCountBadge.setText(formatPartsCount(response.getNodes().size()));
         }
+
+        refreshLegendChipStyles(null);
 
         if (franchiseGraphView != null) {
             franchiseGraphView.setVisibility(View.VISIBLE);
             franchiseGraphView.setFranchiseData(response, (node, relation) -> watchSelectedNode(node));
+            franchiseGraphView.setOnFilterStateListener(() -> refreshLegendChipStyles(null));
 
             if (btnZoomIn != null) {
                 btnZoomIn.setOnClickListener(v -> franchiseGraphView.zoomIn());
@@ -223,15 +296,18 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
             if (btnZoomOut != null) {
                 btnZoomOut.setOnClickListener(v -> franchiseGraphView.zoomOut());
             }
+            if (btnFitMap != null) {
+                btnFitMap.setOnClickListener(v -> franchiseGraphView.fitAll(true));
+            }
+            if (btnCenterCurrent != null) {
+                btnCenterCurrent.setOnClickListener(v -> franchiseGraphView.centerOnCurrent(true));
+            }
             if (tvZoomPercentage != null) {
                 tvZoomPercentage.setText(Math.round(franchiseGraphView.getScaleFactor() * 100) + "%");
                 franchiseGraphView.setOnZoomChangeListener(scale ->
                         tvZoomPercentage.setText(Math.round(scale * 100) + "%")
                 );
-                tvZoomPercentage.setOnClickListener(v -> {
-                    franchiseGraphView.setScaleFactor(0.80f);
-                    franchiseGraphView.centerOnCurrent(true);
-                });
+                tvZoomPercentage.setOnClickListener(v -> franchiseGraphView.fitAll(true));
             }
         }
 
@@ -240,15 +316,30 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
         }
     }
 
+    @NonNull
+    private static String formatPartsCount(int count) {
+        int mod100 = count % 100;
+        int mod10 = count % 10;
+        if (mod100 >= 11 && mod100 <= 14) {
+            return count + " частей";
+        }
+        if (mod10 == 1) {
+            return count + " часть";
+        }
+        if (mod10 >= 2 && mod10 <= 4) {
+            return count + " части";
+        }
+        return count + " частей";
+    }
+
     private void setupBottomSheetHeightAndTouch() {
         Context context = getContext();
         if (context == null) return;
 
         DisplayMetrics dm = context.getResources().getDisplayMetrics();
         int screenHeight = dm.heightPixels;
-        // Height must be at least 50% screen height and up to 85% (Requirement #4)
         int minHeight = screenHeight / 2;
-        int targetHeight = Math.max(minHeight, (int) (screenHeight * 0.85));
+        int targetHeight = Math.max(minHeight, (int) (screenHeight * 0.86));
 
         View bsRoot = findViewById(R.id.bsMapRoot);
         if (bsRoot != null) {
@@ -273,7 +364,6 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
             }
         }
 
-        // Prevent bottom sheet from dragging/closing when interacting with the map view canvas (Requirement #2)
         if (mapGraphContainer != null) {
             mapGraphContainer.setOnTouchListener((v, event) -> {
                 v.getParent().requestDisallowInterceptTouchEvent(true);
