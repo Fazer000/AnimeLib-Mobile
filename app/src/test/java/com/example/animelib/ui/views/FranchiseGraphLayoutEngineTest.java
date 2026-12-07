@@ -159,6 +159,18 @@ public class FranchiseGraphLayoutEngineTest {
         assertNoOverlaps(new ArrayList<>(res.nodes.values()));
     }
 
+    @Test
+    public void formattingKindAndRelationForOther() {
+        FranchiseResponse resp = new Gson().fromJson(
+                "{\"current_id\":1,\"nodes\":[{\"id\":1,\"name\":\"Extra\",\"year\":2020,\"date\":1,\"kind\":\"other\"}]}",
+                FranchiseResponse.class
+        );
+        assertNotNull(resp);
+        assertEquals(1, resp.getNodes().size());
+        assertEquals("Другое", resp.getNodes().get(0).getFormattedKind());
+        assertEquals("Другое", FranchiseGraphLayoutEngine.getRelationShortLabel("other"));
+    }
+
     private static void assertNoOverlaps(List<FranchiseGraphLayoutEngine.NodeLayout> nodes) {
         for (int i = 0; i < nodes.size(); i++) {
             FranchiseGraphLayoutEngine.NodeLayout a = nodes.get(i);

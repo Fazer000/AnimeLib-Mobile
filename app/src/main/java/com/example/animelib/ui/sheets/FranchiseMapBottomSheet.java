@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 
 import com.example.animelib.R;
 import com.example.animelib.api.ApiService;
+import com.example.animelib.api.ShikimoriApi;
 import com.example.animelib.models.FranchiseResponse;
 import com.example.animelib.models.SearchResponse;
 import com.example.animelib.ui.views.FranchiseGraphLayoutEngine;
@@ -45,6 +46,9 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
     private View mapLoadingOverlay;
     private TextView tvMapLoadingText;
     private View mapErrorContainer;
+    private TextView tvMapErrorMessage;
+    private TextView tvMapErrorSubtitle;
+    private View btnRetryMapLoad;
     private View zoomControlsCard;
     private ImageButton btnZoomIn;
     private ImageButton btnZoomOut;
@@ -81,7 +85,7 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
         } else if (shikimoriId > 0) {
             loadMapData();
         } else {
-            showError("Не удалось определить ID франшизы");
+            showMissingLibIdError();
         }
     }
 
@@ -93,6 +97,9 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
         mapLoadingOverlay = findViewById(R.id.mapLoadingOverlay);
         tvMapLoadingText = findViewById(R.id.tvMapLoadingText);
         mapErrorContainer = findViewById(R.id.mapErrorContainer);
+        tvMapErrorMessage = findViewById(R.id.tvMapErrorMessage);
+        tvMapErrorSubtitle = findViewById(R.id.tvMapErrorSubtitle);
+        btnRetryMapLoad = findViewById(R.id.btnRetryMapLoad);
         zoomControlsCard = findViewById(R.id.zoomControlsCard);
 
         btnZoomIn = findViewById(R.id.btnZoomIn);
@@ -106,9 +113,8 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
         chipLegendAlternative = findViewById(R.id.chipLegendAlternative);
         chipLegendSummary = findViewById(R.id.chipLegendSummary);
 
-        View btnRetry = findViewById(R.id.btnRetryMapLoad);
-        if (btnRetry != null) {
-            btnRetry.setOnClickListener(v -> loadMapData());
+        if (btnRetryMapLoad != null) {
+            btnRetryMapLoad.setOnClickListener(v -> loadMapData());
         }
 
         if (btnCloseMap != null) {
@@ -220,7 +226,7 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
 
     private void loadMapData() {
         if (shikimoriId <= 0) {
-            showError("Некорректный ID Shikimori");
+            showMissingLibIdError();
             return;
         }
 
@@ -254,28 +260,72 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
                 act.runOnUiThread(() -> {
                     if (!isShowing()) return;
                     hideLoadingOverlay(false);
-                    showError("Не удалось загрузить карту франшизы");
+                    if (ShikimoriApi.ERROR_NOT_FOUND.equals(error)) {
+                        showError(
+                                "Тайтл не найден в API Shikimori",
+                                "Аниме с ID " + shikimoriId + " отсутствует в базе Shikimori",
+                                true
+                        );
+                    } else if (ShikimoriApi.ERROR_EMPTY_FRANCHISE.equals(error)) {
+                        showError(
+                                "Тайтл не найден в API Shikimori",
+                                "Для этого тайтла не указана хронология франшизы на Shikimori",
+                                true
+                        );
+                    } else {
+                        showError(
+                                "Не удалось загрузить карту франшизы",
+                                "Проверьте соединение с интернетом",
+                                true
+                        );
+                    }
                 });
             }
         });
     }
 
+    private void showMissingLibIdError() {
+        showError(
+                "Не указан ID в API AnimeLib",
+                "Для этого тайтла отсутствует привязка к Shikimori в API AnimeLib",
+                false
+        );
+    }
+
     private void showError(String message) {
+        showError(message, "Проверьте соединение с интернетом", true);
+    }
+
+    private void showError(String message, @Nullable String subtitle, boolean showRetry) {
         hideLoadingOverlay(false);
         if (franchiseGraphView != null) franchiseGraphView.setVisibility(View.GONE);
         if (zoomControlsCard != null) zoomControlsCard.setVisibility(View.GONE);
         if (mapErrorContainer != null) {
-            TextView tvMsg = mapErrorContainer.findViewById(R.id.tvMapErrorMessage);
-            if (tvMsg != null && message != null) {
-                tvMsg.setText(message);
+            if (tvMapErrorMessage != null && message != null) {
+                tvMapErrorMessage.setText(message);
+            }
+            if (tvMapErrorSubtitle != null) {
+                if (subtitle != null && !subtitle.trim().isEmpty()) {
+                    tvMapErrorSubtitle.setText(subtitle);
+                    tvMapErrorSubtitle.setVisibility(View.VISIBLE);
+                } else {
+                    tvMapErrorSubtitle.setVisibility(View.GONE);
+                }
+            }
+            if (btnRetryMapLoad != null) {
+                btnRetryMapLoad.setVisibility(showRetry ? View.VISIBLE : View.GONE);
             }
             mapErrorContainer.setVisibility(View.VISIBLE);
         }
     }
 
     private void bindFranchiseData(FranchiseResponse response) {
-        if (response == null || response.getNodes() == null) {
-            showError("Нет данных для отображения карты");
+        if (response == null || response.getNodes() == null || response.getNodes().isEmpty()) {
+            showError(
+                    "Нет данных для отображения карты",
+                    "API Shikimori не вернул список частей франшизы",
+                    shikimoriId > 0
+            );
             return;
         }
 

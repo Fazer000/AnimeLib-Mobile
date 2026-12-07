@@ -1062,6 +1062,8 @@ public final class FranchiseGraphLayoutEngine {
                 return "Альт. сеттинг";
             case "character":
                 return "Персонажи";
+            case "other":
+                return "Другое";
             default:
                 return relation;
         }

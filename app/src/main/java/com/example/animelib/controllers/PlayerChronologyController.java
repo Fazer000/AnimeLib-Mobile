@@ -34,6 +34,7 @@ public class PlayerChronologyController {
     private View btnOpenChronologyMap;
     private FranchiseResponse currentFranchiseResponse;
     private long currentShikimoriId = -1;
+    private boolean hasAnimeInfoLoaded = false;
     private Runnable pendingPreloadRunnable;
     private FranchiseMapBottomSheet currentFranchiseMapSheet;
 
@@ -47,11 +48,13 @@ public class PlayerChronologyController {
         btnOpenChronologyMap = rootView.findViewById(R.id.btnOpenChronologyMap);
 
         if (btnOpenChronologyMap != null) {
-            boolean hasValidId = currentShikimoriId > 0;
-            btnOpenChronologyMap.setEnabled(hasValidId);
-            btnOpenChronologyMap.setAlpha(hasValidId ? 1.0f : 0.4f);
+            boolean isOffline = callback != null && callback.isOfflineMode();
+            boolean canOpen = !isOffline && (currentShikimoriId > 0 || hasAnimeInfoLoaded);
+            btnOpenChronologyMap.setEnabled(canOpen);
+            btnOpenChronologyMap.setAlpha(canOpen ? 1.0f : 0.4f);
             btnOpenChronologyMap.setOnClickListener(v -> {
-                if (btnOpenChronologyMap.isEnabled() && currentShikimoriId > 0) {
+                boolean offlineNow = callback != null && callback.isOfflineMode();
+                if (btnOpenChronologyMap.isEnabled() && !offlineNow && (currentShikimoriId > 0 || hasAnimeInfoLoaded)) {
                     openChronologyMapSheet();
                 }
             });
@@ -84,6 +87,8 @@ public class PlayerChronologyController {
     public void loadChronologyForAnime(AnimeInfoResponse animeInfo) {
         cancelPendingPreload();
         currentFranchiseResponse = null;
+        currentShikimoriId = -1;
+        hasAnimeInfoLoaded = false;
 
         if (callback != null && callback.isOfflineMode()) {
             if (btnOpenChronologyMap != null) {
@@ -102,24 +107,21 @@ public class PlayerChronologyController {
             return;
         }
 
+        hasAnimeInfoLoaded = true;
         String shikimoriHref = animeInfo.getData().getShikimori_href();
         long shikimoriId = ApiService.extractShikimoriId(shikimoriHref);
         this.currentShikimoriId = shikimoriId;
 
-        if (shikimoriId <= 0) {
-            Log.d(TAG, "No valid Shikimori ID found in shikimori_href: " + shikimoriHref);
-            if (btnOpenChronologyMap != null) {
-                btnOpenChronologyMap.setEnabled(false);
-                btnOpenChronologyMap.setAlpha(0.4f);
-            }
-            return;
-        }
-
-        // Enable Map button now that valid Shikimori ID was received from Animelib API
+        // Enable Map button so user can open the chronology map sheet (or see missing ID error)
         if (btnOpenChronologyMap != null) {
             btnOpenChronologyMap.setVisibility(View.VISIBLE);
             btnOpenChronologyMap.setEnabled(true);
             btnOpenChronologyMap.setAlpha(1.0f);
+        }
+
+        if (shikimoriId <= 0) {
+            Log.d(TAG, "No valid Shikimori ID found in shikimori_href: " + shikimoriHref);
+            return;
         }
 
         // Check if already in cache

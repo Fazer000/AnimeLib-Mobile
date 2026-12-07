@@ -138,6 +138,9 @@ public class FranchiseResponse {
                 case "pv":
                 case "реклама":
                     return "Промо";
+                case "other":
+                case "другое":
+                    return "Другое";
                 default:
                     return kind;
             }

@@ -24,6 +24,9 @@ public class ShikimoriApi {
     private static final String SHIKIMORI_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
 
+    public static final String ERROR_NOT_FOUND = "Тайтл не найден в API Shikimori";
+    public static final String ERROR_EMPTY_FRANCHISE = "В API Shikimori нет данных о хронологии этого тайтла";
+
     private final ApiClientCore core;
 
     public ShikimoriApi(ApiClientCore core) {
@@ -97,6 +100,7 @@ public class ShikimoriApi {
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
                 try (response) {
+                    int code = response.code();
                     if (response.isSuccessful() && response.body() != null) {
                         String responseBody = response.body().string();
                         FranchiseResponse franchiseResponse = core.getGson().fromJson(responseBody, FranchiseResponse.class);
@@ -107,6 +111,17 @@ public class ShikimoriApi {
                             }
                             return;
                         }
+                        if (index + 1 >= endpoints.length) {
+                            if (callback != null) {
+                                callback.onError(ERROR_EMPTY_FRANCHISE);
+                            }
+                            return;
+                        }
+                    } else if ((code == 404 || code == 410) && index + 1 >= endpoints.length) {
+                        if (callback != null) {
+                            callback.onError(ERROR_NOT_FOUND);
+                        }
+                        return;
                     }
                 } catch (Exception e) {
                     Log.w(TAG, "Error parsing franchise response from: " + url + " -> " + e.getMessage());

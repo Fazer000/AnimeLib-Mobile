@@ -207,6 +207,7 @@
                 android:textSize="@dimen/ds_text_body_lg" />
 
             <TextView
+                android:id="@+id/tvMapErrorSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
