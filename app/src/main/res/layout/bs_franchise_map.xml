@@ -228,7 +228,7 @@
                 app:icon="@drawable/ic_refresh"
                 app:iconTint="@color/ds_accent"
                 app:strokeColor="@color/ds_accent"
-                app:strokeWidth="@dimen/ds_stroke_thin" />
+                app:strokeWidth="@dimen/ds_stroke_hairline" />
         </LinearLayout>
 
         <!-- Pinned Watermark: Shikimori API (Subtle M3 Pill in Bottom-Left Corner) -->

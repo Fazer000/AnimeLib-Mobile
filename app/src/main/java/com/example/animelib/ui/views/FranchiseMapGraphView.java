@@ -197,7 +197,7 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         cardWidthPx = Math.round(244 * density);
         cardHeightPx = Math.round(104 * density);
-        columnGapPx = Math.round(88 * density);
+        columnGapPx = Math.round(140 * density);
         rowGapPx = Math.round(32 * density);
         headerBandPx = Math.round(46 * density);
         paddingXPx = Math.round(360 * density);
@@ -234,7 +234,7 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         colPillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         colPillStrokePaint.setStyle(Paint.Style.STROKE);
-        colPillStrokePaint.setStrokeWidth(Math.max(1f, 0.8f * density));
+        colPillStrokePaint.setStrokeWidth(DesignTokens.dimen(context, R.dimen.ds_stroke_hairline));
         colPillStrokePaint.setColor(borderSubtle);
 
         Typeface boldTf = loadFont(context, true);
@@ -280,7 +280,7 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         badgeStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         badgeStrokePaint.setStyle(Paint.Style.STROKE);
-        badgeStrokePaint.setStrokeWidth(1.1f * density);
+        badgeStrokePaint.setStrokeWidth(DesignTokens.dimen(context, R.dimen.ds_stroke_hairline));
 
         badgeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         badgeTextPaint.setTextSize(10f * density);
@@ -785,15 +785,16 @@ public class FranchiseMapGraphView extends ViewGroup {
         }
 
         if (card != null) {
+            int hairlineStrokePx = DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_hairline);
             if (isCurrent) {
                 if (tvCurrentBadge != null) tvCurrentBadge.setVisibility(VISIBLE);
                 card.setStrokeColor(accent);
-                card.setStrokeWidth(DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_medium));
+                card.setStrokeWidth(hairlineStrokePx);
                 card.setCardElevation(5f * density);
                 card.setCardBackgroundColor(DesignTokens.color(ctx, R.color.ds_accent_container));
             } else {
                 card.setStrokeColor(DesignTokens.color(ctx, R.color.ds_border_subtle));
-                card.setStrokeWidth(DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_hairline));
+                card.setStrokeWidth(hairlineStrokePx);
                 card.setCardElevation(2f * density);
                 card.setCardBackgroundColor(DesignTokens.color(ctx, R.color.ds_bg_surface_elevated));
             }
@@ -1052,14 +1053,20 @@ public class FranchiseMapGraphView extends ViewGroup {
     }
 
     private void drawColumnHeadersAndGuides(@NonNull Canvas canvas) {
-        if (layoutResult.columns.isEmpty()) return;
+        if (layoutResult.columns.isEmpty() || getHeight() <= 0) return;
 
         float headerY = layoutResult.headerCenterY;
         float pillHeight = 24f * density;
         float pillHalfH = pillHeight * 0.5f;
         float pillPadH = 12f * density;
-        float guideStartY = headerY + pillHalfH + 6f * density;
-        float guideEndY = layoutResult.graphMaxY + 96f * density;
+
+        // Span vertical dashed column guide across the entire height, anchored to the 12dp dash cycle
+        // so dashes stay completely steady while scrolling; year pill stays at its fixed headerY.
+        float visTop = getScrollY() / scaleFactor;
+        float visBottom = (getScrollY() + getHeight()) / scaleFactor;
+        float dashCycle = 12f * density;
+        float guideStartY = (float) Math.floor((visTop - dashCycle) / dashCycle) * dashCycle;
+        float guideEndY = visBottom + dashCycle;
 
         // Keep dashed column guide crisp across all zoom levels and render via Path so HWUI honors DashPathEffect
         guideLinePaint.setStrokeWidth((1.25f * density) / Math.max(0.35f, Math.min(1.25f, scaleFactor)));
@@ -1073,7 +1080,7 @@ public class FranchiseMapGraphView extends ViewGroup {
             reusableEdgePath.lineTo(col.centerX, guideEndY);
             canvas.drawPath(reusableEdgePath, guideLinePaint);
 
-            // Clean M3 year/era pill header
+            // Clean M3 year/era pill header drawn over the full-height guide
             float textW = colPillTextPaint.measureText(col.label);
             float pillHalfW = textW * 0.5f + pillPadH;
             reusableRect.set(
@@ -1280,7 +1287,7 @@ public class FranchiseMapGraphView extends ViewGroup {
             out.startY = srcPortY;
             out.endX = dst.right;
             out.endY = dstPortY;
-            float arch = Math.max(44f * density, columnGapPx * 0.58f);
+            float arch = Math.min(72f * density, Math.max(44f * density, columnGapPx * 0.52f));
             out.c1x = out.startX + arch;
             out.c1y = out.startY;
             out.c2x = out.endX + arch;

@@ -148,8 +148,8 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
                                  @ColorRes int colorRes) {
         if (chip == null) return;
         Context ctx = getContext();
-        float d = ctx.getResources().getDisplayMetrics().density;
         int catColor = DesignTokens.color(ctx, colorRes);
+        int hairlineStrokePx = DesignTokens.dimenPx(ctx, R.dimen.ds_stroke_hairline);
         boolean isSelected = category.equals(activeCategory);
         boolean isDimmed = activeCategory != null && !isSelected;
 
@@ -159,10 +159,10 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
 
         if (isSelected) {
             bg.setColor(DesignTokens.withAlpha(catColor, 0.18f));
-            bg.setStroke(Math.round(1.4f * d), catColor);
+            bg.setStroke(hairlineStrokePx, catColor);
         } else {
             bg.setColor(DesignTokens.color(ctx, R.color.ds_bg_surface_elevated));
-            bg.setStroke(Math.max(1, Math.round(0.75f * d)), DesignTokens.color(ctx, R.color.ds_border_default));
+            bg.setStroke(hairlineStrokePx, DesignTokens.color(ctx, R.color.ds_border_default));
         }
 
         chip.setBackground(bg);
