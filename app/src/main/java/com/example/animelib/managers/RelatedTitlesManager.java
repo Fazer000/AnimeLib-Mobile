@@ -2,6 +2,7 @@ package com.example.animelib.managers;
 
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -11,6 +12,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.animelib.adapters.HorizontalRelatedTitlesAdapter;
 import com.example.animelib.models.RelatedTitlesResponse;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.chip.Chip;
 
 import java.util.List;
@@ -91,7 +94,13 @@ public class RelatedTitlesManager {
         this.animeRating = relatedAnimeRating;
         this.animeVotes = relatedAnimeVotes;
         this.animeEpisodes = relatedAnimeEpisodes;
-        
+
+        if (relatedTitlesRecyclerView != null && relatedTitlesOverlay != null
+                && TvDeviceUtils.isTv(relatedTitlesOverlay.getContext())) {
+            relatedTitlesRecyclerView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            relatedTitlesRecyclerView.setFocusable(false);
+        }
+
         Log.d(TAG, "RelatedTitlesManager initialized");
     }
     
@@ -356,6 +365,13 @@ public class RelatedTitlesManager {
                     }
                     if (relatedTitlesRecyclerView != null) {
                         relatedTitlesRecyclerView.setAlpha(1f);
+                        if (TvDeviceUtils.isTv(relatedTitlesOverlay.getContext())) {
+                            relatedTitlesRecyclerView.post(() -> {
+                                if (isRelatedTitlesVisible && relatedTitlesRecyclerView != null) {
+                                    TvFocusHelper.requestInitialFocus(relatedTitlesRecyclerView);
+                                }
+                            });
+                        }
                     }
                     if (visibilityCallback != null) {
                         visibilityCallback.onRelatedTitlesVisibilityChanged(true);
@@ -463,6 +479,9 @@ public class RelatedTitlesManager {
                 .withEndAction(() -> {
                     // Скрываем overlay
                     relatedTitlesOverlay.setVisibility(View.GONE);
+                    if (TvDeviceUtils.isTv(relatedTitlesOverlay.getContext())) {
+                        relatedTitlesOverlay.clearFocus();
+                    }
                     
                     // Сбрасываем все трансформации к начальному состоянию
                     relatedTitlesOverlay.setScaleX(1f);

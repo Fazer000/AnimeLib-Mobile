@@ -1,0 +1,220 @@
+package com.example.animelib.util;
+
+import android.content.Context;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.SeekBar;
+
+import androidx.annotation.IdRes;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.viewpager2.widget.ViewPager2;
+
+import com.example.animelib.R;
+import com.example.animelib.ui.views.DraggableSidePanel;
+import com.google.android.material.slider.Slider;
+import com.google.android.material.tabs.TabLayout;
+
+/**
+ * Утилита TV-фокуса для панелей, адаптеров и BottomSheet-окон.
+ * Активируется строго на Android TV ({@link TvDeviceUtils#isTv(Context)}) и не меняет мобильный UI.
+ */
+public final class TvFocusHelper {
+
+    private TvFocusHelper() {}
+
+    public static void applyRectFocus(@Nullable View view) {
+        if (view == null) return;
+        Context context = view.getContext();
+        if (!TvDeviceUtils.isTv(context)) return;
+
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(false);
+        view.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_surface_focus_rect));
+    }
+
+    public static void applyCircleFocus(@Nullable View view) {
+        if (view == null) return;
+        Context context = view.getContext();
+        if (!TvDeviceUtils.isTv(context)) return;
+
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(false);
+        view.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_surface_focus_circle));
+        attachScaleFocusListener(view, 1.08f);
+    }
+
+    public static void applyCardFocus(@Nullable View view, float focusedScale) {
+        if (view == null) return;
+        Context context = view.getContext();
+        if (!TvDeviceUtils.isTv(context)) return;
+
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(false);
+        view.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_surface_focus_rect));
+        attachScaleFocusListener(view, focusedScale);
+    }
+
+    public static void applyTabLayoutFocus(@Nullable TabLayout tabLayout) {
+        if (tabLayout == null || !TvDeviceUtils.isTv(tabLayout.getContext())) return;
+        for (int i = 0; i < tabLayout.getTabCount(); i++) {
+            TabLayout.Tab tab = tabLayout.getTabAt(i);
+            if (tab != null && tab.view != null) {
+                applyRectFocus(tab.view);
+            }
+        }
+    }
+
+    public static void applyFocusTree(@Nullable View root) {
+        if (root == null || !TvDeviceUtils.isTv(root.getContext())) return;
+        applyFocusTreeInternal(root);
+    }
+
+    private static void applyFocusTreeInternal(@Nullable View view) {
+        if (view == null) return;
+
+        if (view instanceof EditText
+                || view instanceof Slider
+                || view instanceof SeekBar
+                || view instanceof WebView) {
+            return;
+        }
+
+        if (view instanceof TabLayout) {
+            applyTabLayoutFocus((TabLayout) view);
+            return;
+        }
+
+        if (view instanceof RecyclerView || view instanceof ViewPager2) {
+            ViewGroup vg = (ViewGroup) view;
+            vg.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            vg.setFocusable(false);
+            return;
+        }
+
+        if (!isContainerExcludedFromFocus(view)) {
+            if (view instanceof ImageButton || isCircleCloseButtonId(view.getId())) {
+                applyCircleFocus(view);
+            } else if (view instanceof CompoundButton) {
+                if (view.isClickable() || view.isFocusable()) {
+                    applyRectFocus(view);
+                }
+            } else if (view.isClickable() || view.hasOnClickListeners()) {
+                applyRectFocus(view);
+            }
+        }
+
+        if (view instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) view;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                applyFocusTreeInternal(vg.getChildAt(i));
+            }
+        }
+    }
+
+    private static boolean isCircleCloseButtonId(@IdRes int id) {
+        return id == R.id.bs_exit
+                || id == R.id.backButton
+                || id == R.id.bs_resize_back
+                || id == R.id.bs_subtitles_back
+                || id == R.id.bs_theme_back
+                || id == R.id.closeButton
+                || id == R.id.btnCloseSettings
+                || id == R.id.closeMenuButton
+                || id == R.id.closeCommentsButton;
+    }
+
+    private static boolean isContainerExcludedFromFocus(@Nullable View view) {
+        if (view == null) return true;
+        if (view instanceof DraggableSidePanel) return true;
+        int id = view.getId();
+        return id == R.id.menuOverlay
+                || id == R.id.relatedTitlesDimOverlay
+                || id == R.id.layoutLockedOverlay
+                || id == com.google.android.material.R.id.touch_outside
+                || id == com.google.android.material.R.id.design_bottom_sheet
+                || id == com.google.android.material.R.id.container;
+    }
+
+    public static boolean requestInitialFocus(@Nullable View root, @IdRes int... preferredIds) {
+        if (root == null || !TvDeviceUtils.isTv(root.getContext())) return false;
+
+        if (preferredIds != null) {
+            for (int id : preferredIds) {
+                if (id == View.NO_ID) continue;
+                View candidate = root.findViewById(id);
+                if (isReadyForFocus(candidate) && candidate.requestFocus()) {
+                    return true;
+                }
+            }
+        }
+
+        View fallback = findFirstFocusableChild(root, true);
+        if (fallback == null) {
+            fallback = findFirstFocusableChild(root, false);
+        }
+        return fallback != null && fallback.requestFocus();
+    }
+
+    private static boolean isReadyForFocus(@Nullable View view) {
+        if (view == null || view.getVisibility() != View.VISIBLE || !view.isEnabled()) {
+            return false;
+        }
+        if (view instanceof ViewGroup && ((ViewGroup) view).getDescendantFocusability() == ViewGroup.FOCUS_AFTER_DESCENDANTS) {
+            return view.isFocusable() || ((ViewGroup) view).getChildCount() > 0;
+        }
+        return view.isFocusable();
+    }
+
+    @Nullable
+    private static View findFirstFocusableChild(@Nullable View view, boolean skipHeaderCloseButtons) {
+        if (view == null || view.getVisibility() != View.VISIBLE) return null;
+
+        if (skipHeaderCloseButtons && isCircleCloseButtonId(view.getId())) {
+            return null;
+        }
+
+        if (view instanceof RecyclerView) {
+            RecyclerView rv = (RecyclerView) view;
+            return rv.isEnabled() && rv.getChildCount() > 0 ? rv : null;
+        }
+
+        if (!(view instanceof ViewGroup) || ((ViewGroup) view).getChildCount() == 0) {
+            if (view.isFocusable() && view.isEnabled() && !(view instanceof EditText)) {
+                return view;
+            }
+            return null;
+        }
+
+        if (view.isFocusable() && view.isClickable() && view.isEnabled() && !isContainerExcludedFromFocus(view)) {
+            return view;
+        }
+
+        ViewGroup vg = (ViewGroup) view;
+        for (int i = 0; i < vg.getChildCount(); i++) {
+            View match = findFirstFocusableChild(vg.getChildAt(i), skipHeaderCloseButtons);
+            if (match != null) {
+                return match;
+            }
+        }
+        return null;
+    }
+
+    private static void attachScaleFocusListener(@Nullable View view, float focusedScale) {
+        if (view == null) return;
+        view.setOnFocusChangeListener((v, hasFocus) -> {
+            float targetScale = hasFocus ? focusedScale : 1.0f;
+            v.animate().cancel();
+            v.animate()
+                    .scaleX(targetScale)
+                    .scaleY(targetScale)
+                    .setDuration(120L)
+                    .start();
+        });
+    }
+}

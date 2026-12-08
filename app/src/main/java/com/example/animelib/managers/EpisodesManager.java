@@ -29,6 +29,7 @@ import com.example.animelib.adapters.HorizontalEpisodesAdapter;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.TvDeviceUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -773,6 +774,13 @@ public class EpisodesManager {
                     endEpisodesTransition(myGen);
                     if (visibilityCallback != null) {
                         visibilityCallback.onEpisodesVisibilityChanged(true);
+                    }
+                    if (TvDeviceUtils.isTv(context) && episodesRecyclerView != null) {
+                        episodesRecyclerView.post(() -> {
+                            if (isEpisodesMenuVisible && episodesRecyclerView != null) {
+                                episodesRecyclerView.requestFocus();
+                            }
+                        });
                     }
                 })
                 .start();

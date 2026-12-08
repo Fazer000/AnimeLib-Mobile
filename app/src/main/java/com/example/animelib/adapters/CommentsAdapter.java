@@ -1270,9 +1270,11 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
         if (viewType == DisplayItem.TYPE_SHOW_MORE) {
             View v = inflater.inflate(R.layout.item_comment_show_more, parent, false);
+            com.example.animelib.util.TvFocusHelper.applyFocusTree(v);
             return new ShowMoreVH(v, this);
         }
         View v = inflater.inflate(R.layout.item_comment, parent, false);
+        com.example.animelib.util.TvFocusHelper.applyFocusTree(v);
         return new CommentVH(v, this);
     }
 
@@ -1857,6 +1859,7 @@ public class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 inlineReplyStub = null;
             }
             if (inlineReplyContainer != null && inlineCommentInputField == null) {
+                com.example.animelib.util.TvFocusHelper.applyFocusTree(inlineReplyContainer);
                 tvInlineReplyToText = inlineReplyContainer.findViewById(R.id.tvInlineReplyToText);
                 btnInlineCancelReply = inlineReplyContainer.findViewById(R.id.btnInlineCancelReply);
                 btnInlineFormatBold = inlineReplyContainer.findViewById(R.id.btnInlineFormatBold);

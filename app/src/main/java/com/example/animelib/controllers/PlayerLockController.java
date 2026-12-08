@@ -21,6 +21,7 @@ import androidx.media3.ui.PlayerView;
 
 import com.example.animelib.R;
 import com.example.animelib.managers.GesturesManager;
+import com.example.animelib.util.TvDeviceUtils;
 
 /**
  * Контроллер блокировки экрана в плеере (только для ландшафтного режима).
@@ -89,6 +90,10 @@ public class PlayerLockController {
 
     private void setupLockClick() {
         if (btnLockScreen != null) {
+            if (TvDeviceUtils.isTv(activity)) {
+                btnLockScreen.setVisibility(View.GONE);
+                return;
+            }
             btnLockScreen.setOnClickListener(v -> {
                 boolean isLandscape = activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
                 if (isLandscape && !isLocked) {
@@ -359,7 +364,7 @@ public class PlayerLockController {
 
     public void updateVisibilityForOrientation(boolean isPortrait) {
         if (btnLockScreen != null) {
-            btnLockScreen.setVisibility(isPortrait ? View.GONE : View.VISIBLE);
+            btnLockScreen.setVisibility((isPortrait || TvDeviceUtils.isTv(activity)) ? View.GONE : View.VISIBLE);
         }
         if (isPortrait && isLocked) {
             unlockScreen();

@@ -101,6 +101,14 @@
 
     </com.example.animelib.ui.views.WebViewSwipeRefreshLayout>
 
+    <!-- TV Virtual Cursor Overlay (disabled and gone on mobile devices) -->
+    <com.example.animelib.ui.views.TvCursorOverlayView
+        android:id="@+id/tvCursorOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="32dp"
+        android:visibility="gone" />
+
     <!-- Initial App Launch WebView Splash Screen Overlay -->
     <FrameLayout
         android:id="@+id/webSplashScreenOverlay"

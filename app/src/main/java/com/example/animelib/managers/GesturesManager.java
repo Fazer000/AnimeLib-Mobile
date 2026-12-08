@@ -957,6 +957,13 @@ public class GesturesManager {
     }
     
     /**
+     * Запускает перемотку с пульта TV с тем же анимированным индикатором накопления секунд.
+     */
+    public void triggerSkipFromRemote(boolean isForward) {
+        showSkipIndicator(isForward);
+    }
+
+    /**
      * Показывает индикатор перемотки с накоплением секунд за серию нажатий и выполняет перемотку.
      * @param isForward true - вперед, false - назад
      * @return true если перемотка была выполнена и индикатор показан

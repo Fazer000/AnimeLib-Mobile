@@ -193,6 +193,10 @@ public class SubtitlesBottomSheet extends FlexibleBottomSheetDialog {
         });
 
         enableRow.setOnClickListener(v -> enableSwitch.setChecked(!enableSwitch.isChecked()));
+        if (com.example.animelib.util.TvDeviceUtils.isTv(getContext()) && enableSwitch != null) {
+            enableSwitch.setFocusable(false);
+            enableSwitch.setClickable(false);
+        }
 
         updateSelection();
 

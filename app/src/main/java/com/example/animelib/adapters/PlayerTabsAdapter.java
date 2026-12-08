@@ -17,6 +17,7 @@ import com.example.animelib.data.entity.DownloadedEpisodeEntity;
 import com.example.animelib.data.entity.TokenEntity;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
+import com.example.animelib.util.TvDeviceUtils;
 
 import java.util.List;
 
@@ -403,6 +404,10 @@ public class PlayerTabsAdapter extends RecyclerView.Adapter<PlayerTabsAdapter.Pl
             super(itemView);
             playersRecyclerView = itemView.findViewById(R.id.playersRecyclerView);
             tvEmptyVoiceovers = itemView.findViewById(R.id.tvEmptyVoiceovers);
+            if (playersRecyclerView != null && TvDeviceUtils.isTv(itemView.getContext())) {
+                playersRecyclerView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                playersRecyclerView.setFocusable(false);
+            }
         }
     }
 

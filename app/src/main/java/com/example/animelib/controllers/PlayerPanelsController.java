@@ -21,6 +21,7 @@ import androidx.media3.ui.PlayerView;
 import com.example.animelib.managers.CommentsManager;
 import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.ui.views.DraggableSidePanel;
+import com.example.animelib.util.TvDeviceUtils;
 
 @OptIn(markerClass = UnstableApi.class)
 public class PlayerPanelsController {
@@ -150,6 +151,9 @@ public class PlayerPanelsController {
                 public void onPanelClosed() {
                     callback.setAmbientTransitionAnimating(false);
                     applyPlayerSidePanelTransform(0f);
+                    if (slidingMenuPanel != null && TvDeviceUtils.isTv(activity)) {
+                        slidingMenuPanel.clearFocus();
+                    }
                     if (menuOverlay != null) {
                         menuOverlay.setVisibility(View.GONE);
                         menuOverlay.setAlpha(0f);
@@ -222,6 +226,9 @@ public class PlayerPanelsController {
                 public void onPanelClosed() {
                     callback.setAmbientTransitionAnimating(false);
                     applyPlayerSidePanelTransform(0f);
+                    if (commentsPanel != null && TvDeviceUtils.isTv(activity)) {
+                        commentsPanel.clearFocus();
+                    }
                     if (menuOverlay != null) {
                         menuOverlay.setVisibility(View.GONE);
                         menuOverlay.setAlpha(0f);

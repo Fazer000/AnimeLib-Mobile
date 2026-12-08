@@ -21,6 +21,7 @@ import com.example.animelib.models.UpdateInfo;
 import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.ThemeUtils;
+import com.example.animelib.util.TvDeviceUtils;
 import com.example.animelib.util.UpdateManager;
 import com.example.animelib.ui.sheets.FlexibleBottomSheetDialog;
 import com.example.animelib.ui.sheets.FlexibleBottomSheetUtils;
@@ -538,6 +539,19 @@ public class SettingsBottomSheet extends FlexibleBottomSheetDialog {
 
         if (betaUpdatesOption != null && switchBetaUpdates != null) {
             betaUpdatesOption.setOnClickListener(v -> switchBetaUpdates.toggle());
+        }
+
+        if (TvDeviceUtils.isTv(getContext())) {
+            fourKSwitch.setFocusable(false);
+            fourKSwitch.setClickable(false);
+            ambientLightSwitch.setFocusable(false);
+            ambientLightSwitch.setClickable(false);
+            autoPlaySwitch.setFocusable(false);
+            autoPlaySwitch.setClickable(false);
+            if (switchBetaUpdates != null) {
+                switchBetaUpdates.setFocusable(false);
+                switchBetaUpdates.setClickable(false);
+            }
         }
 
         setCancelable(true);

@@ -38,6 +38,8 @@ public class CustomSelectAdapter extends RecyclerView.Adapter<CustomSelectAdapte
     public OptionViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_custom_select_option, parent, false);
+        View focusTarget = view.findViewById(R.id.itemContainer);
+        com.example.animelib.util.TvFocusHelper.applyRectFocus(focusTarget != null ? focusTarget : view);
         return new OptionViewHolder(view);
     }
 

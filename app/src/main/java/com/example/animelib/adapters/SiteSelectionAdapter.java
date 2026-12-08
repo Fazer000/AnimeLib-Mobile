@@ -34,6 +34,8 @@ public class SiteSelectionAdapter extends RecyclerView.Adapter<SiteSelectionAdap
     public SiteViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_site_option, parent, false);
+        View focusTarget = view.findViewById(R.id.itemContainer);
+        com.example.animelib.util.TvFocusHelper.applyRectFocus(focusTarget != null ? focusTarget : view);
         return new SiteViewHolder(view);
     }
 

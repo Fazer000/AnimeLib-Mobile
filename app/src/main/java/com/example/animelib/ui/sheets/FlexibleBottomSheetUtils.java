@@ -20,6 +20,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.animelib.R;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
@@ -203,6 +205,15 @@ public class FlexibleBottomSheetUtils {
             ViewCompat.setOnApplyWindowInsetsListener(parent, (v, insets) -> WindowInsetsCompat.CONSUMED);
             parent.setClipChildren(false);
             parent.setClipToPadding(false);
+        }
+
+        if (TvDeviceUtils.isTv(context)) {
+            TvFocusHelper.applyFocusTree(bottomSheet);
+            bottomSheet.post(() -> {
+                if (dialog.isShowing() && bottomSheet.isAttachedToWindow() && bottomSheet.findFocus() == null) {
+                    TvFocusHelper.requestInitialFocus(bottomSheet);
+                }
+            });
         }
     }
 }

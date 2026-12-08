@@ -33,6 +33,8 @@ import com.example.animelib.util.CommentFormattingHelper;
 import com.example.animelib.util.CommentHtmlProcessor;
 import com.example.animelib.util.CommentKeyboardScrollHelper;
 import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 
 import androidx.recyclerview.widget.DiffUtil;
 
@@ -389,6 +391,9 @@ public class CommentsManager {
 
         setupCommentsOptionsButton();
         setupCommentsRecyclerView();
+        if (TvDeviceUtils.isTv(context) && commentsPanel != null) {
+            TvFocusHelper.applyFocusTree(commentsPanel);
+        }
         keyboardScrollHelper.bindLandscapeViews(
                 commentsPanel,
                 commentsRecyclerView,
@@ -792,9 +797,41 @@ public class CommentsManager {
         isCommentsVisible = true;
         isPanelAnimatingOpen = false;
         syncOrLoadLandscapeComments();
+        if (TvDeviceUtils.isTv(context) && commentsPanel != null) {
+            commentsPanel.post(() -> {
+                if (isCommentsVisible && commentsPanel != null) {
+                    TvFocusHelper.requestInitialFocus(
+                            commentsPanel,
+                            R.id.commentsRecyclerView,
+                            R.id.btnSortComments,
+                            R.id.btnCommentSettings,
+                            R.id.closeCommentsButton
+                    );
+                }
+            });
+        }
         if (visibilityCallback != null) {
             visibilityCallback.onCommentsVisibilityChanged(true);
         }
+    }
+
+    private void requestTvFocusAfterCommentsReady() {
+        if (!TvDeviceUtils.isTv(context) || !isCommentsVisible || commentsPanel == null || commentsRecyclerView == null) {
+            return;
+        }
+        commentsRecyclerView.post(() -> {
+            if (!isCommentsVisible || commentsPanel == null) return;
+            View focused = commentsPanel.findFocus();
+            if (focused == null || focused == closeCommentsButton) {
+                TvFocusHelper.requestInitialFocus(
+                        commentsPanel,
+                        R.id.commentsRecyclerView,
+                        R.id.btnSortComments,
+                        R.id.btnCommentSettings,
+                        R.id.closeCommentsButton
+                );
+            }
+        });
     }
 
     private void syncOrLoadLandscapeComments() {
@@ -823,6 +860,7 @@ public class CommentsManager {
             applyCachedSnapshotOrPagesToAdapter(commentsAdapter);
             hideLoadingOverlay(commentsLoadingOverlay);
             updateEmptyCommentsState();
+            requestTvFocusAfterCommentsReady();
             return;
         }
 
@@ -1092,6 +1130,7 @@ public class CommentsManager {
                 if (isCommentsVisible && !isPanelAnimatingOpen && commentsAdapter != null) {
                     landscapeAdapterNeedsSync = false;
                     commentsAdapter.applyPreparedSnapshot(snapshot, null);
+                    requestTvFocusAfterCommentsReady();
                 } else {
                     landscapeAdapterNeedsSync = true;
                 }

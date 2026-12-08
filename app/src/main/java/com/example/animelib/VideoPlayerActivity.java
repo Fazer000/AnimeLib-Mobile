@@ -5,12 +5,14 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -63,6 +65,7 @@ import com.example.animelib.controllers.AppSplashController;
 import com.example.animelib.controllers.PlayerSubtitlesController;
 import com.example.animelib.controllers.PlayerUIBinder;
 import com.example.animelib.controllers.PlayerVideoResolverController;
+import com.example.animelib.controllers.TvPlayerInputController;
 import com.example.animelib.data.DatabaseManager;
 import com.example.animelib.data.entity.DownloadedEpisodeEntity;
 import com.example.animelib.data.entity.PlayerPreferences;
@@ -88,6 +91,7 @@ import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.AnimelibCdnManager;
 import com.example.animelib.util.SkeletonHelper;
 import com.example.animelib.util.ThemeUtils;
+import com.example.animelib.util.TvDeviceUtils;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -149,6 +153,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     private PlayerPortraitController playerPortraitController;
     private PlayerGesturesCoordinator playerGesturesCoordinator;
     private OpeningAudioDetectorController openingAudioDetectorController;
+    private TvPlayerInputController tvPlayerInputController;
     private boolean isOpeningAnalysisRunning = false;
 
     // Activity / session state
@@ -320,6 +325,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
         registerActiveInstance(this);
         ThemeUtils.applyTheme(ThemeUtils.getSavedThemePreference(this));
         super.onCreate(savedInstanceState);
+        if (TvDeviceUtils.isTv(this)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        }
         setTheme(R.style.Theme_AnimeLIB_VideoPlayer);
         setContentView(R.layout.activity_video_player);
 
@@ -565,6 +573,10 @@ public class VideoPlayerActivity extends AppCompatActivity {
         });
 
         playerControlsOverlayManager = new PlayerControlsOverlayManager();
+
+        if (TvDeviceUtils.isTv(this)) {
+            tvPlayerInputController = new TvPlayerInputController(this, createTvPlayerHost());
+        }
 
         playerPipController = new PlayerPipController(this, new PlayerPipController.PipCallback() {
             @Override
@@ -1175,6 +1187,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
 
         checkAndUpdateOrientation();
         setupManagerCallbacks();
+        if (tvPlayerInputController != null) {
+            tvPlayerInputController.configureTvControllerUi();
+        }
 
         // Start initial loading
         if (!isOfflineMode()) {
@@ -2353,6 +2368,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
+        if (TvDeviceUtils.isTv(this)) {
+            return;
+        }
         if (isClosingOrFinishing || suppressUserLeavePip || isFinishing() || isDestroyed()) {
             return;
         }
@@ -2363,6 +2381,14 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
             playerPipController.enterPictureInPictureMode();
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (tvPlayerInputController != null && event != null && tvPlayerInputController.dispatchKeyEvent(event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -2464,6 +2490,10 @@ public class VideoPlayerActivity extends AppCompatActivity {
         if (playerOrientationController != null) {
             playerOrientationController.cleanup();
             playerOrientationController = null;
+        }
+        if (tvPlayerInputController != null) {
+            tvPlayerInputController.cleanup();
+            tvPlayerInputController = null;
         }
         if (playerLockController != null) {
             playerLockController.cleanup();
@@ -2676,6 +2706,70 @@ public class VideoPlayerActivity extends AppCompatActivity {
         if (playerProgressController != null) {
             playerProgressController.showWatchStatusBottomSheet();
         }
+    }
+
+    private TvPlayerInputController.TvPlayerHost createTvPlayerHost() {
+        return new TvPlayerInputController.TvPlayerHost() {
+            @Override
+            public Player getPlayer() {
+                return getActivePlayer();
+            }
+
+            @Override
+            public PlayerUIBinder getUiBinder() {
+                return playerUIBinder;
+            }
+
+            @Override
+            public PlayerControlsOverlayManager getControlsOverlayManager() {
+                return playerControlsOverlayManager;
+            }
+
+            @Override
+            public PlayerPanelsController getPanelsController() {
+                return playerPanelsController;
+            }
+
+            @Override
+            public PlayerRelatedTitlesController getRelatedTitlesController() {
+                return playerRelatedTitlesController;
+            }
+
+            @Override
+            public EpisodesManager getEpisodesManager() {
+                return episodesManager;
+            }
+
+            @Override
+            public GesturesManager getGesturesManager() {
+                return gesturesManager;
+            }
+
+            @Override
+            public boolean isInPipMode() {
+                return VideoPlayerActivity.this.isInPipMode();
+            }
+
+            @Override
+            public boolean isScreenLocked() {
+                return playerLockController != null && playerLockController.isLocked();
+            }
+
+            @Override
+            public boolean isControllerAutoHideEnabled() {
+                return shouldAutoHideControls;
+            }
+
+            @Override
+            public void closeMenuPanel() {
+                VideoPlayerActivity.this.closeMenuPanel();
+            }
+
+            @Override
+            public void closeCommentsPanel() {
+                VideoPlayerActivity.this.closeCommentsPanel();
+            }
+        };
     }
 
     public String resolveOfflineAnimeId() {

@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.animelib.R;
 import com.example.animelib.models.EpisodesListResponse;
+import com.example.animelib.util.TvDeviceUtils;
 
 import java.util.List;
 
@@ -26,6 +27,14 @@ public class HorizontalEpisodesAdapter extends RecyclerView.Adapter<HorizontalEp
     private final boolean isHorizontalInPlayer;
     private com.example.animelib.models.AnimeBookmarkResponse.BookmarkData animeBookmark;
     private com.example.animelib.managers.PlayerBackdropBlurManager backdropBlurManager;
+    private Boolean isTvModeCache;
+
+    private boolean isTvMode(Context context) {
+        if (isTvModeCache == null) {
+            isTvModeCache = TvDeviceUtils.isTv(context);
+        }
+        return isTvModeCache;
+    }
 
     public void setBackdropBlurManager(com.example.animelib.managers.PlayerBackdropBlurManager backdropBlurManager) {
         this.backdropBlurManager = backdropBlurManager;
@@ -227,6 +236,24 @@ public class HorizontalEpisodesAdapter extends RecyclerView.Adapter<HorizontalEp
         holder.itemView.setScaleX(1.0f);
         holder.itemView.setScaleY(1.0f);
         holder.itemView.setAlpha(1.0f);
+
+        if (isTvMode(context)) {
+            holder.itemView.setFocusable(true);
+            holder.itemView.setFocusableInTouchMode(false);
+            holder.itemView.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_episode_focus_stroke));
+            holder.itemView.setOnFocusChangeListener((v, hasFocus) -> {
+                float targetScale = hasFocus ? 1.08f : 1.0f;
+                v.animate().cancel();
+                v.animate()
+                        .scaleX(targetScale)
+                        .scaleY(targetScale)
+                        .setDuration(120L)
+                        .start();
+            });
+        } else {
+            holder.itemView.setForeground(null);
+            holder.itemView.setOnFocusChangeListener(null);
+        }
 
         // Set click listener
         holder.itemView.setOnClickListener(v -> {

@@ -92,6 +92,10 @@ public class CommentSettingsBottomSheet extends FlexibleBottomSheetDialog {
             cardDisableComments.setOnClickListener(v -> {
                 switchDisableComments.toggle();
             });
+            if (com.example.animelib.util.TvDeviceUtils.isTv(getContext())) {
+                switchDisableComments.setFocusable(false);
+                switchDisableComments.setClickable(false);
+            }
         }
 
         // Setup slider & labels view

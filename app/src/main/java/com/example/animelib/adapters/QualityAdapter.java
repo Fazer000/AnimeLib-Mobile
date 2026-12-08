@@ -42,6 +42,8 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.QualityV
     public QualityViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_quality_option, parent, false);
+        View focusTarget = view.findViewById(R.id.itemContainer);
+        com.example.animelib.util.TvFocusHelper.applyRectFocus(focusTarget != null ? focusTarget : view);
         return new QualityViewHolder(view);
     }
 

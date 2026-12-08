@@ -36,6 +36,7 @@ import com.example.animelib.ui.views.DraggableSidePanel;
 import com.example.animelib.ui.views.PlayPauseDrawable;
 import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.ItemAnimationUtils;
+import com.example.animelib.util.TvDeviceUtils;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 /**
@@ -248,7 +249,8 @@ public class PlayerControlsOverlayManager {
 
     public void updateControllerButtonsVisibility(boolean visible) {
         if (ui == null || context == null) return;
-        boolean isPortrait = context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        boolean isTv = TvDeviceUtils.isTv(context);
+        boolean isPortrait = !isTv && context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
         int visibility = visible ? View.VISIBLE : View.GONE;
 
         if (ui.settingsButton != null) ui.settingsButton.setVisibility(visibility);
@@ -261,8 +263,15 @@ public class PlayerControlsOverlayManager {
         }
 
         if (ui.menuToggleFullscreen != null) {
-            ui.menuToggleFullscreen.setVisibility(visibility);
-            ui.menuToggleFullscreen.setImageResource(isPortrait ? R.drawable.ic_player_ctrl_fullscreen : R.drawable.ic_player_ctrl_fullscreen_exit);
+            if (isTv) {
+                ui.menuToggleFullscreen.setVisibility(View.GONE);
+            } else {
+                ui.menuToggleFullscreen.setVisibility(visibility);
+                ui.menuToggleFullscreen.setImageResource(isPortrait ? R.drawable.ic_player_ctrl_fullscreen : R.drawable.ic_player_ctrl_fullscreen_exit);
+            }
+        }
+        if (ui.pipButton != null && isTv) {
+            ui.pipButton.setVisibility(View.GONE);
         }
 
         boolean commentsDisabled = callback != null && callback.isCommentsDisabledInPlayer();
@@ -964,7 +973,7 @@ public class PlayerControlsOverlayManager {
             playerView.setUseController(true);
         }
         if (pipButton != null) {
-            pipButton.setVisibility(View.VISIBLE);
+            pipButton.setVisibility((context != null && TvDeviceUtils.isTv(context)) ? View.GONE : View.VISIBLE);
         }
         if (episodesManager != null) {
             episodesManager.showAllEpisodesUI();

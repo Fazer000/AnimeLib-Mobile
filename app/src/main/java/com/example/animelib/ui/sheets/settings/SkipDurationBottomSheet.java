@@ -184,6 +184,10 @@ public class SkipDurationBottomSheet extends FlexibleBottomSheetDialog {
             if (rowOpeningDetection != null) {
                 rowOpeningDetection.setOnClickListener(v -> switchOpeningDetection.toggle());
             }
+            if (com.example.animelib.util.TvDeviceUtils.isTv(getContext())) {
+                switchOpeningDetection.setFocusable(false);
+                switchOpeningDetection.setClickable(false);
+            }
         }
 
         TextView btnMinus10 = view.findViewById(R.id.btnMinus10);

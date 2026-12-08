@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -26,13 +27,16 @@ import com.example.animelib.controllers.MainAuthController;
 import com.example.animelib.controllers.MainBannerController;
 import com.example.animelib.controllers.MainWebViewController;
 import com.example.animelib.controllers.AppSplashController;
+import com.example.animelib.controllers.TvWebViewCursorController;
 import com.example.animelib.data.DatabaseManager;
 import com.example.animelib.models.UpdateInfo;
 import com.example.animelib.ui.sheets.settings.ThemeSelectionBottomSheet;
+import com.example.animelib.ui.views.TvCursorOverlayView;
 import com.example.animelib.controllers.JSInjectionsHandler;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.ThemeUtils;
+import com.example.animelib.util.TvDeviceUtils;
 import com.example.animelib.util.UpdateManager;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.gson.Gson;
@@ -51,6 +55,8 @@ public class MainActivity extends AppCompatActivity {
     private FrameLayout spinnerBackground;
     private SwipeRefreshLayout swipeRefreshLayout;
     private FrameLayout fullscreenContainer;
+    private View webErrorLayout;
+    private TvWebViewCursorController tvCursorController;
 
     private long lastBackPressTime = 0;
     private boolean isHandlingHeaderBack = false;
@@ -157,6 +163,7 @@ public class MainActivity extends AppCompatActivity {
         spinnerBackground = findViewById(R.id.spinnerBackground);
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout);
         fullscreenContainer = findViewById(R.id.fullscreenContainer);
+        webErrorLayout = findViewById(R.id.webErrorLayout);
 
         webSplashController = new AppSplashController(INITIAL_WEB_SPLASH_TIMEOUT_MS);
         webSplashController.initViews(
@@ -263,10 +270,82 @@ public class MainActivity extends AppCompatActivity {
         authController.updateTokensOnStartup();
 
         setupRefreshLayout();
+        setupTvCursorIfNeeded();
         setupBackPressHandler();
 
         checkAndLoadUrl(savedInstanceState);
         checkForUpdatesOnStartup();
+    }
+
+    private void setupTvCursorIfNeeded() {
+        if (!TvDeviceUtils.isTv(this)) {
+            return;
+        }
+        TvCursorOverlayView tvCursorOverlay = findViewById(R.id.tvCursorOverlay);
+        View rootContainer = findViewById(R.id.mainRootContainer);
+        if (tvCursorOverlay == null || rootContainer == null || webView == null) {
+            return;
+        }
+        tvCursorController = new TvWebViewCursorController(
+                rootContainer,
+                webView,
+                tvCursorOverlay,
+                this::shouldInterceptWebViewDpad
+        );
+        getSupportFragmentManager().addOnBackStackChangedListener(() -> {
+            if (tvCursorController != null) {
+                tvCursorController.onHostUiStateChanged();
+            }
+        });
+    }
+
+    private boolean shouldInterceptWebViewDpad() {
+        if (isFinishing() || isDestroyed() || isUrlInputShowing || isInitialWebSplashActive()) {
+            return false;
+        }
+        if (webViewController != null && webViewController.isCustomViewShowing()) {
+            return false;
+        }
+        if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
+            return false;
+        }
+        if (webErrorLayout != null && webErrorLayout.getVisibility() == View.VISIBLE) {
+            return false;
+        }
+        if (spinnerBackground != null && spinnerBackground.getVisibility() == View.VISIBLE) {
+            return false;
+        }
+        if ((themeBottomSheet != null && themeBottomSheet.isShowing())
+                || (customSelectBottomSheet != null && customSelectBottomSheet.isShowing())
+                || (siteSelectionBottomSheet != null && siteSelectionBottomSheet.isShowing())
+                || (anixartImportBottomSheet != null && anixartImportBottomSheet.isShowing())) {
+            return false;
+        }
+        return webView != null && webView.getVisibility() == View.VISIBLE;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (tvCursorController != null && tvCursorController.dispatchKeyEvent(event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onPause() {
+        if (tvCursorController != null) {
+            tvCursorController.cancelActiveInput();
+        }
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && tvCursorController != null) {
+            tvCursorController.cancelActiveInput();
+        }
     }
 
     private void checkForUpdatesOnStartup() {
@@ -613,6 +692,10 @@ public class MainActivity extends AppCompatActivity {
     @SuppressLint("ClickableViewAccessibility")
     private void setupRefreshLayout() {
         if (swipeRefreshLayout != null) {
+            if (TvDeviceUtils.isTv(this)) {
+                swipeRefreshLayout.setEnabled(false);
+                return;
+            }
             swipeRefreshLayout.setOnRefreshListener(() -> webViewController.reloadWebView());
             swipeRefreshLayout.setOnChildScrollUpCallback((parent, child) ->
                     webView != null && (webView.getScrollY() > 0 || webView.canScrollVertically(-1)));
@@ -997,6 +1080,10 @@ public class MainActivity extends AppCompatActivity {
                 }
             } catch (Exception ignored) {}
             anixartImportBottomSheet = null;
+        }
+        if (tvCursorController != null) {
+            tvCursorController.destroy();
+            tvCursorController = null;
         }
         if (webSplashController != null) {
             webSplashController.dismissImmediately();

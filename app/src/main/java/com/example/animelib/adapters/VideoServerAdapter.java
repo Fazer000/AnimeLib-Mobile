@@ -49,6 +49,8 @@ public class VideoServerAdapter extends RecyclerView.Adapter<VideoServerAdapter.
     public ServerViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_video_server_option, parent, false);
+        View focusTarget = view.findViewById(R.id.itemContainer);
+        com.example.animelib.util.TvFocusHelper.applyRectFocus(focusTarget != null ? focusTarget : view);
         return new ServerViewHolder(view);
     }
 

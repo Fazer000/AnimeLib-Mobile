@@ -24,6 +24,8 @@ import com.example.animelib.adapters.PlayerOptionsAdapter;
 import com.example.animelib.adapters.PlayerTabsAdapter;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.models.EpisodeResponse;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
@@ -211,6 +213,11 @@ public class PlayersManager {
                         sidePanelActiveTab = (position == 1) ? "kodik" : "animelib";
                     }
                 });
+            }
+
+            if (TvDeviceUtils.isTv(context)) {
+                TvFocusHelper.applyFocusTree(slidingMenuPanel);
+                TvFocusHelper.applyTabLayoutFocus(tabLayout);
             }
         }
     }
@@ -914,6 +921,17 @@ public class PlayersManager {
             forceSelectTabAndPage(selectedIndex);
             sidePanelViewPager.post(() -> {
                 forceSelectTabAndPage(selectedIndex);
+                if (TvDeviceUtils.isTv(context) && isMenuVisible && slidingMenuPanel != null) {
+                    View focused = slidingMenuPanel.findFocus();
+                    if (focused == null || focused == closeMenuButton) {
+                        TvFocusHelper.requestInitialFocus(
+                                slidingMenuPanel,
+                                R.id.viewPager,
+                                R.id.tabLayout,
+                                R.id.closeMenuButton
+                        );
+                    }
+                }
             });
         }
     }
@@ -1174,6 +1192,18 @@ public class PlayersManager {
         forceSelectTabAndPage(selectedIndex);
         if (sidePanelViewPager != null) {
             sidePanelViewPager.setUserInputEnabled(true);
+        }
+        if (TvDeviceUtils.isTv(context) && slidingMenuPanel != null) {
+            slidingMenuPanel.post(() -> {
+                if (isMenuVisible && slidingMenuPanel != null) {
+                    TvFocusHelper.requestInitialFocus(
+                            slidingMenuPanel,
+                            R.id.viewPager,
+                            R.id.tabLayout,
+                            R.id.closeMenuButton
+                    );
+                }
+            });
         }
         if (visibilityCallback != null) {
             visibilityCallback.onPlayersVisibilityChanged(true);

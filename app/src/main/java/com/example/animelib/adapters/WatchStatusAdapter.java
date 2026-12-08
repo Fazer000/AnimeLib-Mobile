@@ -36,6 +36,8 @@ public class WatchStatusAdapter extends RecyclerView.Adapter<WatchStatusAdapter.
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_watch_status, parent, false);
+        View focusTarget = view.findViewById(R.id.itemContainer);
+        com.example.animelib.util.TvFocusHelper.applyRectFocus(focusTarget != null ? focusTarget : view);
         return new ViewHolder(view);
     }
 

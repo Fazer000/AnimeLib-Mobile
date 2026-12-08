@@ -37,6 +37,7 @@ import com.example.animelib.managers.TimecodeManager;
 import com.example.animelib.managers.VerticalGesturesManager;
 import com.example.animelib.services.DownloadService;
 import com.example.animelib.ui.views.RoundedCornerFrameLayout;
+import com.example.animelib.util.TvDeviceUtils;
 
 import java.lang.reflect.Field;
 
@@ -70,6 +71,7 @@ public class PlayerOrientationController {
     }
 
     private final Activity activity;
+    private final boolean isTvMode;
     private OrientationEventListener orientationEventListener;
     private int lastPhysicalOrientation = -1;
     private boolean manualOrientationOverride = false;
@@ -77,9 +79,14 @@ public class PlayerOrientationController {
 
     public PlayerOrientationController(Activity activity) {
         this.activity = activity;
+        this.isTvMode = TvDeviceUtils.isTv(activity);
     }
 
     public void init() {
+        if (isTvMode) {
+            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            return;
+        }
         orientationEventListener = new OrientationEventListener(activity, SensorManager.SENSOR_DELAY_NORMAL) {
             @Override
             public void onOrientationChanged(int orientation) {
@@ -110,6 +117,10 @@ public class PlayerOrientationController {
 
     public void setLocked(boolean locked) {
         this.isLocked = locked;
+        if (isTvMode) {
+            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            return;
+        }
         if (locked) {
             disable();
             int currentOrientation = activity.getResources().getConfiguration().orientation;
@@ -135,7 +146,7 @@ public class PlayerOrientationController {
     }
 
     public void toggleFullscreenOrientation() {
-        if (isLocked) return;
+        if (isTvMode || isLocked) return;
         boolean isPortrait = activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
         manualOrientationOverride = true;
         if (isPortrait) {
@@ -146,6 +157,7 @@ public class PlayerOrientationController {
     }
 
     public void onConfigurationChanged(Configuration newConfig) {
+        if (isTvMode) return;
         if (manualOrientationOverride && lastPhysicalOrientation == newConfig.orientation) {
             manualOrientationOverride = false;
             activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR);
@@ -154,7 +166,7 @@ public class PlayerOrientationController {
 
     public void setupFullscreen(@Nullable PlayerCommentsController commentsController) {
         if (activity == null) return;
-        boolean isPortrait = activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        boolean isPortrait = !isTvMode && activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
         setupFullscreen(commentsController, isPortrait);
     }
 
@@ -285,7 +297,7 @@ public class PlayerOrientationController {
                     ? overrideConfig.orientation
                     : activity.getResources().getConfiguration().orientation;
             boolean isInPip = com.example.animelib.ui.sheets.FlexibleBottomSheetDialog.isActivityInPip(activity);
-            boolean isPortrait = !isInPip && (orientation == Configuration.ORIENTATION_PORTRAIT);
+            boolean isPortrait = !isInPip && !isTvMode && (orientation == Configuration.ORIENTATION_PORTRAIT);
 
             PlayerCommentsController commentsCtrl = host.getCommentsController();
             setupFullscreen(commentsCtrl, isPortrait);
@@ -454,10 +466,10 @@ public class PlayerOrientationController {
             if (ui.settingsButton != null) ui.settingsButton.setVisibility(View.VISIBLE);
 
             if (ui.pipButton == null) ui.pipButton = controllerView.findViewById(R.id.pipButton);
-            if (ui.pipButton != null) ui.pipButton.setVisibility(View.VISIBLE);
+            if (ui.pipButton != null) ui.pipButton.setVisibility(isTvMode ? View.GONE : View.VISIBLE);
 
             if (ui.btnLockScreen == null) ui.btnLockScreen = controllerView.findViewById(R.id.btnLockScreen);
-            if (ui.btnLockScreen != null) ui.btnLockScreen.setVisibility(isPortrait ? View.GONE : View.VISIBLE);
+            if (ui.btnLockScreen != null) ui.btnLockScreen.setVisibility((isPortrait || isTvMode) ? View.GONE : View.VISIBLE);
             PlayerLockController lockCtrl = host.getLockController();
             if (lockCtrl != null) lockCtrl.updateVisibilityForOrientation(isPortrait);
 
@@ -549,19 +561,23 @@ public class PlayerOrientationController {
             }
 
             if (menuToggleFullscreenBtn != null) {
-                menuToggleFullscreenBtn.setVisibility(View.VISIBLE);
-                float d = activity.getResources().getDisplayMetrics().density;
-                int fsSize = Math.round((isPortrait ? 32f : 36f) * d);
-                int fsPad = Math.round((isPortrait ? 5f : 6f) * d);
-                menuToggleFullscreenBtn.setPadding(fsPad, fsPad, fsPad, fsPad);
-                ViewGroup.LayoutParams fsLp = menuToggleFullscreenBtn.getLayoutParams();
-                if (fsLp != null) {
-                    fsLp.width = fsSize;
-                    fsLp.height = fsSize;
-                    menuToggleFullscreenBtn.setLayoutParams(fsLp);
-                }
-                if (menuToggleFullscreenBtn instanceof ImageButton) {
-                    ((ImageButton) menuToggleFullscreenBtn).setImageResource(isPortrait ? R.drawable.ic_player_ctrl_fullscreen : R.drawable.ic_player_ctrl_fullscreen_exit);
+                if (isTvMode) {
+                    menuToggleFullscreenBtn.setVisibility(View.GONE);
+                } else {
+                    menuToggleFullscreenBtn.setVisibility(View.VISIBLE);
+                    float d = activity.getResources().getDisplayMetrics().density;
+                    int fsSize = Math.round((isPortrait ? 32f : 36f) * d);
+                    int fsPad = Math.round((isPortrait ? 5f : 6f) * d);
+                    menuToggleFullscreenBtn.setPadding(fsPad, fsPad, fsPad, fsPad);
+                    ViewGroup.LayoutParams fsLp = menuToggleFullscreenBtn.getLayoutParams();
+                    if (fsLp != null) {
+                        fsLp.width = fsSize;
+                        fsLp.height = fsSize;
+                        menuToggleFullscreenBtn.setLayoutParams(fsLp);
+                    }
+                    if (menuToggleFullscreenBtn instanceof ImageButton) {
+                        ((ImageButton) menuToggleFullscreenBtn).setImageResource(isPortrait ? R.drawable.ic_player_ctrl_fullscreen : R.drawable.ic_player_ctrl_fullscreen_exit);
+                    }
                 }
             }
 
