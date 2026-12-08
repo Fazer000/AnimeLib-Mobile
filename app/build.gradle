@@ -16,7 +16,7 @@ def appVersionName = isStable ? baseVersionName : "${baseVersionName}-beta"
 
 android {
     namespace 'com.example.animelib'
-    compileSdk 35
+    compileSdk 37
 
     buildFeatures {
         buildConfig true
@@ -24,10 +24,16 @@ android {
 
     signingConfigs {
         debug {
-            storeFile file("${rootDir}/debug.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
+//            storeFile file("${rootDir}/debug.keystore")
+//            storePassword "android"
+//            keyAlias "androiddebugkey"
+//            keyPassword "android"
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
         }
         release {
             if (keystorePropertiesFile.exists()) {
@@ -66,8 +72,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
     }
-    lintOptions {
-        abortOnError false
+    lint {
+        abortOnError = false
     }
 }
 
