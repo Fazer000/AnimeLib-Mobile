@@ -44,7 +44,14 @@ public class TvWebViewCursorController {
     private static final float TAP_NUDGE_DP = 5.5f;
     private static final float EDGE_SCROLL_MARGIN_DP = 48f;
     private static final float EDGE_SCROLL_SPEED_DP_PER_SEC = 760f;
+    private static final float TAP_HORIZONTAL_SCROLL_DP = 36f;
     private static final long JS_SCROLL_THROTTLE_MS = 32L;
+    private static final long JS_CAROUSEL_SWIPE_THROTTLE_MS = 280L;
+
+    private static final int HSCROLL_KIND_NONE = 0;
+    private static final int HSCROLL_KIND_OVERFLOW = 1;
+    private static final int HSCROLL_KIND_SWIPER = 2;
+    private static final int HSCROLL_KIND_TRANSFORM = 3;
 
     // Параметры умного замедления и прицеливания
     private static final long PROBE_THROTTLE_MS = 48L;
@@ -72,6 +79,7 @@ public class TvWebViewCursorController {
     private final float tapNudgePx;
     private final float edgeMarginPx;
     private final float edgeScrollSpeedPxPerSec;
+    private final float tapHorizontalScrollPx;
     private final float compactTargetMaxWPx;
     private final float compactTargetMaxHPx;
     private final float maxPerpAlignStepPx;
@@ -105,6 +113,24 @@ public class TvWebViewCursorController {
     private float smoothedSpeedMultiplier = 1.0f;
     private boolean isProbeInFlight = false;
     private long lastProbeUptimeMs = 0L;
+
+    // Состояние горизонтального скролл-контейнера под курсором
+    private int hScrollKind = HSCROLL_KIND_NONE;
+    private float hScrollNormLeft = 0f;
+    private float hScrollNormTop = 0f;
+    private float hScrollNormRight = 0f;
+    private float hScrollNormBottom = 0f;
+    private boolean hCanScrollLeft = false;
+    private boolean hCanScrollRight = false;
+
+    private int pendingJsScrollDx = 0;
+    private int pendingJsScrollDy = 0;
+    private long lastCarouselSwipeUptimeMs = 0L;
+    private boolean isSyntheticSwipeRunning = false;
+    private long syntheticSwipeDownTimeMs = 0L;
+    private float syntheticSwipeLastX = 0f;
+    private float syntheticSwipeLastY = 0f;
+    private int syntheticSwipeGeneration = 0;
 
     private final Runnable frameRunnable = new Runnable() {
         @Override
@@ -163,6 +189,7 @@ public class TvWebViewCursorController {
         this.tapNudgePx = TAP_NUDGE_DP * density;
         this.edgeMarginPx = EDGE_SCROLL_MARGIN_DP * density;
         this.edgeScrollSpeedPxPerSec = EDGE_SCROLL_SPEED_DP_PER_SEC * density;
+        this.tapHorizontalScrollPx = TAP_HORIZONTAL_SCROLL_DP * density;
         this.compactTargetMaxWPx = COMPACT_TARGET_MAX_W_DP * density;
         this.compactTargetMaxHPx = COMPACT_TARGET_MAX_H_DP * density;
         this.maxPerpAlignStepPx = MAX_PERP_ALIGN_STEP_DP * density;
@@ -233,8 +260,9 @@ public class TvWebViewCursorController {
                 int deltaY = Math.round(webView.getHeight() * 0.55f) * direction;
                 ensureCursorInitialized();
                 overlayView.wakeUp();
-                scrollWebViewBy(0, deltaY);
+                scrollWebViewBy(0, deltaY, false, true);
                 clearTargetState();
+                clearHorizontalScrollState();
                 probeElementUnderCursor(true);
             }
             return true;
@@ -387,6 +415,7 @@ public class TvWebViewCursorController {
 
         if (action == KeyEvent.ACTION_DOWN) {
             if (repeatCount == 0 && !isSelectKeyDown) {
+                cancelSyntheticSwipe();
                 isSelectKeyDown = true;
                 selectDownTimeMs = SystemClock.uptimeMillis();
                 overlayView.setPressedState(true);
@@ -443,6 +472,8 @@ public class TvWebViewCursorController {
         loopRunning = false;
         overlayView.removeCallbacks(frameRunnable);
         overlayView.setScrollingEdge(false, 0, 0);
+        pendingJsScrollDx = 0;
+        pendingJsScrollDy = 0;
         if (isCursorActiveNow()) {
             probeElementUnderCursor(true);
         }
@@ -498,8 +529,42 @@ public class TvWebViewCursorController {
         float normX = Math.max(0f, Math.min(1f, (nextX + overlayLoc[0] - webLoc[0]) / webW));
         float normY = Math.max(0f, Math.min(1f, (nextY + overlayLoc[1] - webLoc[1]) / webH));
 
+        // Проверка горизонтального скролл-контейнера под курсором при нажатии влево/вправо
+        boolean insideHScrollY = hScrollKind != HSCROLL_KIND_NONE
+                && normY >= hScrollNormTop - 0.004f
+                && normY <= hScrollNormBottom + 0.004f;
+
+        int hContainerScrollDx = 0;
+        if (!isSelectKeyDown && insideHScrollY && dirX != 0 && dirY == 0) {
+            float webOriginX = webLoc[0] - overlayLoc[0];
+            float hLeftPx = Math.max(minX, webOriginX + hScrollNormLeft * webW);
+            float hRightPx = Math.min(maxX, webOriginX + hScrollNormRight * webW);
+            float hWidthPx = hRightPx - hLeftPx;
+
+            if (hWidthPx > 16f) {
+                float hEdgeMarginPx = Math.min(edgeMarginPx, hWidthPx * 0.28f);
+                float hStepPx = isTapNudge
+                        ? Math.max(tapHorizontalScrollPx, edgeScrollSpeedPxPerSec * dtSec)
+                        : Math.max(4f, edgeScrollSpeedPxPerSec * dtSec);
+                if (dirX > 0 && hCanScrollRight && currentX <= hRightPx + 2f && nextX >= hRightPx - hEdgeMarginPx) {
+                    float clampX = Math.max(currentX, hRightPx - hEdgeMarginPx);
+                    nextX = Math.min(nextX, Math.min(hRightPx - 2f, clampX));
+                    nextX = Math.max(minX, Math.min(maxX, nextX));
+                    normX = Math.max(0f, Math.min(1f, (nextX + overlayLoc[0] - webLoc[0]) / webW));
+                    hContainerScrollDx = Math.round(hStepPx);
+                } else if (dirX < 0 && hCanScrollLeft && currentX >= hLeftPx - 2f && nextX <= hLeftPx + hEdgeMarginPx) {
+                    float clampX = Math.min(currentX, hLeftPx + hEdgeMarginPx);
+                    nextX = Math.max(nextX, Math.max(hLeftPx + 2f, clampX));
+                    nextX = Math.max(minX, Math.min(maxX, nextX));
+                    normX = Math.max(0f, Math.min(1f, (nextX + overlayLoc[0] - webLoc[0]) / webW));
+                    hContainerScrollDx = -Math.round(hStepPx);
+                }
+            }
+        }
+
         // Мягкое перпендикулярное доведение к центру компактных кнопок/инпутов
         if (!isSelectKeyDown
+                && hContainerScrollDx == 0
                 && hasTargetNormRect
                 && (currentTargetType == TargetType.INTERACTIVE || currentTargetType == TargetType.INPUT)
                 && ((dirX != 0 && dirY == 0) || (dirY != 0 && dirX == 0))) {
@@ -540,6 +605,16 @@ public class TvWebViewCursorController {
             clearTargetState();
         }
 
+        boolean exitedHScrollRect = hScrollKind != HSCROLL_KIND_NONE && (
+                normX < hScrollNormLeft - 0.004f
+                        || normX > hScrollNormRight + 0.004f
+                        || normY < hScrollNormTop - 0.004f
+                        || normY > hScrollNormBottom + 0.004f
+        );
+        if (exitedHScrollRect) {
+            clearHorizontalScrollState();
+        }
+
         // Если зажата кнопка OK — двигаем палец (drag/свайп)
         if (isSelectKeyDown) {
             dispatchTouchToWebView(MotionEvent.ACTION_MOVE, selectDownTimeMs, SystemClock.uptimeMillis());
@@ -547,10 +622,10 @@ public class TvWebViewCursorController {
             return;
         }
 
-        probeElementUnderCursor(exitedCachedRect);
+        probeElementUnderCursor(exitedCachedRect || exitedHScrollRect);
 
-        // Edge-скролл при приближении к краям WebView
-        int scrollDx = 0;
+        // Edge-скролл при приближении к краям WebView или горизонтального скролл-контейнера
+        int scrollDx = hContainerScrollDx;
         int scrollDy = 0;
 
         float edgeScrollPx = Math.max(4f, edgeScrollSpeedPxPerSec * dtSec);
@@ -560,10 +635,12 @@ public class TvWebViewCursorController {
             scrollDy = -Math.round(edgeScrollPx);
         }
 
-        if (dirX > 0 && nextX >= maxX - edgeMarginPx * 0.5f) {
-            scrollDx = Math.round(edgeScrollPx);
-        } else if (dirX < 0 && nextX <= minX + edgeMarginPx * 0.5f) {
-            scrollDx = -Math.round(edgeScrollPx);
+        if (scrollDx == 0) {
+            if (dirX > 0 && nextX >= maxX - edgeMarginPx * 0.5f) {
+                scrollDx = Math.round(edgeScrollPx);
+            } else if (dirX < 0 && nextX <= minX + edgeMarginPx * 0.5f) {
+                scrollDx = -Math.round(edgeScrollPx);
+            }
         }
 
         boolean scrollingEdge = (scrollDx != 0 || scrollDy != 0);
@@ -571,13 +648,23 @@ public class TvWebViewCursorController {
         int edgeDirY = Integer.compare(scrollDy, 0);
         overlayView.setScrollingEdge(scrollingEdge, edgeDirX, edgeDirY);
         if (scrollingEdge) {
-            scrollWebViewBy(scrollDx, scrollDy);
             hasTargetNormRect = false;
+            if (scrollDy != 0) {
+                clearHorizontalScrollState();
+            }
+            if (hContainerScrollDx != 0 && hScrollKind == HSCROLL_KIND_SWIPER) {
+                scrollSwiperContainer(hContainerScrollDx > 0 ? 1 : -1, isTapNudge);
+            } else if (hContainerScrollDx != 0 && hScrollKind == HSCROLL_KIND_TRANSFORM) {
+                performHorizontalCarouselSwipe(hContainerScrollDx > 0 ? 1 : -1, nextY, isTapNudge);
+            } else {
+                boolean preferInnerHorizontal = hContainerScrollDx != 0 && hScrollKind == HSCROLL_KIND_OVERFLOW;
+                scrollWebViewBy(scrollDx, scrollDy, preferInnerHorizontal, isTapNudge);
+            }
         }
     }
 
     private void probeElementUnderCursor(boolean force) {
-        if (isDestroyed || !isCursorActiveNow() || webView.getWidth() <= 0 || webView.getHeight() <= 0) {
+        if (isDestroyed || isSyntheticSwipeRunning || !isCursorActiveNow() || webView.getWidth() <= 0 || webView.getHeight() <= 0) {
             return;
         }
         if (!overlayView.isCursorInitialized()) {
@@ -588,6 +675,7 @@ public class TvWebViewCursorController {
             int[] screenPt = getCursorScreenPoint();
             if (overlayClickDelegate.hasClickableOverlayAtScreenPoint(screenPt[0], screenPt[1])) {
                 hasTargetNormRect = false;
+                clearHorizontalScrollState();
                 updateTargetType(TargetType.INTERACTIVE, false);
                 return;
             }
@@ -644,10 +732,67 @@ public class TvWebViewCursorController {
                         + "}"
                         + "cur=cur.parentElement;depth++;"
                         + "}"
-                        + "if(!hit||kind==='N')return 'N';"
+                        + "var res='N';"
+                        + "if(hit&&kind!=='N'){"
                         + "var r=hit.getBoundingClientRect();"
-                        + "if(!r||r.width<=0||r.height<=0)return kind;"
-                        + "return kind+'|'+(r.left/vw).toFixed(4)+'|'+(r.top/vh).toFixed(4)+'|'+(r.right/vw).toFixed(4)+'|'+(r.bottom/vh).toFixed(4);"
+                        + "res=(r&&r.width>0&&r.height>0)"
+                        + "?(kind+'|'+(r.left/vw).toFixed(4)+'|'+(r.top/vh).toFixed(4)+'|'+(r.right/vw).toFixed(4)+'|'+(r.bottom/vh).toFixed(4))"
+                        + ":kind;"
+                        + "}"
+                        + "var hEl=null,hKind=0,hFlags=0;"
+                        + "var sc=el,scDepth=0;"
+                        + "while(sc&&sc!==document.documentElement&&sc!==document.body&&scDepth<16){"
+                        + "var st=window.getComputedStyle(sc);"
+                        + "if(st){"
+                        + "var ox=st.overflowX;"
+                        + "if((ox==='auto'||ox==='scroll'||ox==='overlay')&&sc.clientWidth>=20&&sc.scrollWidth>sc.clientWidth+2){"
+                        + "var hr=sc.getBoundingClientRect();"
+                        + "if(hr&&hr.width>=20&&hr.height>=12){"
+                        + "var maxSl=Math.max(0,sc.scrollWidth-sc.clientWidth);"
+                        + "var sl=sc.scrollLeft;"
+                        + "var isRtl=(st.direction==='rtl');"
+                        + "var canL=isRtl?(sl>-maxSl+1):(sl>1);"
+                        + "var canR=isRtl?(sl<-1):((maxSl-sl)>1);"
+                        + "if(canL||canR){hKind=1;hEl=sc;hFlags=(canL?1:0)|(canR?2:0);break;}"
+                        + "}"
+                        + "}"
+                        + "if(sc.swiper&&typeof sc.swiper.slideNext==='function'){"
+                        + "var shr=sc.getBoundingClientRect();"
+                        + "if(shr&&shr.width>=20&&shr.height>=12){"
+                        + "var sCanL=!sc.swiper.isBeginning,sCanR=!sc.swiper.isEnd;"
+                        + "if(sCanL||sCanR){hKind=2;hEl=sc;hFlags=(sCanL?1:0)|(sCanR?2:0);break;}"
+                        + "}"
+                        + "}"
+                        + "if((ox==='hidden'||ox==='clip')&&sc.matches&&sc.matches('.embla,.splide,.keen-slider,.slick-slider,.owl-carousel,[data-carousel],[class*=\"carousel\"]')){"
+                        + "var thr=sc.getBoundingClientRect();"
+                        + "var track=sc.firstElementChild;"
+                        + "if(thr&&thr.width>=20&&thr.height>=12&&track&&track.scrollWidth>sc.clientWidth+2){"
+                        + "var tSt=window.getComputedStyle(track);"
+                        + "var tx=0;"
+                        + "if(tSt&&tSt.transform&&tSt.transform!=='none'){"
+                        + "var m=tSt.transform.match(/matrix\\([^,]+,[^,]+,[^,]+,[^,]+,([^,]+),/);"
+                        + "if(m)tx=parseFloat(m[1])||0;"
+                        + "else{var m3=tSt.transform.match(/matrix3d\\((?:[^,]+,){12}([^,]+),/);if(m3)tx=parseFloat(m3[1])||0;}"
+                        + "}"
+                        + "var tCanL=tx<-1;"
+                        + "var tCanR=(track.scrollWidth+tx-sc.clientWidth)>2;"
+                        + "if(tCanL||tCanR){hKind=3;hEl=sc;hFlags=(tCanL?1:0)|(tCanR?2:0);break;}"
+                        + "}"
+                        + "}"
+                        + "}"
+                        + "sc=sc.parentElement;scDepth++;"
+                        + "}"
+                        + "if(hEl&&hFlags>0){"
+                        + "var hRect=hEl.getBoundingClientRect();"
+                        + "var hl=Math.max(0,Math.min(1,hRect.left/vw));"
+                        + "var ht=Math.max(0,Math.min(1,hRect.top/vh));"
+                        + "var hrr=Math.max(0,Math.min(1,hRect.right/vw));"
+                        + "var hb=Math.max(0,Math.min(1,hRect.bottom/vh));"
+                        + "if(hrr>hl+0.01&&hb>ht+0.01){"
+                        + "res+='~'+hKind+'|'+hl.toFixed(4)+'|'+ht.toFixed(4)+'|'+hrr.toFixed(4)+'|'+hb.toFixed(4)+'|'+hFlags;"
+                        + "}"
+                        + "}"
+                        + "return res;"
                         + "}catch(_e){return 'N';}"
                         + "})(%.4f,%.4f);",
                 normX, normY
@@ -669,58 +814,100 @@ public class TvWebViewCursorController {
     private void applyProbeResult(String rawValue) {
         if (rawValue == null || rawValue.isEmpty() || "null".equals(rawValue)) {
             clearTargetState();
+            clearHorizontalScrollState();
             return;
         }
         String decoded = rawValue.trim();
         if (decoded.startsWith("\"") && decoded.endsWith("\"") && decoded.length() >= 2) {
             decoded = decoded.substring(1, decoded.length() - 1);
         }
-        if (decoded.isEmpty() || decoded.charAt(0) == 'N') {
+        if (decoded.isEmpty()) {
             clearTargetState();
+            clearHorizontalScrollState();
             return;
         }
 
-        char kind = decoded.charAt(0);
-        TargetType newType;
-        if (kind == 'T') {
-            newType = TargetType.INPUT;
-        } else if (kind == 'I') {
-            newType = TargetType.INTERACTIVE;
-        } else if (kind == 'M') {
-            newType = TargetType.MEDIA;
+        String[] sections = decoded.split("~", 2);
+        String targetSection = sections[0];
+
+        if (targetSection.isEmpty() || targetSection.charAt(0) == 'N') {
+            clearTargetState();
         } else {
-            clearTargetState();
-            return;
+            char kind = targetSection.charAt(0);
+            TargetType newType;
+            if (kind == 'T') {
+                newType = TargetType.INPUT;
+            } else if (kind == 'I') {
+                newType = TargetType.INTERACTIVE;
+            } else if (kind == 'M') {
+                newType = TargetType.MEDIA;
+            } else {
+                newType = TargetType.NONE;
+            }
+
+            if (newType == TargetType.NONE) {
+                clearTargetState();
+            } else {
+                boolean rectChanged = false;
+                String[] parts = targetSection.split("\\|");
+                if (parts.length == 5) {
+                    try {
+                        float l = Float.parseFloat(parts[1]);
+                        float t = Float.parseFloat(parts[2]);
+                        float r = Float.parseFloat(parts[3]);
+                        float b = Float.parseFloat(parts[4]);
+                        float oldCenterX = (targetNormLeft + targetNormRight) * 0.5f;
+                        float oldCenterY = (targetNormTop + targetNormBottom) * 0.5f;
+                        float newCenterX = (l + r) * 0.5f;
+                        float newCenterY = (t + b) * 0.5f;
+                        rectChanged = !hasTargetNormRect
+                                || Math.abs(newCenterX - oldCenterX) > 0.012f
+                                || Math.abs(newCenterY - oldCenterY) > 0.012f;
+                        targetNormLeft = l;
+                        targetNormTop = t;
+                        targetNormRight = r;
+                        targetNormBottom = b;
+                        hasTargetNormRect = true;
+                    } catch (NumberFormatException ignored) {
+                        hasTargetNormRect = false;
+                    }
+                } else {
+                    hasTargetNormRect = false;
+                }
+                updateTargetType(newType, rectChanged);
+            }
         }
 
-        boolean rectChanged = false;
-        String[] parts = decoded.split("\\|");
-        if (parts.length == 5) {
-            try {
-                float l = Float.parseFloat(parts[1]);
-                float t = Float.parseFloat(parts[2]);
-                float r = Float.parseFloat(parts[3]);
-                float b = Float.parseFloat(parts[4]);
-                float oldCenterX = (targetNormLeft + targetNormRight) * 0.5f;
-                float oldCenterY = (targetNormTop + targetNormBottom) * 0.5f;
-                float newCenterX = (l + r) * 0.5f;
-                float newCenterY = (t + b) * 0.5f;
-                rectChanged = !hasTargetNormRect
-                        || Math.abs(newCenterX - oldCenterX) > 0.012f
-                        || Math.abs(newCenterY - oldCenterY) > 0.012f;
-                targetNormLeft = l;
-                targetNormTop = t;
-                targetNormRight = r;
-                targetNormBottom = b;
-                hasTargetNormRect = true;
-            } catch (NumberFormatException ignored) {
-                hasTargetNormRect = false;
+        if (sections.length == 2 && !sections[1].isEmpty()) {
+            String[] hParts = sections[1].split("\\|");
+            if (hParts.length == 6) {
+                try {
+                    int kind = Integer.parseInt(hParts[0]);
+                    float hl = Float.parseFloat(hParts[1]);
+                    float ht = Float.parseFloat(hParts[2]);
+                    float hr = Float.parseFloat(hParts[3]);
+                    float hb = Float.parseFloat(hParts[4]);
+                    int flags = Integer.parseInt(hParts[5]);
+                    if (kind > HSCROLL_KIND_NONE && flags > 0 && hr > hl && hb > ht) {
+                        hScrollKind = kind;
+                        hScrollNormLeft = hl;
+                        hScrollNormTop = ht;
+                        hScrollNormRight = hr;
+                        hScrollNormBottom = hb;
+                        hCanScrollLeft = (flags & 1) != 0;
+                        hCanScrollRight = (flags & 2) != 0;
+                    } else {
+                        clearHorizontalScrollState();
+                    }
+                } catch (NumberFormatException ignored) {
+                    clearHorizontalScrollState();
+                }
+            } else {
+                clearHorizontalScrollState();
             }
         } else {
-            hasTargetNormRect = false;
+            clearHorizontalScrollState();
         }
-
-        updateTargetType(newType, rectChanged);
     }
 
     private void updateTargetType(@NonNull TargetType newType, boolean rectChanged) {
@@ -736,7 +923,13 @@ public class TvWebViewCursorController {
         updateTargetType(TargetType.NONE, false);
     }
 
-    private void scrollWebViewBy(int dx, int dy) {
+    private void clearHorizontalScrollState() {
+        hScrollKind = HSCROLL_KIND_NONE;
+        hCanScrollLeft = false;
+        hCanScrollRight = false;
+    }
+
+    private void scrollWebViewBy(int dx, int dy, boolean preferInnerHorizontal, boolean bypassThrottle) {
         if (dx == 0 && dy == 0) {
             return;
         }
@@ -748,7 +941,7 @@ public class TvWebViewCursorController {
         }
 
         boolean handledHorizontally = false;
-        if (dx != 0 && webView.canScrollHorizontally(dx > 0 ? 1 : -1)) {
+        if (dx != 0 && !preferInnerHorizontal && webView.canScrollHorizontally(dx > 0 ? 1 : -1)) {
             webView.scrollBy(dx, 0);
             handledHorizontally = true;
         }
@@ -759,12 +952,133 @@ public class TvWebViewCursorController {
             return;
         }
 
+        if ((pendingJsScrollDx > 0 && remDx < 0) || (pendingJsScrollDx < 0 && remDx > 0)) {
+            pendingJsScrollDx = 0;
+        }
+        if ((pendingJsScrollDy > 0 && remDy < 0) || (pendingJsScrollDy < 0 && remDy > 0)) {
+            pendingJsScrollDy = 0;
+        }
+
         // Фоллбек для внутренних SPA-контейнеров (горизонтальные карусели, модалки, drawer)
         long now = SystemClock.uptimeMillis();
-        if (now - lastJsScrollUptimeMs < JS_SCROLL_THROTTLE_MS) {
+        if (!bypassThrottle && (now - lastJsScrollUptimeMs < JS_SCROLL_THROTTLE_MS)) {
+            pendingJsScrollDx += remDx;
+            pendingJsScrollDy += remDy;
             return;
         }
+
+        int dispatchDx = remDx + pendingJsScrollDx;
+        int dispatchDy = remDy + pendingJsScrollDy;
+        pendingJsScrollDx = 0;
+        pendingJsScrollDy = 0;
         lastJsScrollUptimeMs = now;
+
+        int webW = Math.max(1, webView.getWidth());
+        int webH = Math.max(1, webView.getHeight());
+        float normX = clamp(toWebViewLocalX(overlayView.getCursorX()) / webW, 0f, 1f);
+        float normY = clamp(toWebViewLocalY(overlayView.getCursorY()) / webH, 0f, 1f);
+        int allowWinH = preferInnerHorizontal ? 0 : 1;
+
+        String js = String.format(
+                Locale.US,
+                "(function(nx,ny,dx,dy,ww,allowWinH){"
+                        + "try{"
+                        + "var vw=window.innerWidth||document.documentElement.clientWidth||1;"
+                        + "var vh=window.innerHeight||document.documentElement.clientHeight||1;"
+                        + "var k=vw/Math.max(1,ww);"
+                        + "var cdx=dx*k,cdy=dy*k;"
+                        + "var el=document.elementFromPoint(nx*vw,ny*vh);"
+                        + "var hRes='';"
+                        + "var depth=0;"
+                        + "while(el&&el!==document.documentElement&&depth<18){"
+                        + "var st=window.getComputedStyle(el);"
+                        + "if(st){"
+                        + "if(cdy!==0&&(st.overflowY==='auto'||st.overflowY==='scroll'||st.overflowY==='overlay')&&el.scrollHeight>el.clientHeight+2){"
+                        + "var pt=el.scrollTop;el.scrollTop+=cdy;"
+                        + "if(el.scrollTop!==pt){cdy=0;if(cdx===0)return hRes||'S';}"
+                        + "}"
+                        + "if(cdx!==0&&(st.overflowX==='auto'||st.overflowX==='scroll'||st.overflowX==='overlay')&&el.scrollWidth>el.clientWidth+2){"
+                        + "var hadSnap=st.scrollSnapType&&st.scrollSnapType!=='none';"
+                        + "var hadSmooth=st.scrollBehavior==='smooth';"
+                        + "if(hadSnap||hadSmooth){"
+                        + "if(el._tvScrollTimer){clearTimeout(el._tvScrollTimer);}"
+                        + "else{if(hadSnap)el._tvOrigSnap=el.style.scrollSnapType;if(hadSmooth)el._tvOrigSmooth=el.style.scrollBehavior;}"
+                        + "if(hadSnap)el.style.scrollSnapType='none';"
+                        + "if(hadSmooth)el.style.scrollBehavior='auto';"
+                        + "(function(t,rs,rm){t._tvScrollTimer=setTimeout(function(){t._tvScrollTimer=null;if(rs)t.style.scrollSnapType=t._tvOrigSnap||'';if(rm)t.style.scrollBehavior=t._tvOrigSmooth||'';},240);})(el,hadSnap,hadSmooth);"
+                        + "}"
+                        + "var pl=el.scrollLeft;el.scrollLeft+=cdx;"
+                        + "if(Math.abs(el.scrollLeft-pl)>0.2){"
+                        + "var maxSl=Math.max(0,el.scrollWidth-el.clientWidth);"
+                        + "var sl=el.scrollLeft;"
+                        + "var isRtl=(st.direction==='rtl');"
+                        + "var canL=isRtl?(sl>-maxSl+1):(sl>1);"
+                        + "var canR=isRtl?(sl<-1):((maxSl-sl)>1);"
+                        + "hRes='H'+((canL?1:0)|(canR?2:0));"
+                        + "cdx=0;if(cdy===0)return hRes;"
+                        + "}"
+                        + "}"
+                        + "}"
+                        + "el=el.parentElement;depth++;"
+                        + "}"
+                        + "if(cdy!==0||(cdx!==0&&allowWinH)){window.scrollBy(allowWinH?cdx:0,cdy);}"
+                        + "return hRes||(cdx!==0?'NONE':'S');"
+                        + "}catch(_e){return '';}"
+                        + "})(%.4f,%.4f,%d,%d,%d,%d);",
+                normX, normY, dispatchDx, dispatchDy, webW, allowWinH
+        );
+
+        try {
+            final int attemptedDx = dispatchDx;
+            webView.evaluateJavascript(js, value -> {
+                if (isDestroyed || !isCursorActiveNow() || attemptedDx == 0) {
+                    return;
+                }
+                applyHorizontalScrollStepResult(value, attemptedDx);
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void applyHorizontalScrollStepResult(String rawValue, int attemptedDirOrDx) {
+        if (rawValue == null || rawValue.isEmpty() || "null".equals(rawValue)) {
+            return;
+        }
+        String decoded = rawValue.trim();
+        if (decoded.startsWith("\"") && decoded.endsWith("\"") && decoded.length() >= 2) {
+            decoded = decoded.substring(1, decoded.length() - 1);
+        }
+        if (decoded.startsWith("H") && decoded.length() >= 2) {
+            int flags = decoded.charAt(1) - '0';
+            if (flags >= 0 && flags <= 3) {
+                hCanScrollLeft = (flags & 1) != 0;
+                hCanScrollRight = (flags & 2) != 0;
+            }
+            if (decoded.endsWith("!")) {
+                if (attemptedDirOrDx > 0) {
+                    hCanScrollRight = false;
+                } else if (attemptedDirOrDx < 0) {
+                    hCanScrollLeft = false;
+                }
+            }
+        } else if ("NONE".equals(decoded)) {
+            if (attemptedDirOrDx > 0) {
+                hCanScrollRight = false;
+            } else if (attemptedDirOrDx < 0) {
+                hCanScrollLeft = false;
+            }
+        }
+    }
+
+    private void scrollSwiperContainer(int dir, boolean bypassThrottle) {
+        if (dir == 0 || isDestroyed || !isCursorActiveNow()) {
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (!bypassThrottle && (now - lastCarouselSwipeUptimeMs < JS_CAROUSEL_SWIPE_THROTTLE_MS)) {
+            return;
+        }
+        lastCarouselSwipeUptimeMs = now;
 
         int webW = Math.max(1, webView.getWidth());
         int webH = Math.max(1, webView.getHeight());
@@ -773,32 +1087,105 @@ public class TvWebViewCursorController {
 
         String js = String.format(
                 Locale.US,
-                "(function(nx,ny,dx,dy,ww){"
+                "(function(nx,ny,dir){"
                         + "try{"
                         + "var vw=window.innerWidth||document.documentElement.clientWidth||1;"
                         + "var vh=window.innerHeight||document.documentElement.clientHeight||1;"
-                        + "var k=vw/Math.max(1,ww);"
-                        + "var cdx=dx*k,cdy=dy*k;"
                         + "var el=document.elementFromPoint(nx*vw,ny*vh);"
-                        + "while(el&&el!==document.documentElement){"
-                        + "var st=window.getComputedStyle(el);"
-                        + "if(cdy!==0&&(st.overflowY==='auto'||st.overflowY==='scroll'||st.overflowY==='overlay')&&el.scrollHeight>el.clientHeight+2){"
-                        + "var pt=el.scrollTop;el.scrollTop+=cdy;if(el.scrollTop!==pt)return;"
+                        + "var depth=0;"
+                        + "while(el&&el!==document.documentElement&&el!==document.body&&depth<16){"
+                        + "if(el.swiper&&typeof el.swiper.slideNext==='function'){"
+                        + "var moved=dir>0?el.swiper.slideNext():el.swiper.slidePrev();"
+                        + "var flags=(!el.swiper.isBeginning?1:0)|(!el.swiper.isEnd?2:0);"
+                        + "return 'H'+flags+(moved===false?'!':'');"
                         + "}"
-                        + "if(cdx!==0&&(st.overflowX==='auto'||st.overflowX==='scroll'||st.overflowX==='overlay')&&el.scrollWidth>el.clientWidth+2){"
-                        + "var pl=el.scrollLeft;el.scrollLeft+=cdx;if(el.scrollLeft!==pl)return;"
+                        + "el=el.parentElement;depth++;"
                         + "}"
-                        + "el=el.parentElement;"
-                        + "}"
-                        + "if(cdy!==0||cdx!==0){window.scrollBy(cdx,cdy);}"
-                        + "}catch(_e){}"
-                        + "})(%.4f,%.4f,%d,%d,%d);",
-                normX, normY, remDx, remDy, webW
+                        + "return 'NONE';"
+                        + "}catch(_e){return 'NONE';}"
+                        + "})(%.4f,%.4f,%d);",
+                normX, normY, dir
         );
 
         try {
-            webView.evaluateJavascript(js, null);
+            webView.evaluateJavascript(js, value -> {
+                if (isDestroyed || !isCursorActiveNow()) {
+                    return;
+                }
+                applyHorizontalScrollStepResult(value, dir);
+            });
         } catch (Exception ignored) {
+        }
+    }
+
+    private void performHorizontalCarouselSwipe(int dir, float overlayY, boolean bypassThrottle) {
+        if (dir == 0 || isDestroyed || isSyntheticSwipeRunning || !isCursorActiveNow()) {
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (!bypassThrottle && (now - lastCarouselSwipeUptimeMs < JS_CAROUSEL_SWIPE_THROTTLE_MS)) {
+            return;
+        }
+        lastCarouselSwipeUptimeMs = now;
+
+        float webW = Math.max(1f, webView.getWidth());
+        float hLeftLocal = clamp(hScrollNormLeft * webW, 0f, webW - 1f);
+        float hRightLocal = clamp(hScrollNormRight * webW, 0f, webW - 1f);
+        float hWidthLocal = hRightLocal - hLeftLocal;
+        if (hWidthLocal < 40f) {
+            return;
+        }
+
+        float centerLocal = (hLeftLocal + hRightLocal) * 0.5f;
+        float halfDist = Math.min(tapHorizontalScrollPx * 1.4f, Math.max(20f, hWidthLocal * 0.25f));
+        final float startX = clamp(centerLocal + dir * halfDist, hLeftLocal + 4f, hRightLocal - 4f);
+        final float endX = clamp(centerLocal - dir * halfDist, hLeftLocal + 4f, hRightLocal - 4f);
+        final float y = toWebViewLocalY(overlayY);
+        if (Math.abs(endX - startX) < 16f) {
+            return;
+        }
+
+        isSyntheticSwipeRunning = true;
+        final int gen = ++syntheticSwipeGeneration;
+        final long downTime = now;
+        syntheticSwipeDownTimeMs = downTime;
+        syntheticSwipeLastX = startX;
+        syntheticSwipeLastY = y;
+
+        dispatchRawTouchToWebView(MotionEvent.ACTION_DOWN, downTime, downTime, startX, y);
+
+        final int steps = 4;
+        final long stepDelayMs = 12L;
+        for (int i = 1; i <= steps; i++) {
+            final float fraction = i / (float) steps;
+            final float stepX = startX + (endX - startX) * fraction;
+            final boolean isLast = (i == steps);
+            uiHandler.postDelayed(() -> {
+                if (isDestroyed || gen != syntheticSwipeGeneration || !isCursorActiveNow()) {
+                    return;
+                }
+                long eventTime = SystemClock.uptimeMillis();
+                syntheticSwipeLastX = stepX;
+                dispatchRawTouchToWebView(MotionEvent.ACTION_MOVE, downTime, eventTime, stepX, y);
+                if (isLast) {
+                    dispatchRawTouchToWebView(MotionEvent.ACTION_UP, downTime, eventTime + 2L, stepX, y);
+                    isSyntheticSwipeRunning = false;
+                    uiHandler.postDelayed(() -> {
+                        if (!isDestroyed && gen == syntheticSwipeGeneration && isCursorActiveNow()) {
+                            probeElementUnderCursor(true);
+                        }
+                    }, 80L);
+                }
+            }, i * stepDelayMs);
+        }
+    }
+
+    private void cancelSyntheticSwipe() {
+        syntheticSwipeGeneration++;
+        if (isSyntheticSwipeRunning) {
+            long now = SystemClock.uptimeMillis();
+            dispatchRawTouchToWebView(MotionEvent.ACTION_CANCEL, syntheticSwipeDownTimeMs, now, syntheticSwipeLastX, syntheticSwipeLastY);
+            isSyntheticSwipeRunning = false;
         }
     }
 
@@ -827,7 +1214,10 @@ public class TvWebViewCursorController {
     private void dispatchTouchToWebView(int action, long downTime, long eventTime) {
         float x = toWebViewLocalX(overlayView.getCursorX());
         float y = toWebViewLocalY(overlayView.getCursorY());
+        dispatchRawTouchToWebView(action, downTime, eventTime, x, y);
+    }
 
+    private void dispatchRawTouchToWebView(int action, long downTime, long eventTime, float x, float y) {
         MotionEvent event = null;
         try {
             event = MotionEvent.obtain(downTime, eventTime, action, x, y, 0);
@@ -863,6 +1253,7 @@ public class TvWebViewCursorController {
         if (!cursorEnabled) {
             cancelActiveInput();
             clearTargetState();
+            clearHorizontalScrollState();
             overlayView.setCursorEnabled(false);
             CustomToast.showInfo(rootView.getContext(), "Режим курсора выключен (MENU — включить)");
         } else {
@@ -880,6 +1271,7 @@ public class TvWebViewCursorController {
         leftHeld = false;
         rightHeld = false;
         stopMoveLoop();
+        cancelSyntheticSwipe();
 
         if (isSelectKeyDown) {
             if (!isOverlayClickDown) {
@@ -896,6 +1288,7 @@ public class TvWebViewCursorController {
         if (!isCursorActiveNow()) {
             cancelActiveInput();
             clearTargetState();
+            clearHorizontalScrollState();
             overlayView.hideImmediately();
         }
     }
