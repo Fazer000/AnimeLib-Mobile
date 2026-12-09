@@ -10,7 +10,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -22,6 +26,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.widget.NestedScrollView;
 
 import com.example.animelib.models.UpdateInfo;
 import com.example.animelib.services.AppUpdateDownloadService;
@@ -371,6 +376,8 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
         if (!TvDeviceUtils.isTv(this)) {
             return;
         }
+        applyTvCompactLayout();
+
         TvFocusHelper.applyCircleFocus(btnBack);
         TvFocusHelper.applyRectFocus(betaUpdatesCard);
         if (switchBetaUpdates != null) {
@@ -384,6 +391,11 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
         TvFocusHelper.applyRectFocus(btnCancelDownload);
         TvFocusHelper.applyRectFocus(btnOpenGithub);
 
+        if (btnBack != null && betaUpdatesCard != null) {
+            btnBack.setNextFocusDownId(R.id.betaUpdatesCard);
+            betaUpdatesCard.setNextFocusUpId(R.id.btnBack);
+        }
+
         if (betaUpdatesCard != null) {
             betaUpdatesCard.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
@@ -394,6 +406,113 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
                 }
             });
         }
+    }
+
+    private void applyTvCompactLayout() {
+        NestedScrollView updateScrollView = findViewById(R.id.updateScrollView);
+        if (updateScrollView != null) {
+            updateScrollView.setFocusable(false);
+            updateScrollView.setFocusableInTouchMode(false);
+            updateScrollView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        }
+
+        LinearLayout contentContainer = findViewById(R.id.updateContentContainer);
+        if (contentContainer != null) {
+            contentContainer.setFocusable(false);
+            contentContainer.setFocusableInTouchMode(false);
+            int screenWidth = getResources().getDisplayMetrics().widthPixels;
+            int maxWidthPx = Math.min(Math.round(screenWidth * 0.56f), dpToPx(540));
+            ViewGroup.LayoutParams lp = contentContainer.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
+                flp.width = maxWidthPx;
+                flp.gravity = Gravity.CENTER_HORIZONTAL;
+                contentContainer.setLayoutParams(flp);
+            } else if (lp != null) {
+                lp.width = maxWidthPx;
+                contentContainer.setLayoutParams(lp);
+            }
+            contentContainer.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(14));
+        }
+
+        View headerCard = findViewById(R.id.updateHeaderCard);
+        if (headerCard != null) {
+            int p = dpToPx(12);
+            headerCard.setPadding(p, p, p, p);
+        }
+
+        ImageView ivUpdateLogo = findViewById(R.id.ivUpdateLogo);
+        if (ivUpdateLogo != null && ivUpdateLogo.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) ivUpdateLogo.getLayoutParams();
+            lp.width = dpToPx(36);
+            lp.height = dpToPx(36);
+            lp.bottomMargin = dpToPx(6);
+            ivUpdateLogo.setLayoutParams(lp);
+        }
+
+        if (tvVersionTitle != null) {
+            tvVersionTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        }
+        if (tvCurrentVsNew != null) {
+            tvCurrentVsNew.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        }
+        if (tvReleaseDate != null) {
+            tvReleaseDate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        }
+
+        TextView tvChangelogLabel = findViewById(R.id.tvChangelogLabel);
+        if (tvChangelogLabel != null) {
+            tvChangelogLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            if (tvChangelogLabel.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) tvChangelogLabel.getLayoutParams();
+                lp.topMargin = dpToPx(12);
+                lp.bottomMargin = dpToPx(6);
+                tvChangelogLabel.setLayoutParams(lp);
+            }
+        }
+
+        if (changelogContainer != null) {
+            int p = dpToPx(12);
+            changelogContainer.setPadding(p, p, p, p);
+            changelogContainer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        }
+
+        View groupBeta = findViewById(R.id.groupBetaAndRollback);
+        if (groupBeta != null && groupBeta.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) groupBeta.getLayoutParams();
+            lp.topMargin = dpToPx(10);
+            groupBeta.setLayoutParams(lp);
+        }
+
+        if (betaUpdatesCard != null) {
+            betaUpdatesCard.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+        }
+        if (layoutRollbackSection != null) {
+            layoutRollbackSection.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+        }
+
+        View bottomSpacer = findViewById(R.id.updateBottomSpacer);
+        if (bottomSpacer != null) {
+            bottomSpacer.setMinimumHeight(dpToPx(8));
+        }
+
+        setButtonTvHeightAndTopMargin(btnDownload, dpToPx(44), dpToPx(10));
+        setButtonTvHeightAndTopMargin(btnCancelDownload, dpToPx(44), dpToPx(10));
+        setButtonTvHeightAndTopMargin(btnOpenGithub, dpToPx(40), dpToPx(6));
+        setButtonTvHeightAndTopMargin(btnReinstallBeta, dpToPx(40), dpToPx(8));
+        setButtonTvHeightAndTopMargin(btnRollbackToStable, dpToPx(40), dpToPx(6));
+    }
+
+    private void setButtonTvHeightAndTopMargin(@Nullable View button, int heightPx, int topMarginPx) {
+        if (button == null || !(button.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) button.getLayoutParams();
+        lp.height = heightPx;
+        lp.topMargin = topMarginPx;
+        button.setLayoutParams(lp);
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
     @SuppressLint("SetTextI18n")

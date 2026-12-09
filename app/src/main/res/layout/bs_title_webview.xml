@@ -12,6 +12,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_bottom_sheet_header"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:paddingHorizontal="12dp"
         android:paddingTop="8dp"
         android:paddingBottom="4dp">
@@ -28,6 +30,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="end|center_vertical"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:orientation="horizontal">
 
             <ImageView
@@ -40,7 +44,8 @@
                 app:tint="@color/ds_text_primary"
                 android:contentDescription="Refresh"
                 android:clickable="true"
-                android:focusable="true" />
+                android:focusable="true"
+                android:nextFocusRight="@+id/btnCloseWeb" />
 
             <ImageView
                 android:id="@+id/btnCloseWeb"
@@ -52,7 +57,8 @@
                 app:tint="@color/ds_text_primary"
                 android:contentDescription="Close"
                 android:clickable="true"
-                android:focusable="true" />
+                android:focusable="true"
+                android:nextFocusLeft="@+id/btnRefreshWeb" />
         </LinearLayout>
     </FrameLayout>
 

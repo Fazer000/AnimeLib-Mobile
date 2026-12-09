@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.animelib.R;
@@ -44,6 +45,7 @@ public class PlayerTabsAdapter extends RecyclerView.Adapter<PlayerTabsAdapter.Pl
 
     // Список активных вкладок (только с озвучками)
     private List<String> activeTabs;
+    private String activePlayerType = "animelib";
     private final java.util.Map<String, PlayerTabViewHolder> boundHolders = new java.util.HashMap<>();
 
     public PlayerTabsAdapter(List<EpisodeResponse.PlayerData> animelibPlayers,
@@ -207,6 +209,7 @@ public class PlayerTabsAdapter extends RecyclerView.Adapter<PlayerTabsAdapter.Pl
             Log.d(TAG, "Setting up Kodik tab with " + (kodikPlayers != null ? kodikPlayers.size() : "null") + " players");
             setupPlayerTab(holder, kodikPlayers, "kodik");
         }
+        applyActiveTabFocusability();
     }
 
     @Override
@@ -374,7 +377,101 @@ public class PlayerTabsAdapter extends RecyclerView.Adapter<PlayerTabsAdapter.Pl
                     holder.playersRecyclerView.setAdapter(adapter);
                 }
             }
+            applyActiveTabFocusability();
         }
+    }
+
+    public void setActivePlayerType(@Nullable String playerType) {
+        this.activePlayerType = "kodik".equalsIgnoreCase(playerType)
+                ? "kodik"
+                : "animelib";
+        applyActiveTabFocusability();
+    }
+
+    private void applyActiveTabFocusability() {
+        for (java.util.Map.Entry<String, PlayerTabViewHolder> entry : boundHolders.entrySet()) {
+            PlayerTabViewHolder holder = entry.getValue();
+            if (holder != null && holder.playersRecyclerView != null
+                    && TvDeviceUtils.isTv(holder.playersRecyclerView.getContext())) {
+                boolean isActive = activePlayerType.equalsIgnoreCase(entry.getKey());
+                holder.playersRecyclerView.setFocusable(false);
+                holder.playersRecyclerView.setDescendantFocusability(
+                        isActive ? ViewGroup.FOCUS_AFTER_DESCENDANTS : ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+                if (!isActive) {
+                    holder.playersRecyclerView.clearFocus();
+                }
+            }
+        }
+    }
+
+    public boolean focusActiveTabList(@Nullable EpisodeResponse.PlayerData preferredPlayer) {
+        return focusActiveTabListInternal(preferredPlayer, 0);
+    }
+
+    private boolean focusActiveTabListInternal(@Nullable EpisodeResponse.PlayerData preferredPlayer, int attempt) {
+        PlayerTabViewHolder holder = boundHolders.get(activePlayerType);
+        if (holder == null || holder.playersRecyclerView == null) {
+            return false;
+        }
+        RecyclerView rv = holder.playersRecyclerView;
+        if (rv.getVisibility() != View.VISIBLE || !TvDeviceUtils.isTv(rv.getContext())) {
+            return false;
+        }
+        RecyclerView.Adapter<?> adapter = rv.getAdapter();
+        if (adapter == null || adapter.getItemCount() == 0) {
+            return false;
+        }
+        rv.setFocusable(false);
+        rv.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+
+        if (rv.getChildCount() > 0) {
+            return focusBestChildInRecyclerView(rv, preferredPlayer);
+        }
+
+        if (attempt < 3) {
+            rv.post(() -> focusActiveTabListInternal(preferredPlayer, attempt + 1));
+            return true;
+        }
+        return false;
+    }
+
+    private boolean focusBestChildInRecyclerView(@NonNull RecyclerView rv,
+                                                 @Nullable EpisodeResponse.PlayerData preferredPlayer) {
+        if (rv.getChildCount() <= 0) {
+            return false;
+        }
+        if (preferredPlayer != null && rv.getAdapter() instanceof PlayerOptionsAdapter) {
+            PlayerOptionsAdapter optionsAdapter = (PlayerOptionsAdapter) rv.getAdapter();
+            int targetPos = optionsAdapter.findPlayerPosition(preferredPlayer);
+            if (targetPos >= 0) {
+                RecyclerView.ViewHolder vh = rv.findViewHolderForAdapterPosition(targetPos);
+                if (vh != null && vh.itemView.isFocusable() && vh.itemView.requestFocus()) {
+                    return true;
+                }
+                rv.scrollToPosition(targetPos);
+                rv.post(() -> {
+                    RecyclerView.ViewHolder deferredVh = rv.findViewHolderForAdapterPosition(targetPos);
+                    if (deferredVh != null && deferredVh.itemView.isFocusable()) {
+                        deferredVh.itemView.requestFocus();
+                    } else if (rv.getChildCount() > 0) {
+                        for (int i = 0; i < rv.getChildCount(); i++) {
+                            View child = rv.getChildAt(i);
+                            if (child != null && child.getVisibility() == View.VISIBLE && child.isFocusable() && child.requestFocus()) {
+                                break;
+                            }
+                        }
+                    }
+                });
+                return true;
+            }
+        }
+        for (int i = 0; i < rv.getChildCount(); i++) {
+            View child = rv.getChildAt(i);
+            if (child != null && child.getVisibility() == View.VISIBLE && child.isFocusable() && child.requestFocus()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void syncVisualSelectionAcrossTabs(EpisodeResponse.PlayerData selected,
@@ -407,6 +504,7 @@ public class PlayerTabsAdapter extends RecyclerView.Adapter<PlayerTabsAdapter.Pl
             if (playersRecyclerView != null && TvDeviceUtils.isTv(itemView.getContext())) {
                 playersRecyclerView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
                 playersRecyclerView.setFocusable(false);
+                playersRecyclerView.setClipChildren(false);
             }
         }
     }

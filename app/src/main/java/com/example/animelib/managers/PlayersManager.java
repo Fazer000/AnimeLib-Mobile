@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -211,13 +212,26 @@ public class PlayersManager {
                     public void onPageSelected(int position) {
                         super.onPageSelected(position);
                         sidePanelActiveTab = (position == 1) ? "kodik" : "animelib";
+                        if (sidePanelTabsAdapter != null) {
+                            sidePanelTabsAdapter.setActivePlayerType(sidePanelActiveTab);
+                        }
                     }
                 });
             }
 
             if (TvDeviceUtils.isTv(context)) {
+                if (sidePanelViewPager != null) {
+                    View vpChild = sidePanelViewPager.getChildAt(0);
+                    if (vpChild instanceof RecyclerView) {
+                        vpChild.setFocusable(false);
+                        ((RecyclerView) vpChild).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                    }
+                }
                 TvFocusHelper.applyFocusTree(slidingMenuPanel);
                 TvFocusHelper.applyTabLayoutFocus(tabLayout);
+                if (etSearch != null && etSearch.getParent() instanceof View) {
+                    TvFocusHelper.applyInputContainerFocus(etSearch, (View) etSearch.getParent());
+                }
             }
         }
     }
@@ -878,11 +892,18 @@ public class PlayersManager {
     private void forceSelectTabAndPage(int index) {
         if (sidePanelViewPager == null) return;
 
+        if (sidePanelTabsAdapter != null) {
+            sidePanelTabsAdapter.setActivePlayerType(index == 1 ? "kodik" : "animelib");
+        }
         sidePanelViewPager.setCurrentItem(index, false);
 
         View child = sidePanelViewPager.getChildAt(0);
         if (child instanceof androidx.recyclerview.widget.RecyclerView) {
             androidx.recyclerview.widget.RecyclerView rv = (androidx.recyclerview.widget.RecyclerView) child;
+            if (TvDeviceUtils.isTv(context)) {
+                rv.setFocusable(false);
+                rv.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            }
             androidx.recyclerview.widget.RecyclerView.LayoutManager lm = rv.getLayoutManager();
             if (lm instanceof androidx.recyclerview.widget.LinearLayoutManager) {
                 ((androidx.recyclerview.widget.LinearLayoutManager) lm).scrollToPositionWithOffset(index, 0);
@@ -911,6 +932,7 @@ public class PlayersManager {
         }
 
         if (sidePanelTabsAdapter != null) {
+            sidePanelTabsAdapter.setActivePlayerType(sidePanelActiveTab);
             sidePanelTabsAdapter.updateData(animelibPlayers, kodikPlayers, currentPlayerData,
                     resolveCurrentEpisode(), resolveValidDownloadedEpisodes());
         }
@@ -923,17 +945,51 @@ public class PlayersManager {
                 forceSelectTabAndPage(selectedIndex);
                 if (TvDeviceUtils.isTv(context) && isMenuVisible && slidingMenuPanel != null) {
                     View focused = slidingMenuPanel.findFocus();
-                    if (focused == null || focused == closeMenuButton) {
-                        TvFocusHelper.requestInitialFocus(
-                                slidingMenuPanel,
-                                R.id.viewPager,
-                                R.id.tabLayout,
-                                R.id.closeMenuButton
-                        );
+                    View vpChild = sidePanelViewPager.getChildAt(0);
+                    if (focused == null || focused == closeMenuButton
+                            || focused == sidePanelViewPager || focused == vpChild) {
+                        requestTvPanelFocus();
                     }
                 }
             });
         }
+    }
+
+    public boolean focusActiveTabVoiceoverList() {
+        if (context == null || !TvDeviceUtils.isTv(context) || !isMenuVisible) {
+            return false;
+        }
+        if (menuLoadingOverlay != null && menuLoadingOverlay.getVisibility() == View.VISIBLE) {
+            return false;
+        }
+        if (sidePanelTabsAdapter != null) {
+            sidePanelTabsAdapter.setActivePlayerType(sidePanelActiveTab);
+            return sidePanelTabsAdapter.focusActiveTabList(currentPlayerData);
+        }
+        return false;
+    }
+
+    public void requestTvPanelFocus() {
+        if (context == null || !TvDeviceUtils.isTv(context) || !isMenuVisible || slidingMenuPanel == null) {
+            return;
+        }
+        if (menuLoadingOverlay != null && menuLoadingOverlay.getVisibility() == View.VISIBLE) {
+            TvFocusHelper.requestInitialFocus(slidingMenuPanel, R.id.tabLayout, R.id.closeMenuButton);
+            return;
+        }
+        if (focusActiveTabVoiceoverList()) {
+            return;
+        }
+        View btnClear = slidingMenuPanel.findViewById(R.id.btnClearVoiceoversSearch);
+        if (btnClear != null && btnClear.getVisibility() == View.VISIBLE && btnClear.requestFocus()) {
+            return;
+        }
+        TvFocusHelper.requestInitialFocus(
+                slidingMenuPanel,
+                R.id.btnSortVoiceovers,
+                R.id.tabLayout,
+                R.id.closeMenuButton
+        );
     }
 
     private List<EpisodeResponse.PlayerData> getCurrentListForSidePanelTab() {
@@ -1117,6 +1173,19 @@ public class PlayersManager {
         if (voiceoverBottomSheet != null && voiceoverBottomSheet.isShowing()) {
             voiceoverBottomSheet.setLoading(false);
         }
+        if (TvDeviceUtils.isTv(context) && isMenuVisible && slidingMenuPanel != null) {
+            slidingMenuPanel.post(() -> {
+                if (isMenuVisible && slidingMenuPanel != null) {
+                    View focused = slidingMenuPanel.findFocus();
+                    View vpChild = sidePanelViewPager != null ? sidePanelViewPager.getChildAt(0) : null;
+                    if (focused == null || focused == closeMenuButton
+                            || focused == sidePanelViewPager || focused == vpChild
+                            || (tabLayout != null && TvFocusHelper.isDescendantOrSelf(focused, tabLayout))) {
+                        requestTvPanelFocus();
+                    }
+                }
+            });
+        }
     }
     
     /**
@@ -1196,12 +1265,7 @@ public class PlayersManager {
         if (TvDeviceUtils.isTv(context) && slidingMenuPanel != null) {
             slidingMenuPanel.post(() -> {
                 if (isMenuVisible && slidingMenuPanel != null) {
-                    TvFocusHelper.requestInitialFocus(
-                            slidingMenuPanel,
-                            R.id.viewPager,
-                            R.id.tabLayout,
-                            R.id.closeMenuButton
-                    );
+                    requestTvPanelFocus();
                 }
             });
         }

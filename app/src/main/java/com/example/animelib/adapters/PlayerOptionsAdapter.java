@@ -159,6 +159,18 @@ public class PlayerOptionsAdapter extends RecyclerView.Adapter<PlayerOptionsAdap
         return isMatchingPlayer(item, target);
     }
 
+    public int findPlayerPosition(@Nullable EpisodeResponse.PlayerData target) {
+        if (players == null || target == null) {
+            return -1;
+        }
+        for (int i = 0; i < players.size(); i++) {
+            if (isSelectedPlayerItem(players.get(i), target)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     private static boolean containsPlayerWithId(@Nullable List<EpisodeResponse.PlayerData> list, int playerId) {
         if (list == null || playerId <= 0) {
             return false;

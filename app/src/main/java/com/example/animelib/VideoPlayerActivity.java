@@ -2746,6 +2746,11 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
 
             @Override
+            public PlayersManager getPlayersManager() {
+                return playersManager;
+            }
+
+            @Override
             public PlayerRelatedTitlesController getRelatedTitlesController() {
                 return playerRelatedTitlesController;
             }

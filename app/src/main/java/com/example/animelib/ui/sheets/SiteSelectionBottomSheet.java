@@ -43,6 +43,7 @@ public class SiteSelectionBottomSheet extends FlexibleBottomSheetDialog {
     private View linkCisUnselected;
     private View linkOtherSelectedPill;
     private View linkOtherUnselected;
+    private RecyclerView siteRecyclerView;
 
     public SiteSelectionBottomSheet(@NonNull Context context,
                                    List<SiteOption> sites,
@@ -71,17 +72,17 @@ public class SiteSelectionBottomSheet extends FlexibleBottomSheetDialog {
 
         FlexibleBottomSheetUtils.setupFlexibleStyle(this);
 
-        RecyclerView recyclerView = view.findViewById(R.id.siteRecyclerView);
-        if (recyclerView != null) {
-            recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
-            recyclerView.setNestedScrollingEnabled(false);
+        siteRecyclerView = view.findViewById(R.id.siteRecyclerView);
+        if (siteRecyclerView != null) {
+            siteRecyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
+            siteRecyclerView.setNestedScrollingEnabled(false);
             SiteSelectionAdapter adapter = new SiteSelectionAdapter(sites, site -> {
                 dismiss();
                 if (listener != null) {
                     listener.onSiteSelected(site);
                 }
             });
-            recyclerView.setAdapter(adapter);
+            siteRecyclerView.setAdapter(adapter);
         }
 
         setupAnimeLibLinkSection(view);
@@ -90,6 +91,32 @@ public class SiteSelectionBottomSheet extends FlexibleBottomSheetDialog {
         setCanceledOnTouchOutside(true);
 
         triggerVibration();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (com.example.animelib.util.TvDeviceUtils.isTv(getContext()) && siteRecyclerView != null) {
+            siteRecyclerView.post(() -> focusFirstSiteItem(0));
+        }
+    }
+
+    private void focusFirstSiteItem(int attempt) {
+        if (!isShowing() || siteRecyclerView == null) return;
+        if (siteRecyclerView.getChildCount() == 0) {
+            if (siteRecyclerView.getAdapter() != null
+                    && siteRecyclerView.getAdapter().getItemCount() > 0
+                    && attempt < 4) {
+                siteRecyclerView.post(() -> focusFirstSiteItem(attempt + 1));
+            }
+            return;
+        }
+        View firstChild = siteRecyclerView.getChildAt(0);
+        if (firstChild != null) {
+            View focusTarget = firstChild.findViewById(R.id.itemContainer);
+            if (focusTarget == null) focusTarget = firstChild;
+            focusTarget.requestFocus();
+        }
     }
 
     private void setupAnimeLibLinkSection(@NonNull View view) {

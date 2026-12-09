@@ -78,9 +78,18 @@ public class SiteSelectionAdapter extends RecyclerView.Adapter<SiteSelectionAdap
             });
         };
 
-        holder.itemView.setOnClickListener(clickListener);
         if (holder.itemContainer != null) {
             holder.itemContainer.setOnClickListener(clickListener);
+            if (com.example.animelib.util.TvDeviceUtils.isTv(holder.itemView.getContext())) {
+                holder.itemView.setOnClickListener(null);
+                holder.itemView.setClickable(false);
+                holder.itemView.setFocusable(false);
+                holder.itemView.setFocusableInTouchMode(false);
+            } else {
+                holder.itemView.setOnClickListener(clickListener);
+            }
+        } else {
+            holder.itemView.setOnClickListener(clickListener);
         }
     }
 

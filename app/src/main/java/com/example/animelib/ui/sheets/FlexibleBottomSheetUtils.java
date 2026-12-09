@@ -114,7 +114,11 @@ public class FlexibleBottomSheetUtils {
                 lp.leftMargin = marginHorizontal;
                 lp.rightMargin = marginHorizontal;
             } else {
-                int maxAllowedWidth = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 418, metrics);
+                boolean isWideTvWebSheet = (dialog instanceof TitleWebViewBottomSheet) && TvDeviceUtils.isTv(context);
+                int maxAllowedWidth = isWideTvWebSheet
+                        ? Math.min(Math.round(screenWidth * 0.76f),
+                                (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 880, metrics))
+                        : (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 418, metrics);
                 int availableWidth = screenWidth - (marginHorizontal * 2);
                 if (availableWidth > maxAllowedWidth) {
                     lp.width = maxAllowedWidth;
@@ -208,12 +212,16 @@ public class FlexibleBottomSheetUtils {
         }
 
         if (TvDeviceUtils.isTv(context)) {
-            TvFocusHelper.applyFocusTree(bottomSheet);
-            bottomSheet.post(() -> {
-                if (dialog.isShowing() && bottomSheet.isAttachedToWindow() && bottomSheet.findFocus() == null) {
-                    TvFocusHelper.requestInitialFocus(bottomSheet);
-                }
-            });
+            if (dialog instanceof TitleWebViewBottomSheet) {
+                ((TitleWebViewBottomSheet) dialog).onTvSheetLaidOut();
+            } else {
+                TvFocusHelper.applyFocusTree(bottomSheet);
+                bottomSheet.post(() -> {
+                    if (dialog.isShowing() && bottomSheet.isAttachedToWindow() && bottomSheet.findFocus() == null) {
+                        TvFocusHelper.requestInitialFocus(bottomSheet);
+                    }
+                });
+            }
         }
     }
 }

@@ -56,6 +56,7 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
     private JSInjectionsHandler jsInjectionsHandler;
     private TvCursorOverlayView tvCursorOverlayView;
     private TvWebViewCursorController tvCursorController;
+    private boolean hasInitializedTvCursor = false;
     private boolean isNavigatingToPlayer = false;
     private boolean isCheckingHeaderBack = false;
     private boolean bypassHeaderBackCheck = false;
@@ -151,8 +152,9 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
 
         FrameLayout webViewContainer = view.findViewById(R.id.webViewContainer);
         if (webViewContainer != null) {
+            boolean isTv = TvDeviceUtils.isTv(getContext());
             int screenHeight = getContext().getResources().getDisplayMetrics().heightPixels;
-            int targetHeight = (int) (screenHeight * 0.70f);
+            int targetHeight = (int) (screenHeight * (isTv ? 0.76f : 0.70f));
             ViewGroup.LayoutParams lp = webViewContainer.getLayoutParams();
             if (lp != null) {
                 lp.height = targetHeight;
@@ -174,6 +176,14 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
         TvFocusHelper.applyCircleFocus(btnRefreshWeb);
         TvFocusHelper.applyCircleFocus(btnCloseWeb);
         TvFocusHelper.applyRectFocus(btnRetryWeb);
+        if (btnRefreshWeb != null) {
+            btnRefreshWeb.setNextFocusRightId(R.id.btnCloseWeb);
+            btnRefreshWeb.setNextFocusDownId(View.NO_ID);
+        }
+        if (btnCloseWeb != null) {
+            btnCloseWeb.setNextFocusLeftId(R.id.btnRefreshWeb);
+            btnCloseWeb.setNextFocusDownId(View.NO_ID);
+        }
 
         tvCursorOverlayView = new TvCursorOverlayView(getContext());
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
@@ -193,6 +203,44 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                         && (layoutWebError == null || layoutWebError.getVisibility() != View.VISIBLE)
                         && !isHeaderControlFocused()
         );
+
+        returnCursorFocusToWebView();
+    }
+
+    void onTvSheetLaidOut() {
+        if (!TvDeviceUtils.isTv(getContext()) || tvCursorController == null || !isShowing()) {
+            return;
+        }
+        if (layoutWebError != null && layoutWebError.getVisibility() == View.VISIBLE) {
+            return;
+        }
+        View anchor = tvCursorOverlayView != null ? tvCursorOverlayView : webViewTitle;
+        if (anchor != null) {
+            anchor.post(() -> {
+                if (!isShowing() || tvCursorController == null) {
+                    return;
+                }
+                if (layoutWebError != null && layoutWebError.getVisibility() == View.VISIBLE) {
+                    return;
+                }
+                if (!hasInitializedTvCursor || isHeaderControlFocused()) {
+                    hasInitializedTvCursor = true;
+                    returnCursorFocusToWebView();
+                }
+            });
+        }
+    }
+
+    private void returnCursorFocusToWebView() {
+        if (btnRefreshWeb != null) btnRefreshWeb.clearFocus();
+        if (btnCloseWeb != null) btnCloseWeb.clearFocus();
+        if (btnRetryWeb != null) btnRetryWeb.clearFocus();
+        if (webViewTitle != null) {
+            webViewTitle.requestFocus();
+        }
+        if (tvCursorController != null) {
+            tvCursorController.showInitialCursor();
+        }
     }
 
     private boolean isHeaderControlFocused() {
@@ -201,15 +249,63 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!TvDeviceUtils.isTv(getContext())) {
+            return;
+        }
+        if (!hasFocus) {
+            if (tvCursorController != null) {
+                tvCursorController.cancelActiveInput();
+            }
+        } else if (!hasInitializedTvCursor
+                && (layoutWebError == null || layoutWebError.getVisibility() != View.VISIBLE)) {
+            hasInitializedTvCursor = true;
+            returnCursorFocusToWebView();
+        }
+    }
+
+    @Override
     public boolean dispatchKeyEvent(@NonNull android.view.KeyEvent event) {
-        if (tvCursorController != null) {
-            if (isHeaderControlFocused()
-                    && event.getAction() == android.view.KeyEvent.ACTION_DOWN
-                    && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (btnRefreshWeb != null) btnRefreshWeb.clearFocus();
-                if (btnCloseWeb != null) btnCloseWeb.clearFocus();
+        if (tvCursorController != null && TvDeviceUtils.isTv(getContext())) {
+            int keyCode = event.getKeyCode();
+            int action = event.getAction();
+
+            if (isHeaderControlFocused()) {
+                if (action == android.view.KeyEvent.ACTION_DOWN
+                        && keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                    returnCursorFocusToWebView();
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+
+            if (layoutWebError != null && layoutWebError.getVisibility() == View.VISIBLE) {
+                if (action == android.view.KeyEvent.ACTION_DOWN
+                        && keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
+                        && btnRetryWeb != null && btnRetryWeb.hasFocus()
+                        && btnRefreshWeb != null) {
+                    btnRefreshWeb.requestFocus();
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+
+            if (action == android.view.KeyEvent.ACTION_DOWN
+                    && keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
+                    && event.getRepeatCount() == 0
+                    && tvCursorOverlayView != null
+                    && tvCursorOverlayView.isCursorInitialized()
+                    && tvCursorOverlayView.getCursorY() <= 4f * getContext().getResources().getDisplayMetrics().density
+                    && webViewTitle != null
+                    && !webViewTitle.canScrollVertically(-1)
+                    && btnRefreshWeb != null) {
+                tvCursorController.cancelActiveInput();
+                tvCursorOverlayView.hideImmediately();
+                btnRefreshWeb.requestFocus();
                 return true;
             }
+
             if (tvCursorController.dispatchKeyEvent(event)) {
                 return true;
             }
@@ -223,6 +319,9 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
             behavior.setFitToContents(true);
             behavior.setSkipCollapsed(true);
             behavior.setHideable(true);
+            if (TvDeviceUtils.isTv(getContext())) {
+                behavior.setDraggable(false);
+            }
             int screenHeight = getContext().getResources().getDisplayMetrics().heightPixels;
             behavior.setPeekHeight(screenHeight * 2);
             behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
@@ -253,6 +352,9 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                         Log.e(TAG, "Error reloading webView: " + e.getMessage());
                     }
                 }
+                if (TvDeviceUtils.isTv(getContext())) {
+                    returnCursorFocusToWebView();
+                }
             });
         }
 
@@ -267,6 +369,9 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                     } catch (Exception e) {
                         Log.e(TAG, "Error retrying webView: " + e.getMessage());
                     }
+                }
+                if (TvDeviceUtils.isTv(getContext())) {
+                    returnCursorFocusToWebView();
                 }
             });
         }
@@ -330,6 +435,14 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
 
             WebViewHelper.configureCommonSettings(webViewTitle, WebViewHelper.MOBILE_USER_AGENT);
             webViewTitle.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+            if (TvDeviceUtils.isTv(getContext())) {
+                webViewTitle.getSettings().setNeedInitialFocus(false);
+                webViewTitle.getSettings().setTextZoom(100);
+                webViewTitle.setInitialScale(0);
+                webViewTitle.setFocusable(true);
+                webViewTitle.setFocusableInTouchMode(true);
+                webViewTitle.setDefaultFocusHighlightEnabled(false);
+            }
             WebViewHelper.attachCookieBridge(webViewTitle);
 
             try {

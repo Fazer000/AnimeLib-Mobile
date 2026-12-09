@@ -21,23 +21,38 @@ import com.example.animelib.util.DesignTokens;
  */
 public class TvCursorOverlayView extends View {
 
+    public enum TargetType {
+        NONE,
+        INTERACTIVE,
+        MEDIA,
+        INPUT
+    }
+
     private static final long AUTO_HIDE_DELAY_MS = 5000L;
     private static final long FADE_DURATION_MS = 220L;
     private static final long RIPPLE_DURATION_MS = 260L;
 
     private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint outerBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint targetHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint innerFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint centerDotStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint centerDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint inputBarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ripplePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edgeHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint edgeArrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final float circleRadiusPx;
+    private final float baseRadiusPx;
+    private final float interactiveRadiusPx;
+    private final float mediaRadiusPx;
     private final float centerDotRadiusPx;
     private final float shadowOffsetPx;
     private final float rippleMaxRadiusPx;
+    private final float inputBarHalfHeightPx;
+    private final float edgeArrowOffsetPx;
+    private final float edgeArrowSizePx;
     private final int accentColor;
 
     private float cursorX = -1f;
@@ -46,7 +61,12 @@ public class TvCursorOverlayView extends View {
     private boolean isPressed = false;
     private boolean isCursorEnabled = true;
     private boolean isScrollingEdge = false;
+    private int edgeDirX = 0;
+    private int edgeDirY = 0;
+    private TargetType targetType = TargetType.NONE;
 
+    private float currentRadiusPx;
+    private float targetHighlightProgress = 0f;
     private float pressScale = 1f;
     private long lastActivityUptimeMs = 0L;
     private long rippleStartUptimeMs = 0L;
@@ -70,10 +90,16 @@ public class TvCursorOverlayView extends View {
         setFocusableInTouchMode(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 
-        circleRadiusPx = dpToPx(11.5f);
-        centerDotRadiusPx = dpToPx(2.5f);
+        baseRadiusPx = dpToPx(11.0f);
+        interactiveRadiusPx = dpToPx(13.2f);
+        mediaRadiusPx = dpToPx(12.2f);
+        currentRadiusPx = baseRadiusPx;
+        centerDotRadiusPx = dpToPx(2.4f);
         shadowOffsetPx = dpToPx(1.5f);
         rippleMaxRadiusPx = dpToPx(24f);
+        inputBarHalfHeightPx = dpToPx(5.5f);
+        edgeArrowOffsetPx = dpToPx(17.5f);
+        edgeArrowSizePx = dpToPx(4.2f);
         accentColor = DesignTokens.color(context, R.color.ds_accent);
 
         shadowPaint.setStyle(Paint.Style.STROKE);
@@ -83,6 +109,10 @@ public class TvCursorOverlayView extends View {
         outerBorderPaint.setStyle(Paint.Style.STROKE);
         outerBorderPaint.setStrokeWidth(dpToPx(4.0f));
         outerBorderPaint.setColor(0xD811131A);
+
+        targetHaloPaint.setStyle(Paint.Style.STROKE);
+        targetHaloPaint.setStrokeWidth(dpToPx(2.0f));
+        targetHaloPaint.setColor(accentColor);
 
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setStrokeWidth(dpToPx(2.2f));
@@ -98,12 +128,23 @@ public class TvCursorOverlayView extends View {
         centerDotPaint.setStyle(Paint.Style.FILL);
         centerDotPaint.setColor(Color.WHITE);
 
+        inputBarPaint.setStyle(Paint.Style.STROKE);
+        inputBarPaint.setStrokeWidth(dpToPx(1.8f));
+        inputBarPaint.setStrokeCap(Paint.Cap.ROUND);
+        inputBarPaint.setColor(Color.WHITE);
+
         ripplePaint.setStyle(Paint.Style.STROKE);
         ripplePaint.setStrokeWidth(dpToPx(2.0f));
         ripplePaint.setColor(accentColor);
 
         edgeHaloPaint.setStyle(Paint.Style.FILL);
         edgeHaloPaint.setColor(accentColor);
+
+        edgeArrowPaint.setStyle(Paint.Style.STROKE);
+        edgeArrowPaint.setStrokeWidth(dpToPx(2.0f));
+        edgeArrowPaint.setStrokeCap(Paint.Cap.ROUND);
+        edgeArrowPaint.setStrokeJoin(Paint.Join.ROUND);
+        edgeArrowPaint.setColor(Color.WHITE);
     }
 
     private float dpToPx(float dp) {
@@ -134,6 +175,9 @@ public class TvCursorOverlayView extends View {
         if (!enabled) {
             isPressed = false;
             isScrollingEdge = false;
+            edgeDirX = 0;
+            edgeDirY = 0;
+            targetType = TargetType.NONE;
             targetVisible = false;
             cursorAlpha = 0f;
         } else {
@@ -154,6 +198,9 @@ public class TvCursorOverlayView extends View {
     public void hideImmediately() {
         isPressed = false;
         isScrollingEdge = false;
+        edgeDirX = 0;
+        edgeDirY = 0;
+        targetType = TargetType.NONE;
         targetVisible = false;
         cursorAlpha = 0f;
         invalidate();
@@ -171,9 +218,22 @@ public class TvCursorOverlayView extends View {
         postInvalidateOnAnimation();
     }
 
+    public void setTargetType(@NonNull TargetType type) {
+        if (this.targetType != type) {
+            this.targetType = type;
+            postInvalidateOnAnimation();
+        }
+    }
+
     public void setScrollingEdge(boolean scrollingEdge) {
-        if (this.isScrollingEdge != scrollingEdge) {
+        setScrollingEdge(scrollingEdge, 0, 0);
+    }
+
+    public void setScrollingEdge(boolean scrollingEdge, int dirX, int dirY) {
+        if (this.isScrollingEdge != scrollingEdge || this.edgeDirX != dirX || this.edgeDirY != dirY) {
             this.isScrollingEdge = scrollingEdge;
+            this.edgeDirX = scrollingEdge ? dirX : 0;
+            this.edgeDirY = scrollingEdge ? dirY : 0;
             postInvalidateOnAnimation();
         }
     }
@@ -208,6 +268,33 @@ public class TvCursorOverlayView extends View {
             cursorAlpha = targetAlpha;
         }
 
+        float desiredRadius;
+        float desiredHighlight;
+        if (targetType == TargetType.INTERACTIVE || targetType == TargetType.INPUT) {
+            desiredRadius = interactiveRadiusPx;
+            desiredHighlight = 1f;
+        } else if (targetType == TargetType.MEDIA) {
+            desiredRadius = mediaRadiusPx;
+            desiredHighlight = 0.55f;
+        } else {
+            desiredRadius = baseRadiusPx;
+            desiredHighlight = 0f;
+        }
+
+        if (Math.abs(currentRadiusPx - desiredRadius) > 0.1f) {
+            currentRadiusPx += (desiredRadius - currentRadiusPx) * 0.28f;
+            needsNextFrame = true;
+        } else {
+            currentRadiusPx = desiredRadius;
+        }
+
+        if (Math.abs(targetHighlightProgress - desiredHighlight) > 0.01f) {
+            targetHighlightProgress += (desiredHighlight - targetHighlightProgress) * 0.28f;
+            needsNextFrame = true;
+        } else {
+            targetHighlightProgress = desiredHighlight;
+        }
+
         float targetScale = isPressed ? 0.84f : 1f;
         if (Math.abs(pressScale - targetScale) > 0.01f) {
             pressScale += (targetScale - pressScale) * 0.35f;
@@ -229,7 +316,7 @@ public class TvCursorOverlayView extends View {
         long rippleElapsed = now - rippleStartUptimeMs;
         if (rippleStartUptimeMs > 0 && rippleElapsed >= 0 && rippleElapsed < RIPPLE_DURATION_MS) {
             float progress = rippleElapsed / (float) RIPPLE_DURATION_MS;
-            float radius = circleRadiusPx + (rippleMaxRadiusPx - circleRadiusPx) * progress;
+            float radius = currentRadiusPx + (rippleMaxRadiusPx - currentRadiusPx) * progress;
             int rippleAlpha = Math.round((1f - progress) * 215f * cursorAlpha);
             ripplePaint.setAlpha(rippleAlpha);
             canvas.drawCircle(0f, 0f, radius, ripplePaint);
@@ -238,36 +325,77 @@ public class TvCursorOverlayView extends View {
 
         canvas.scale(pressScale, pressScale);
 
-        // Акцентная подсветка внутри при удержании OK или edge-скролле
+        final int mediaTintColor = 0xFF7DD3FC;
+
+        // Акцентная подсветка внутри при удержании OK, edge-скролле или наведении на элемент
         if (isPressed || isScrollingEdge) {
-            edgeHaloPaint.setAlpha(Math.round(78f * cursorAlpha));
-            canvas.drawCircle(0f, 0f, circleRadiusPx, edgeHaloPaint);
+            edgeHaloPaint.setColor(accentColor);
+            edgeHaloPaint.setAlpha(Math.round(86f * cursorAlpha));
+            canvas.drawCircle(0f, 0f, currentRadiusPx, edgeHaloPaint);
+        } else if (targetHighlightProgress > 0.02f) {
+            int haloColor = targetType == TargetType.MEDIA ? mediaTintColor : accentColor;
+            edgeHaloPaint.setColor(haloColor);
+            edgeHaloPaint.setAlpha(Math.round(52f * targetHighlightProgress * cursorAlpha));
+            canvas.drawCircle(0f, 0f, currentRadiusPx, edgeHaloPaint);
         } else {
             // Полупрозрачное заполнение: видно контент под курсором
-            innerFillPaint.setAlpha(Math.round(48f * cursorAlpha));
-            canvas.drawCircle(0f, 0f, circleRadiusPx, innerFillPaint);
+            innerFillPaint.setAlpha(Math.round(44f * cursorAlpha));
+            canvas.drawCircle(0f, 0f, currentRadiusPx, innerFillPaint);
         }
 
         // Тень под кольцом
         shadowPaint.setAlpha(Math.round(90f * cursorAlpha));
-        canvas.drawCircle(0f, shadowOffsetPx, circleRadiusPx, shadowPaint);
+        canvas.drawCircle(0f, shadowOffsetPx, currentRadiusPx, shadowPaint);
+
+        // Внешний акцентный ореол при наведении на кнопку / ссылку / фото / инпут
+        if (targetHighlightProgress > 0.02f && !isPressed) {
+            int haloColor = targetType == TargetType.MEDIA ? mediaTintColor : accentColor;
+            targetHaloPaint.setColor(haloColor);
+            targetHaloPaint.setAlpha(Math.round(200f * targetHighlightProgress * cursorAlpha));
+            canvas.drawCircle(0f, 0f, currentRadiusPx + dpToPx(2.3f), targetHaloPaint);
+        }
 
         // Тёмный внешний контур для читаемости на светлых страницах
         outerBorderPaint.setAlpha(Math.round(215f * cursorAlpha));
-        canvas.drawCircle(0f, 0f, circleRadiusPx, outerBorderPaint);
+        canvas.drawCircle(0f, 0f, currentRadiusPx, outerBorderPaint);
 
         // Чёткое белое (или акцентное при нажатии) кольцо
         ringPaint.setColor(isPressed ? accentColor : Color.WHITE);
         ringPaint.setAlpha(alphaInt);
-        canvas.drawCircle(0f, 0f, circleRadiusPx, ringPaint);
+        canvas.drawCircle(0f, 0f, currentRadiusPx, ringPaint);
 
-        // Центральная точка — точное место клика
-        centerDotStrokePaint.setAlpha(Math.round(210f * cursorAlpha));
-        canvas.drawCircle(0f, 0f, centerDotRadiusPx, centerDotStrokePaint);
+        if (targetType == TargetType.INPUT) {
+            // Тонкий вертикальный маркер ввода внутри кольца
+            inputBarPaint.setColor(isPressed ? accentColor : Color.WHITE);
+            inputBarPaint.setAlpha(alphaInt);
+            canvas.drawLine(0f, -inputBarHalfHeightPx, 0f, inputBarHalfHeightPx, inputBarPaint);
+        } else {
+            // Центральная точка — точное место клика
+            float dotRadius = targetType == TargetType.INTERACTIVE ? centerDotRadiusPx * 0.85f : centerDotRadiusPx;
+            centerDotStrokePaint.setAlpha(Math.round(210f * cursorAlpha));
+            canvas.drawCircle(0f, 0f, dotRadius, centerDotStrokePaint);
 
-        centerDotPaint.setColor(isPressed ? accentColor : Color.WHITE);
-        centerDotPaint.setAlpha(alphaInt);
-        canvas.drawCircle(0f, 0f, centerDotRadiusPx, centerDotPaint);
+            centerDotPaint.setColor((isPressed || targetType == TargetType.INTERACTIVE) ? accentColor : Color.WHITE);
+            centerDotPaint.setAlpha(alphaInt);
+            canvas.drawCircle(0f, 0f, dotRadius, centerDotPaint);
+        }
+
+        // Небольшая стрелка направления при edge-скролле
+        if (isScrollingEdge && (edgeDirX != 0 || edgeDirY != 0)) {
+            edgeArrowPaint.setAlpha(Math.round(220f * cursorAlpha));
+            if (edgeDirY != 0) {
+                float ay = edgeDirY * edgeArrowOffsetPx;
+                float tipY = ay + edgeDirY * edgeArrowSizePx;
+                canvas.drawLine(-edgeArrowSizePx, ay, 0f, tipY, edgeArrowPaint);
+                canvas.drawLine(edgeArrowSizePx, ay, 0f, tipY, edgeArrowPaint);
+            }
+            if (edgeDirX != 0) {
+                float ax = edgeDirX * edgeArrowOffsetPx;
+                float tipX = ax + edgeDirX * edgeArrowSizePx;
+                canvas.drawLine(ax, -edgeArrowSizePx, tipX, 0f, edgeArrowPaint);
+                canvas.drawLine(ax, edgeArrowSizePx, tipX, 0f, edgeArrowPaint);
+            }
+        }
 
         canvas.restore();
 

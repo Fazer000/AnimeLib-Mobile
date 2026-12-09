@@ -67,11 +67,42 @@ public class PlayerPanelsController {
         this.menuOverlay = menuOverlay;
         this.playerContainer = playerContainer;
 
+        if (this.menuOverlay != null && TvDeviceUtils.isTv(activity)) {
+            this.menuOverlay.setFocusable(false);
+            this.menuOverlay.setFocusableInTouchMode(false);
+        }
+
         setupDraggablePanels();
+    }
+
+    private void setPlayerFocusBlocked(boolean blocked) {
+        if (!TvDeviceUtils.isTv(activity)) return;
+        if (menuOverlay != null) {
+            menuOverlay.setFocusable(false);
+            menuOverlay.setFocusableInTouchMode(false);
+        }
+        if (playerContainer != null) {
+            playerContainer.setDescendantFocusability(
+                    blocked ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            if (blocked) {
+                playerContainer.clearFocus();
+            }
+        }
+        PlayerView pv = callback.getPlayerView();
+        if (pv != null) {
+            pv.setFocusable(!blocked);
+            pv.setDescendantFocusability(
+                    blocked ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            if (blocked) {
+                pv.clearFocus();
+                pv.hideController();
+            }
+        }
     }
 
     public void openMenuPanel() {
         if (callback.isOfflineMode()) return;
+        setPlayerFocusBlocked(true);
         PlayerView pv = callback.getPlayerView();
         if (pv != null) {
             pv.hideController();
@@ -92,6 +123,7 @@ public class PlayerPanelsController {
 
     public void openCommentsPanel() {
         if (callback.isOfflineMode()) return;
+        setPlayerFocusBlocked(true);
         PlayerView pv = callback.getPlayerView();
         if (pv != null) {
             pv.hideController();
@@ -123,6 +155,7 @@ public class PlayerPanelsController {
             menuPanelContainer.setOnPanelStateChangeListener(new DraggableSidePanel.OnPanelStateChangeListener() {
                 @Override
                 public void onPanelDragStart() {
+                    setPlayerFocusBlocked(true);
                     if (slidingMenuPanel != null && slidingMenuPanel.getVisibility() != View.VISIBLE) {
                         slidingMenuPanel.setVisibility(View.VISIBLE);
                     }
@@ -135,6 +168,7 @@ public class PlayerPanelsController {
 
                 @Override
                 public void onPanelOpened() {
+                    setPlayerFocusBlocked(true);
                     callback.setAmbientTransitionAnimating(false);
                     applyPlayerSidePanelTransform(1f);
                     if (menuOverlay != null) {
@@ -153,6 +187,9 @@ public class PlayerPanelsController {
                     applyPlayerSidePanelTransform(0f);
                     if (slidingMenuPanel != null && TvDeviceUtils.isTv(activity)) {
                         slidingMenuPanel.clearFocus();
+                    }
+                    if (!isMenuPanelOpen() && !isCommentsPanelOpen()) {
+                        setPlayerFocusBlocked(false);
                     }
                     if (menuOverlay != null) {
                         menuOverlay.setVisibility(View.GONE);
@@ -198,6 +235,7 @@ public class PlayerPanelsController {
             commentsPanelContainer.setOnPanelStateChangeListener(new DraggableSidePanel.OnPanelStateChangeListener() {
                 @Override
                 public void onPanelDragStart() {
+                    setPlayerFocusBlocked(true);
                     if (commentsPanel != null && commentsPanel.getVisibility() != View.VISIBLE) {
                         commentsPanel.setVisibility(View.VISIBLE);
                     }
@@ -210,6 +248,7 @@ public class PlayerPanelsController {
 
                 @Override
                 public void onPanelOpened() {
+                    setPlayerFocusBlocked(true);
                     callback.setAmbientTransitionAnimating(false);
                     applyPlayerSidePanelTransform(1f);
                     if (menuOverlay != null) {
@@ -228,6 +267,9 @@ public class PlayerPanelsController {
                     applyPlayerSidePanelTransform(0f);
                     if (commentsPanel != null && TvDeviceUtils.isTv(activity)) {
                         commentsPanel.clearFocus();
+                    }
+                    if (!isMenuPanelOpen() && !isCommentsPanelOpen()) {
+                        setPlayerFocusBlocked(false);
                     }
                     if (menuOverlay != null) {
                         menuOverlay.setVisibility(View.GONE);

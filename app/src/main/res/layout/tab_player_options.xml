@@ -11,6 +11,7 @@
         android:paddingVertical="8dp"
         android:scrollbars="none"
         android:fadeScrollbars="true"
+        android:clipChildren="false"
         android:clipToPadding="false"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 

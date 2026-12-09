@@ -51,6 +51,7 @@
 
     <!-- Content ScrollView -->
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/updateScrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -59,6 +60,7 @@
         android:overScrollMode="never">
 
         <LinearLayout
+            android:id="@+id/updateContentContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipChildren="false"
@@ -68,6 +70,7 @@
 
             <!-- Release Header Card -->
             <LinearLayout
+                android:id="@+id/updateHeaderCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
@@ -118,6 +121,7 @@
 
             <!-- Changes / Changelog Card -->
             <TextView
+                android:id="@+id/tvChangelogLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Что нового в этой версии:"
@@ -292,6 +296,7 @@
             </LinearLayout>
 
             <View
+                android:id="@+id/updateBottomSpacer"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"

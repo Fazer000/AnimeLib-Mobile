@@ -5,6 +5,7 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -18,7 +19,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.animelib.R;
 import com.example.animelib.managers.EpisodesManager;
 import com.example.animelib.managers.GesturesManager;
+import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.managers.RelatedTitlesManager;
+import com.example.animelib.util.TvFocusHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +39,7 @@ public class TvPlayerInputController {
         @Nullable PlayerUIBinder getUiBinder();
         @Nullable PlayerControlsOverlayManager getControlsOverlayManager();
         @Nullable PlayerPanelsController getPanelsController();
+        @Nullable PlayersManager getPlayersManager();
         @Nullable PlayerRelatedTitlesController getRelatedTitlesController();
         @Nullable PlayerNextEpisodeController getNextEpisodeController();
         @Nullable EpisodesManager getEpisodesManager();
@@ -60,6 +64,7 @@ public class TvPlayerInputController {
     @Nullable
     private View lastRow2Focus;
     private int activeConsumedDpadKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    private int activePanelConsumedDpadKeyCode = KeyEvent.KEYCODE_UNKNOWN;
 
     public TvPlayerInputController(@NonNull Activity activity, @NonNull TvPlayerHost host) {
         this.activity = activity;
@@ -258,9 +263,10 @@ public class TvPlayerInputController {
             return true;
         }
         if (isAnySidePanelOrOverlayOpen()) {
-            // Фокус остаётся в панели, система перемещает его по спискам
-            return false;
+            syncPlayerAreaFocusBlocked(ui, true);
+            return handleKeyInsideActivePanelOrOverlay(ui, keyCode, action);
         }
+        syncPlayerAreaFocusBlocked(ui, false);
 
         // 2. Мультимедийные кнопки пульта (работают всегда, независимо от видимости контроллера)
         if (handleMediaKeys(keyCode, action, event.getRepeatCount())) {
@@ -275,6 +281,165 @@ public class TvPlayerInputController {
             return handleKeyWhenControllerVisible(ui, keyCode, action, event.getRepeatCount());
         } else {
             return handleKeyWhenControllerHidden(ui, keyCode, action, event.getRepeatCount());
+        }
+    }
+
+    private void syncPlayerAreaFocusBlocked(@NonNull PlayerUIBinder ui, boolean blocked) {
+        if (ui.menuOverlay != null) {
+            ui.menuOverlay.setFocusable(false);
+            ui.menuOverlay.setFocusableInTouchMode(false);
+        }
+        if (ui.relatedTitlesDimOverlay != null) {
+            ui.relatedTitlesDimOverlay.setFocusable(false);
+            ui.relatedTitlesDimOverlay.setFocusableInTouchMode(false);
+        }
+        int descendantMode = blocked ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_AFTER_DESCENDANTS;
+        if (ui.mainVideoLayout instanceof ViewGroup) {
+            ((ViewGroup) ui.mainVideoLayout).setDescendantFocusability(descendantMode);
+            if (blocked) {
+                ui.mainVideoLayout.clearFocus();
+            }
+        }
+        if (ui.playerContainer != null) {
+            ui.playerContainer.setDescendantFocusability(descendantMode);
+            if (blocked) {
+                ui.playerContainer.clearFocus();
+            }
+        }
+        if (ui.playerView != null) {
+            ui.playerView.setFocusable(!blocked);
+            ui.playerView.setDescendantFocusability(descendantMode);
+            if (blocked) {
+                ui.playerView.clearFocus();
+                ui.playerView.hideController();
+            }
+        }
+    }
+
+    @Nullable
+    private View getActivePanelOrOverlayContainer(@NonNull PlayerUIBinder ui) {
+        PlayerPanelsController panels = host.getPanelsController();
+        if (panels != null && panels.isMenuPanelOpen()) {
+            return ui.slidingMenuPanel;
+        }
+        if (panels != null && panels.isCommentsPanelOpen()) {
+            return ui.commentsPanel;
+        }
+        PlayerRelatedTitlesController relatedCtrl = host.getRelatedTitlesController();
+        RelatedTitlesManager rtm = relatedCtrl != null ? relatedCtrl.getRelatedTitlesManager() : null;
+        if (rtm != null && rtm.isRelatedTitlesVisible()) {
+            return ui.relatedTitlesOverlay;
+        }
+        return null;
+    }
+
+    private void focusActivePanelOrOverlay(@NonNull PlayerUIBinder ui, @NonNull View activeContainer) {
+        if (activeContainer == ui.slidingMenuPanel) {
+            PlayersManager pm = host.getPlayersManager();
+            if (pm != null) {
+                pm.requestTvPanelFocus();
+            } else {
+                TvFocusHelper.requestInitialFocus(activeContainer, R.id.tabLayout, R.id.closeMenuButton);
+            }
+        } else if (activeContainer == ui.commentsPanel) {
+            TvFocusHelper.requestInitialFocus(
+                    activeContainer,
+                    R.id.commentsRecyclerView,
+                    R.id.btnSortComments,
+                    R.id.btnCommentSettings,
+                    R.id.closeCommentsButton
+            );
+        } else if (activeContainer == ui.relatedTitlesOverlay) {
+            TvFocusHelper.requestInitialFocus(
+                    activeContainer,
+                    R.id.relatedTitlesRecyclerView,
+                    R.id.btnRelatedChronologyMap
+            );
+        }
+    }
+
+    private boolean handleKeyInsideActivePanelOrOverlay(@NonNull PlayerUIBinder ui, int keyCode, int action) {
+        if (!isDpadOrSelectKey(keyCode)) {
+            return false;
+        }
+
+        if (action == KeyEvent.ACTION_UP) {
+            if (activePanelConsumedDpadKeyCode == keyCode) {
+                activePanelConsumedDpadKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+                return true;
+            }
+            return false;
+        }
+
+        if (action != KeyEvent.ACTION_DOWN) {
+            return false;
+        }
+
+        View activeContainer = getActivePanelOrOverlayContainer(ui);
+        if (activeContainer == null) {
+            activePanelConsumedDpadKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+            return false;
+        }
+
+        View currentFocus = activity.getCurrentFocus();
+        if (currentFocus == null || !isDescendantOf(currentFocus, activeContainer)) {
+            focusActivePanelOrOverlay(ui, activeContainer);
+            activePanelConsumedDpadKeyCode = keyCode;
+            return true;
+        }
+
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            activePanelConsumedDpadKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+            return false;
+        }
+
+        if (currentFocus instanceof EditText
+                && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            activePanelConsumedDpadKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+            return false;
+        }
+
+        if (activeContainer == ui.slidingMenuPanel && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            View filterBar = ui.slidingMenuPanel.findViewById(R.id.voiceoverFilterBar);
+            if (filterBar != null && isDescendantOf(currentFocus, filterBar)) {
+                PlayersManager pm = host.getPlayersManager();
+                if (pm != null && pm.focusActiveTabVoiceoverList()) {
+                    activePanelConsumedDpadKeyCode = keyCode;
+                    return true;
+                }
+            }
+        }
+
+        int direction = keyCodeToFocusDirection(keyCode);
+        if (direction != 0) {
+            View next = currentFocus.focusSearch(direction);
+            if (next != null && next != activeContainer && isDescendantOf(next, activeContainer)) {
+                if (next.requestFocus()) {
+                    activePanelConsumedDpadKeyCode = keyCode;
+                    return true;
+                }
+            }
+        }
+
+        // Не выпускаем фокус за пределы активной панели/оверлея на контролы плеера
+        activePanelConsumedDpadKeyCode = keyCode;
+        return true;
+    }
+
+    private static int keyCodeToFocusDirection(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+                return View.FOCUS_UP;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return View.FOCUS_DOWN;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                return View.FOCUS_LEFT;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return View.FOCUS_RIGHT;
+            default:
+                return 0;
         }
     }
 
@@ -326,6 +491,7 @@ public class TvPlayerInputController {
                 }
                 host.closeMenuPanel();
                 if (ui != null) {
+                    syncPlayerAreaFocusBlocked(ui, false);
                     showControllerAndFocus(ui.menuToggleButton != null ? ui.menuToggleButton : ui.btnPlayerPlayPause);
                 }
             }
@@ -338,6 +504,7 @@ public class TvPlayerInputController {
                 }
                 host.closeCommentsPanel();
                 if (ui != null) {
+                    syncPlayerAreaFocusBlocked(ui, false);
                     showControllerAndFocus(ui.commentsButton != null ? ui.commentsButton : ui.btnPlayerPlayPause);
                 }
             }
@@ -352,6 +519,7 @@ public class TvPlayerInputController {
                 }
                 rtm.hideRelatedTitles();
                 if (ui != null) {
+                    syncPlayerAreaFocusBlocked(ui, false);
                     showControllerAndFocus(ui.settingsButton != null ? ui.settingsButton : ui.btnPlayerPlayPause);
                 }
             }

@@ -167,6 +167,13 @@ public final class TvFocusHelper {
             return;
         }
 
+        if (view instanceof NestedScrollView || view instanceof ScrollView) {
+            ViewGroup vg = (ViewGroup) view;
+            vg.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            vg.setFocusable(false);
+            vg.setFocusableInTouchMode(false);
+        }
+
         if (!isContainerExcludedFromFocus(view)) {
             if (view instanceof ImageButton || isCircleCloseButtonId(view.getId())) {
                 applyCircleFocus(view);
@@ -319,5 +326,18 @@ public final class TvFocusHelper {
             parent = vg.getParent();
             depth++;
         }
+    }
+
+    public static boolean isDescendantOrSelf(@Nullable View view, @Nullable View container) {
+        if (view == null || container == null) return false;
+        View current = view;
+        while (current != null) {
+            if (current == container) {
+                return true;
+            }
+            ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return false;
     }
 }

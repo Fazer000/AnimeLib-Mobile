@@ -97,10 +97,15 @@ public class RelatedTitlesManager {
         this.animeVotes = relatedAnimeVotes;
         this.animeEpisodes = relatedAnimeEpisodes;
 
-        if (relatedTitlesRecyclerView != null && relatedTitlesOverlay != null
-                && TvDeviceUtils.isTv(relatedTitlesOverlay.getContext())) {
-            relatedTitlesRecyclerView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-            relatedTitlesRecyclerView.setFocusable(false);
+        if (relatedTitlesOverlay != null && TvDeviceUtils.isTv(relatedTitlesOverlay.getContext())) {
+            if (relatedTitlesRecyclerView != null) {
+                relatedTitlesRecyclerView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                relatedTitlesRecyclerView.setFocusable(false);
+            }
+            if (relatedTitlesDimOverlay != null) {
+                relatedTitlesDimOverlay.setFocusable(false);
+                relatedTitlesDimOverlay.setFocusableInTouchMode(false);
+            }
         }
 
         Log.d(TAG, "RelatedTitlesManager initialized");
