@@ -298,7 +298,7 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         tvFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         tvFocusPaint.setStyle(Paint.Style.STROKE);
-        tvFocusPaint.setStrokeWidth(3.5f * density);
+        tvFocusPaint.setStrokeWidth(Math.max(1f, 0.5f * density));
         tvFocusPaint.setColor(DesignTokens.color(context, R.color.ds_accent));
     }
 

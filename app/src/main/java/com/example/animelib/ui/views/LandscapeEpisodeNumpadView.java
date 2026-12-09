@@ -133,7 +133,7 @@ public class LandscapeEpisodeNumpadView {
             if (key == btnClose) {
                 TvFocusHelper.applyCircleFocus(key);
             } else {
-                TvFocusHelper.applyCardFocus(key, 1.06f);
+                TvFocusHelper.applyCardFocus(key, 1.03f);
             }
         }
         View k1 = rootView.findViewById(R.id.numpadKey1);

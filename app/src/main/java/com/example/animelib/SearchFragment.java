@@ -32,6 +32,8 @@ import com.example.animelib.adapters.SearchResultsAdapter;
 import com.example.animelib.api.ApiClientCore;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.models.SearchResponse;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.tabs.TabLayout;
 
 import java.util.ArrayList;
@@ -55,6 +57,7 @@ public class SearchFragment extends Fragment {
     private View searchRootLayout;
     private CardView searchCardContainer;
     private TextView searchHeaderSubtitle;
+    private View searchInputContainer;
     private EditText searchInput;
     private ImageButton clearButton;
     private ImageButton closeButton;
@@ -148,6 +151,7 @@ public class SearchFragment extends Fragment {
         searchRootLayout = null;
         searchCardContainer = null;
         searchHeaderSubtitle = null;
+        searchInputContainer = null;
         searchInput = null;
         clearButton = null;
         closeButton = null;
@@ -208,6 +212,9 @@ public class SearchFragment extends Fragment {
     private void openKeyboard() {
         if (searchInput != null && searchHandler != null) {
             searchInput.requestFocus();
+            if (TvDeviceUtils.isTv(getContext())) {
+                return;
+            }
             searchHandler.postDelayed(() -> {
                 if (getContext() == null || !isAdded() || searchInput == null) return;
                 InputMethodManager imm = (InputMethodManager) requireContext()
@@ -238,6 +245,7 @@ public class SearchFragment extends Fragment {
         searchRootLayout = view.findViewById(R.id.searchRootLayout);
         searchCardContainer = view.findViewById(R.id.searchCardContainer);
         searchHeaderSubtitle = view.findViewById(R.id.searchHeaderSubtitle);
+        searchInputContainer = view.findViewById(R.id.searchInputContainer);
         searchInput = view.findViewById(R.id.searchInput);
         clearButton = view.findViewById(R.id.clearButton);
         closeButton = view.findViewById(R.id.closeButton);
@@ -272,6 +280,84 @@ public class SearchFragment extends Fragment {
 
         setupTabLayout();
         updateHintAndEmptyStateForTab(currentTabPosition);
+        setupTvFocusIfNeeded();
+    }
+
+    private void setupTvFocusIfNeeded() {
+        Context ctx = getContext();
+        if (!TvDeviceUtils.isTv(ctx)) {
+            return;
+        }
+        if (searchRootLayout != null) {
+            searchRootLayout.setFocusable(false);
+            searchRootLayout.setFocusableInTouchMode(false);
+        }
+        if (searchCardContainer != null) {
+            searchCardContainer.setFocusable(false);
+            searchCardContainer.setFocusableInTouchMode(false);
+        }
+        TvFocusHelper.applyCircleFocus(closeButton);
+        TvFocusHelper.applyCircleFocus(clearButton);
+        TvFocusHelper.applyTabLayoutFocus(searchTabLayout);
+        TvFocusHelper.applyInputContainerFocus(searchInput, searchInputContainer);
+
+        if (searchResults != null) {
+            searchResults.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            searchResults.setFocusable(false);
+        }
+        if (closeButton != null) {
+            closeButton.setNextFocusDownId(R.id.searchTabLayout);
+        }
+        if (clearButton != null) {
+            clearButton.setNextFocusLeftId(R.id.searchInput);
+            clearButton.setNextFocusUpId(R.id.closeButton);
+            clearButton.setNextFocusDownId(R.id.searchResults);
+        }
+        if (searchTabLayout != null) {
+            for (int i = 0; i < searchTabLayout.getTabCount(); i++) {
+                TabLayout.Tab tab = searchTabLayout.getTabAt(i);
+                if (tab != null && tab.view != null) {
+                    tab.view.setNextFocusUpId(R.id.closeButton);
+                    tab.view.setNextFocusDownId(R.id.searchInput);
+                }
+            }
+        }
+        if (searchInput != null) {
+            searchInput.setOnClickListener(v -> {
+                InputMethodManager imm = (InputMethodManager) requireContext()
+                        .getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
+                }
+            });
+            searchInput.setOnKeyListener((v, keyCode, event) -> {
+                if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) {
+                    return false;
+                }
+                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && searchTabLayout != null) {
+                    TabLayout.Tab activeTab = searchTabLayout.getTabAt(currentTabPosition);
+                    if (activeTab != null && activeTab.view != null && activeTab.view.requestFocus()) {
+                        return true;
+                    }
+                } else if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (searchResults != null && searchResults.getVisibility() == View.VISIBLE) {
+                        searchResults.requestFocus();
+                        return true;
+                    }
+                    if (closeButton != null && closeButton.requestFocus()) {
+                        return true;
+                    }
+                } else if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+                        && clearButton != null
+                        && clearButton.getVisibility() == View.VISIBLE) {
+                    int len = searchInput.getText() != null ? searchInput.getText().length() : 0;
+                    if (searchInput.getSelectionEnd() >= len && clearButton.requestFocus()) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+        }
     }
 
     private static final int[] INACTIVE_TAB_LOGOS = new int[]{
@@ -489,6 +575,16 @@ public class SearchFragment extends Fragment {
                         searchHandler.removeCallbacks(searchRunnable);
                     }
                     performSearch(query);
+                }
+                if (TvDeviceUtils.isTv(getContext())) {
+                    closeKeyboard();
+                    if (searchResults != null && searchResults.getVisibility() == View.VISIBLE) {
+                        searchResults.post(() -> {
+                            if (searchResults != null) {
+                                searchResults.requestFocus();
+                            }
+                        });
+                    }
                 }
                 return true;
             }

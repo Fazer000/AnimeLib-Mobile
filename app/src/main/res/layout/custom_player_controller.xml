@@ -15,7 +15,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="16dp">
+        android:layout_marginTop="16dp"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
         <ImageButton
             android:id="@+id/ibClosePlayer"
@@ -41,21 +43,6 @@
             android:orientation="horizontal"
             android:clipChildren="false"
             android:clipToPadding="false">
-
-            <!-- Chronology Map Button (TV only, visible via PlayerControlsOverlayManager) -->
-            <ImageButton
-                android:id="@+id/ibChronologyMap"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="8dp"
-                android:background="@android:color/transparent"
-                android:foreground="@drawable/ripple_circle"
-                android:src="@drawable/ic_api_nodes"
-                app:tint="@color/ds_player_text_primary"
-                android:scaleType="fitCenter"
-                android:contentDescription="Карта хронологии"
-                android:padding="7dp"
-                android:visibility="gone" />
 
             <!-- Settings Button Container with Quality Badge overlay and precision cutout -->
             <com.example.animelib.ui.views.SettingsBadgeContainer
@@ -178,6 +165,8 @@
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_gravity="center"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -201,7 +190,9 @@
         <!-- Play/Pause Button -->
         <FrameLayout
             android:layout_width="96dp"
-            android:layout_height="96dp">
+            android:layout_height="96dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <ImageButton
                 android:id="@+id/btnPlayerPlayPause"
@@ -307,6 +298,8 @@
             android:layout_marginHorizontal="16dp"
             android:layout_marginBottom="2dp"
             android:layout_marginTop="2dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
@@ -522,7 +515,9 @@
             android:layout_height="wrap_content"
             android:layout_marginLeft="11dp"
             android:layout_marginRight="11dp"
-            android:layout_marginBottom="16dp">
+            android:layout_marginBottom="16dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <com.example.animelib.ui.views.TimebarSegmentsView
                 android:id="@+id/timebarSegmentsView"
@@ -558,18 +553,20 @@
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:layout_marginBottom="8dp"
-            android:clipChildren="true"
-            android:clipToPadding="true"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:visibility="gone">
 
             <com.example.animelib.ui.views.RightFadingRecyclerView
                 android:id="@+id/episodesHorizontalRecyclerView"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="44dp"
                 android:layout_weight="1"
                 android:layout_gravity="center_vertical"
                 android:paddingStart="16dp"
                 android:paddingEnd="0dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
                 android:clipToPadding="false"
                 android:clipChildren="true"
                 android:fadeScrollbars="true"

@@ -90,7 +90,6 @@ public class TvPlayerInputController {
         }
 
         applyCircleFocusStyle(ui.ibClosePlayer);
-        applyCircleFocusStyle(ui.ibChronologyMap);
         applyCircleFocusStyle(ui.settingsButton);
         applyCircleFocusStyle(ui.prevEpisodeButton);
         applyCircleFocusStyle(ui.btnPlayerPlayPause);
@@ -112,14 +111,29 @@ public class TvPlayerInputController {
             final View timeBarContainer = ui.controllerView != null
                     ? ui.controllerView.findViewById(R.id.timeBarContainer)
                     : null;
+            if (timeBarContainer != null) {
+                float density = activity.getResources().getDisplayMetrics().density;
+                int padH = Math.round(6f * density);
+                int padV = Math.round(2f * density);
+                timeBarContainer.setPadding(padH, padV, padH, padV);
+                if (timeBarContainer instanceof ViewGroup) {
+                    ((ViewGroup) timeBarContainer).setClipChildren(false);
+                    ((ViewGroup) timeBarContainer).setClipToPadding(false);
+                }
+            }
             ui.timeBar.setOnFocusChangeListener((v, hasFocus) -> {
+                v.animate().cancel();
+                v.animate()
+                        .scaleY(hasFocus ? 1.18f : 1.0f)
+                        .setDuration(120L)
+                        .start();
                 if (timeBarContainer != null) {
                     if (hasFocus) {
-                        timeBarContainer.setBackgroundResource(R.drawable.bg_tv_player_focus_pill);
+                        timeBarContainer.setBackgroundResource(R.drawable.bg_tv_timebar_focus);
                         timeBarContainer.setSelected(true);
                     } else {
-                        timeBarContainer.setBackground(null);
                         timeBarContainer.setSelected(false);
+                        timeBarContainer.setBackground(null);
                     }
                 }
             });
@@ -139,8 +153,12 @@ public class TvPlayerInputController {
         view.setFocusableInTouchMode(false);
         view.setBackgroundResource(R.drawable.bg_tv_player_focus_circle);
         view.setForeground(null);
+        ensureUnclippedImmediateParents(view);
         view.setOnFocusChangeListener((v, hasFocus) -> {
-            float targetScale = hasFocus ? 1.12f : 1.0f;
+            if (hasFocus) {
+                ensureUnclippedImmediateParents(v);
+            }
+            float targetScale = hasFocus ? 1.04f : 1.0f;
             v.animate().cancel();
             v.animate()
                     .scaleX(targetScale)
@@ -155,8 +173,12 @@ public class TvPlayerInputController {
         view.setFocusable(true);
         view.setFocusableInTouchMode(false);
         view.setForeground(ContextCompat.getDrawable(activity, R.drawable.bg_tv_player_focus_pill));
+        ensureUnclippedImmediateParents(view);
         view.setOnFocusChangeListener((v, hasFocus) -> {
-            float targetScale = hasFocus ? 1.06f : 1.0f;
+            if (hasFocus) {
+                ensureUnclippedImmediateParents(v);
+            }
+            float targetScale = hasFocus ? 1.02f : 1.0f;
             v.animate().cancel();
             v.animate()
                     .scaleX(targetScale)
@@ -164,6 +186,21 @@ public class TvPlayerInputController {
                     .setDuration(120L)
                     .start();
         });
+    }
+
+    private static void ensureUnclippedImmediateParents(@NonNull View view) {
+        android.view.ViewParent parent = view.getParent();
+        int depth = 0;
+        while (parent instanceof ViewGroup && depth < 2) {
+            ViewGroup vg = (ViewGroup) parent;
+            if (vg instanceof RecyclerView) {
+                break;
+            }
+            vg.setClipChildren(false);
+            vg.setClipToPadding(false);
+            parent = vg.getParent();
+            depth++;
+        }
     }
 
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
@@ -637,7 +674,7 @@ public class TvPlayerInputController {
                 } else if (current == ui.nextEpisodeButton) {
                     targetUp = isNavigable(ui.settingsButton)
                             ? ui.settingsButton
-                            : (isNavigable(ui.ibChronologyMap) ? ui.ibChronologyMap : firstIn(row0));
+                            : firstIn(row0);
                 } else if (isNavigable(lastRow0Focus) && row0.contains(lastRow0Focus)) {
                     targetUp = lastRow0Focus;
                 } else {
@@ -862,9 +899,8 @@ public class TvPlayerInputController {
 
     @NonNull
     private List<View> buildRow0(@NonNull PlayerUIBinder ui) {
-        List<View> row = new ArrayList<>(3);
+        List<View> row = new ArrayList<>(2);
         addIfNavigable(row, ui.ibClosePlayer);
-        addIfNavigable(row, ui.ibChronologyMap);
         addIfNavigable(row, ui.settingsButton);
         return row;
     }
@@ -915,7 +951,7 @@ public class TvPlayerInputController {
 
     private void focusViewAndTrack(@NonNull PlayerUIBinder ui, @Nullable View target) {
         if (target == null) return;
-        if (target == ui.ibClosePlayer || target == ui.ibChronologyMap || target == ui.settingsButton) {
+        if (target == ui.ibClosePlayer || target == ui.settingsButton) {
             lastRow0Focus = target;
         } else if (target == ui.skipSegmentButton
                 || target == ui.skipForwardButton

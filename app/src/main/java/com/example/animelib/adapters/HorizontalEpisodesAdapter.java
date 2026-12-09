@@ -242,7 +242,7 @@ public class HorizontalEpisodesAdapter extends RecyclerView.Adapter<HorizontalEp
             holder.itemView.setFocusableInTouchMode(false);
             holder.itemView.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_episode_focus_stroke));
             holder.itemView.setOnFocusChangeListener((v, hasFocus) -> {
-                float targetScale = hasFocus ? 1.08f : 1.0f;
+                float targetScale = hasFocus ? 1.03f : 1.0f;
                 v.animate().cancel();
                 v.animate()
                         .scaleX(targetScale)

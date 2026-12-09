@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat;
 import com.example.animelib.R;
 import com.example.animelib.util.ItemAnimationUtils;
 import com.example.animelib.util.SiteUtils;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.card.MaterialCardView;
 
 public class MainBannerController {
@@ -76,6 +78,11 @@ public class MainBannerController {
                 ItemAnimationUtils.animateItemStateTransition(v, true);
                 selectDomainFromBanner(targetUrl);
             });
+        }
+
+        if (TvDeviceUtils.isTv(activity)) {
+            TvFocusHelper.applyCardFocus(btnBannerSelectCis, 1.02f);
+            TvFocusHelper.applyCardFocus(btnBannerSelectOther, 1.02f);
         }
     }
 

@@ -45,7 +45,7 @@ public class HorizontalRelatedTitlesAdapter extends RecyclerView.Adapter<Horizon
     public RelatedTitleViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_related_title, parent, false);
-        TvFocusHelper.applyCardFocus(view, 1.04f);
+        TvFocusHelper.applyCardFocus(view, 1.02f);
         return new RelatedTitleViewHolder(view);
     }
 

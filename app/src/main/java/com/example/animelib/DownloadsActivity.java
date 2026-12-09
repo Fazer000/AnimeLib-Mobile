@@ -43,6 +43,8 @@ import com.example.animelib.ui.views.M3LinearProgressIndicator;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.ImageLoader;
 import com.example.animelib.util.ThemeUtils;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
@@ -192,6 +194,27 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                 }
                 @Override public void afterTextChanged(Editable s) {}
             });
+            if (TvDeviceUtils.isTv(this)) {
+                etSearchDownloads.setOnClickListener(v -> {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) {
+                        imm.showSoftInput(etSearchDownloads, InputMethodManager.SHOW_IMPLICIT);
+                    }
+                });
+                etSearchDownloads.setOnEditorActionListener((v, actionId, event) -> {
+                    if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                        if (imm != null) {
+                            imm.hideSoftInputFromWindow(etSearchDownloads.getWindowToken(), 0);
+                        }
+                        if (rvDownloadedAnime != null) {
+                            rvDownloadedAnime.post(() -> rvDownloadedAnime.requestFocus());
+                        }
+                        return true;
+                    }
+                    return false;
+                });
+            }
         }
 
         // Sort controls
@@ -200,8 +223,21 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             btnSort.setOnClickListener(v -> showSortOptionsPopup(btnSort));
         }
 
+        if (TvDeviceUtils.isTv(this)) {
+            TvFocusHelper.applyCircleFocus(btnBack);
+            TvFocusHelper.applyRectFocus(btnSort);
+            TvFocusHelper.applyRectFocus(btnSearch);
+            TvFocusHelper.applyCircleFocus(btnClearSearch);
+            TvFocusHelper.applyInputContainerFocus(etSearchDownloads, etSearchDownloads);
+        }
+
         // Initialize Queue section views
         downloadsScrollView = findViewById(R.id.downloadsScrollView);
+        if (TvDeviceUtils.isTv(this) && downloadsScrollView != null && downloadsScrollView.getChildCount() > 0) {
+            View scrollContent = downloadsScrollView.getChildAt(0);
+            scrollContent.setFocusable(false);
+            scrollContent.setFocusableInTouchMode(false);
+        }
         containerQueueSection = findViewById(R.id.containerQueueSection);
         rvDownloadQueue = findViewById(R.id.rvDownloadQueue);
         queueAdapter = new QueueAdapter();
@@ -362,12 +398,17 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
 
         if (btnBackToApp != null) {
             btnBackToApp.setOnClickListener(v -> finish());
+            TvFocusHelper.applyAccentButtonFocus(btnBackToApp);
         }
 
         animeAdapter = new AnimeAdapter();
         if (rvDownloadedAnime != null) {
             rvDownloadedAnime.setLayoutManager(new LinearLayoutManager(this));
             rvDownloadedAnime.setAdapter(animeAdapter);
+            if (TvDeviceUtils.isTv(this)) {
+                rvDownloadedAnime.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                rvDownloadedAnime.setFocusable(false);
+            }
         }
 
         databaseManager.getAllDownloadedAnimeLiveData().observe(this, list -> {
@@ -435,9 +476,11 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             layoutSearchContainer.setVisibility(View.VISIBLE);
             if (etSearchDownloads != null) {
                 etSearchDownloads.requestFocus();
-                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm != null) {
-                    imm.showSoftInput(etSearchDownloads, InputMethodManager.SHOW_IMPLICIT);
+                if (!TvDeviceUtils.isTv(this)) {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) {
+                        imm.showSoftInput(etSearchDownloads, InputMethodManager.SHOW_IMPLICIT);
+                    }
                 }
             }
         }
@@ -565,6 +608,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             });
         }
 
+        TvFocusHelper.applyPopupFocus(popupView, R.id.item_sort_date, R.id.item_sort_name, R.id.item_sort_size);
         popupWindow.showAsDropDown(anchorView, 0, dpToPx(4));
     }
 
@@ -1040,7 +1084,16 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
         @Override
         public QueueViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_download_queue, parent, false);
-            return new QueueViewHolder(view);
+            QueueViewHolder holder = new QueueViewHolder(view);
+            if (TvDeviceUtils.isTv(parent.getContext())) {
+                TvFocusHelper.applyRectFocus(holder.btnQueuePause);
+                TvFocusHelper.applyRectFocus(holder.btnQueueCancel);
+                if (holder.ivQueueDragHandle != null) {
+                    holder.ivQueueDragHandle.setFocusable(false);
+                    holder.ivQueueDragHandle.setFocusableInTouchMode(false);
+                }
+            }
+            return holder;
         }
 
         @Override
@@ -1486,13 +1539,28 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
             LayoutInflater inflater = LayoutInflater.from(parent.getContext());
             if (viewType == DisplayRow.TYPE_FRANCHISE_HEADER) {
                 View view = inflater.inflate(R.layout.item_downloaded_franchise_group, parent, false);
-                return new FranchiseHeaderViewHolder(view);
+                FranchiseHeaderViewHolder holder = new FranchiseHeaderViewHolder(view);
+                if (TvDeviceUtils.isTv(parent.getContext())) {
+                    TvFocusHelper.applyCardFocus(holder.layoutFranchiseHeader, 1.02f);
+                    TvFocusHelper.applyCircleFocus(holder.btnFranchiseOptions);
+                }
+                return holder;
             } else if (viewType == DisplayRow.TYPE_FRANCHISE_CHILD) {
                 View view = inflater.inflate(R.layout.item_downloaded_franchise_child, parent, false);
-                return new FranchiseChildViewHolder(view);
+                FranchiseChildViewHolder holder = new FranchiseChildViewHolder(view);
+                if (TvDeviceUtils.isTv(parent.getContext())) {
+                    TvFocusHelper.applyCardFocus(holder.layoutChildRow, 1.02f);
+                    TvFocusHelper.applyCircleFocus(holder.btnAnimeOptions);
+                }
+                return holder;
             } else {
                 View view = inflater.inflate(R.layout.item_downloaded_anime, parent, false);
-                return new SingleAnimeViewHolder(view);
+                SingleAnimeViewHolder holder = new SingleAnimeViewHolder(view);
+                if (TvDeviceUtils.isTv(parent.getContext())) {
+                    TvFocusHelper.applyCardFocus(holder.layoutHeader, 1.02f);
+                    TvFocusHelper.applyCircleFocus(holder.btnAnimeOptions);
+                }
+                return holder;
             }
         }
 
@@ -1664,6 +1732,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                 });
             }
 
+            TvFocusHelper.applyPopupFocus(popupView, R.id.item_franchise_toggle, R.id.item_franchise_delete_all);
             popupWindow.showAsDropDown(anchorView, 0, dpToPx(4));
         }
 
@@ -1680,8 +1749,8 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                 TextView tvTitle = dialogView.findViewById(R.id.dialogTitle);
                 TextView tvMessage = dialogView.findViewById(R.id.dialogMessage);
                 ImageButton btnClose = dialogView.findViewById(R.id.btnClose);
-                MaterialButton btnCancel = dialogView.findViewById(R.id.btnCancel);
-                MaterialButton btnDelete = dialogView.findViewById(R.id.btnDelete);
+                View btnCancel = dialogView.findViewById(R.id.btnCancel);
+                View btnDelete = dialogView.findViewById(R.id.btnDelete);
 
                 if (tvTitle != null) {
                     tvTitle.setText("Удалить франшизу?");
@@ -1714,6 +1783,15 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                         }
                         CustomToast.showSuccess(DownloadsActivity.this, "Франшиза удалена");
                     });
+                }
+
+                if (TvDeviceUtils.isTv(DownloadsActivity.this)) {
+                    TvFocusHelper.applyCircleFocus(btnClose);
+                    TvFocusHelper.applyRectFocus(btnCancel);
+                    TvFocusHelper.applyRectFocus(btnDelete);
+                    if (btnCancel != null) {
+                        btnCancel.post(btnCancel::requestFocus);
+                    }
                 }
 
                 dialog.show();
@@ -1764,6 +1842,7 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                 confirmDeleteAnime(anime);
             });
 
+            TvFocusHelper.applyPopupFocus(popupView, R.id.item_option_play, R.id.item_option_delete);
             popupWindow.showAsDropDown(anchorView, 0, dpToPx(4));
         }
 
@@ -1873,8 +1952,8 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                 TextView tvTitle = dialogView.findViewById(R.id.dialogTitle);
                 TextView tvMessage = dialogView.findViewById(R.id.dialogMessage);
                 ImageButton btnClose = dialogView.findViewById(R.id.btnClose);
-                MaterialButton btnCancel = dialogView.findViewById(R.id.btnCancel);
-                MaterialButton btnDelete = dialogView.findViewById(R.id.btnDelete);
+                View btnCancel = dialogView.findViewById(R.id.btnCancel);
+                View btnDelete = dialogView.findViewById(R.id.btnDelete);
 
                 String animeTitle = (anime != null && anime.getTitle() != null) ? anime.getTitle() : "аниме";
                 if (tvMessage != null) {
@@ -1902,6 +1981,15 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                         databaseManager.deleteDownloadedAnime(anime.getAnimeId());
                         CustomToast.showSuccess(DownloadsActivity.this, "Аниме удалено");
                     });
+                }
+
+                if (TvDeviceUtils.isTv(DownloadsActivity.this)) {
+                    TvFocusHelper.applyCircleFocus(btnClose);
+                    TvFocusHelper.applyRectFocus(btnCancel);
+                    TvFocusHelper.applyRectFocus(btnDelete);
+                    if (btnCancel != null) {
+                        btnCancel.post(btnCancel::requestFocus);
+                    }
                 }
 
                 dialog.show();

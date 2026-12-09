@@ -32,7 +32,6 @@ public class PlayerChronologyController {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private View btnOpenChronologyMap;
-    private View ibChronologyMap;
     private FranchiseResponse currentFranchiseResponse;
     private long currentShikimoriId = -1;
     private boolean hasAnimeInfoLoaded = false;
@@ -47,10 +46,8 @@ public class PlayerChronologyController {
         if (rootView == null) return;
 
         btnOpenChronologyMap = rootView.findViewById(R.id.btnOpenChronologyMap);
-        ibChronologyMap = rootView.findViewById(R.id.ibChronologyMap);
 
         bindChronologyTrigger(btnOpenChronologyMap);
-        bindChronologyTrigger(ibChronologyMap);
         syncTriggerButtonsState(false);
     }
 
@@ -77,10 +74,6 @@ public class PlayerChronologyController {
             }
             btnOpenChronologyMap.setEnabled(canOpen);
             btnOpenChronologyMap.setAlpha(alpha);
-        }
-        if (ibChronologyMap != null) {
-            ibChronologyMap.setEnabled(canOpen);
-            ibChronologyMap.setAlpha(alpha);
         }
     }
 

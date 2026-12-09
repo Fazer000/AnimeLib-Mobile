@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.animelib.R;
 import com.example.animelib.models.SearchResponse;
 import com.example.animelib.util.ImageLoader;
+import com.example.animelib.util.TvFocusHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,7 @@ public class SearchResultsAdapter extends RecyclerView.Adapter<SearchResultsAdap
     public SearchViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_search_result, parent, false);
+        TvFocusHelper.applyCardFocus(view, 1.02f);
         return new SearchViewHolder(view);
     }
     

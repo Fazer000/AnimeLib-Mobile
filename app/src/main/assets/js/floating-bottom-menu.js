@@ -5,6 +5,7 @@
     var HIDE_STYLE_ID = 'bs-hide-bottom-menu-style';
     var ROOT_ATTR = 'data-al-floating-nav';
     var lastAppliedVars = {};
+    var lastBuiltKeepVisible = null;
 
     function isIgnoredDomain() {
         try {
@@ -247,8 +248,32 @@
         setRootVarIfChanged(docEl, '--al-m3-nav-press-bg', pressBgCss);
     }
 
-    function buildCss() {
+    function buildCss(keepBottomMenuVisible) {
         var g = 'html[' + ROOT_ATTR + '="1"]';
+        var scrollVisibilityRule = keepBottomMenuVisible ? [
+            '/* On TV, keep custom bottom menu visible during scroll */',
+            g + ' body.head-track_unpinned [data-mobile-bottom-menu],',
+            g + ' .head-track_unpinned [data-mobile-bottom-menu],',
+            g + ' [data-mobile-bottom-menu].is-hidden,',
+            g + ' [data-mobile-bottom-menu].is-hide,',
+            g + ' [data-mobile-bottom-menu][data-hidden="true"] {',
+            '    transform: translateY(0) !important;',
+            '    opacity: 1 !important;',
+            '    pointer-events: auto !important;',
+            '}'
+        ].join('\n') : [
+            '/* Slide completely off-screen when site unpins/hides bottom menu on scroll */',
+            g + ' body.head-track_unpinned [data-mobile-bottom-menu],',
+            g + ' .head-track_unpinned [data-mobile-bottom-menu],',
+            g + ' [data-mobile-bottom-menu].is-hidden,',
+            g + ' [data-mobile-bottom-menu].is-hide,',
+            g + ' [data-mobile-bottom-menu][data-hidden="true"] {',
+            '    transform: translateY(calc(100% + 28px)) !important;',
+            '    opacity: 0 !important;',
+            '    pointer-events: none !important;',
+            '}'
+        ].join('\n');
+
         return [
             /* Pure visual M3 floating capsule shell — preserves site's own display, grid layout, areas & responsive visibility */
             g + ' [data-mobile-bottom-menu] {',
@@ -277,16 +302,7 @@
             '    transition: transform 280ms cubic-bezier(0.2, 0, 0, 1), opacity 220ms ease, box-shadow 240ms ease !important;',
             '}',
 
-            /* Slide completely off-screen when site unpins/hides bottom menu on scroll */
-            g + ' body.head-track_unpinned [data-mobile-bottom-menu],',
-            g + ' .head-track_unpinned [data-mobile-bottom-menu],',
-            g + ' [data-mobile-bottom-menu].is-hidden,',
-            g + ' [data-mobile-bottom-menu].is-hide,',
-            g + ' [data-mobile-bottom-menu][data-hidden="true"] {',
-            '    transform: translateY(calc(100% + 28px)) !important;',
-            '    opacity: 0 !important;',
-            '    pointer-events: none !important;',
-            '}',
+            scrollVisibilityRule,
 
             /* Anchor for decorative active pill without altering site's own item/icon styles */
             g + ' [data-mobile-bottom-menu] > [data-bottom-menu-name] {',
@@ -377,12 +393,20 @@
         syncThemeVars();
         attachHeadObserver();
 
+        var keepBottomMenuVisible = !!window.__animelibTvKeepBottomMenu;
         var existing = document.getElementById(STYLE_ID);
-        if (existing) return;
+        if (existing) {
+            if (lastBuiltKeepVisible !== keepBottomMenuVisible) {
+                existing.textContent = buildCss(keepBottomMenuVisible);
+                lastBuiltKeepVisible = keepBottomMenuVisible;
+            }
+            return;
+        }
 
         var styleEl = document.createElement('style');
         styleEl.id = STYLE_ID;
-        styleEl.textContent = buildCss();
+        styleEl.textContent = buildCss(keepBottomMenuVisible);
+        lastBuiltKeepVisible = keepBottomMenuVisible;
 
         var target = document.head || document.documentElement || document.body;
         if (target) {

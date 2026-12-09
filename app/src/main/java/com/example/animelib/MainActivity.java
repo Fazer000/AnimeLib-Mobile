@@ -292,6 +292,20 @@ public class MainActivity extends AppCompatActivity {
                 tvCursorOverlay,
                 this::shouldInterceptWebViewDpad
         );
+        tvCursorController.setOverlayClickDelegate(new TvWebViewCursorController.OverlayClickDelegate() {
+            @Override
+            public boolean hasClickableOverlayAtScreenPoint(int screenX, int screenY) {
+                return findClickableOverlayAtScreenPoint(screenX, screenY) != null;
+            }
+
+            @Override
+            public void dispatchClickAtScreenPoint(int screenX, int screenY) {
+                View target = findClickableOverlayAtScreenPoint(screenX, screenY);
+                if (target != null) {
+                    target.performClick();
+                }
+            }
+        });
         getSupportFragmentManager().addOnBackStackChangedListener(() -> {
             if (tvCursorController != null) {
                 tvCursorController.onHostUiStateChanged();
@@ -299,11 +313,45 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private View findClickableOverlayAtScreenPoint(int screenX, int screenY) {
+        if (getWindow() != null) {
+            View decor = getWindow().getDecorView();
+            View toastView = decor.findViewWithTag("CUSTOM_TOAST_VIEW_TAG");
+            if (toastView != null && toastView.isShown() && toastView.isClickable()
+                    && isPointInsideViewOnScreen(toastView, screenX, screenY)) {
+                return toastView;
+            }
+        }
+        View urlTopBanner = findViewById(R.id.urlTopBanner);
+        if (urlTopBanner != null && urlTopBanner.isShown()
+                && isPointInsideViewOnScreen(urlTopBanner, screenX, screenY)) {
+            View cisBtn = findViewById(R.id.btnBannerSelectCis);
+            if (cisBtn != null && cisBtn.isShown() && isPointInsideViewOnScreen(cisBtn, screenX, screenY)) {
+                return cisBtn;
+            }
+            View otherBtn = findViewById(R.id.btnBannerSelectOther);
+            if (otherBtn != null && otherBtn.isShown() && isPointInsideViewOnScreen(otherBtn, screenX, screenY)) {
+                return otherBtn;
+            }
+            return urlTopBanner;
+        }
+        return null;
+    }
+
+    private static boolean isPointInsideViewOnScreen(View view, int screenX, int screenY) {
+        int[] loc = new int[2];
+        view.getLocationOnScreen(loc);
+        return screenX >= loc[0]
+                && screenX <= loc[0] + view.getWidth()
+                && screenY >= loc[1]
+                && screenY <= loc[1] + view.getHeight();
+    }
+
     private boolean shouldInterceptWebViewDpad() {
         if (isFinishing() || isDestroyed() || isUrlInputShowing || isInitialWebSplashActive()) {
             return false;
         }
-        if (webViewController != null && webViewController.isCustomViewShowing()) {
+        if (webViewController != null && (webViewController.isCustomViewShowing() || webViewController.isErrorPageVisible())) {
             return false;
         }
         if (getSupportFragmentManager().getBackStackEntryCount() > 0) {

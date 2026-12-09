@@ -3,9 +3,9 @@
     <item android:state_focused="true">
         <shape android:shape="rectangle">
             <corners android:radius="@dimen/ds_radius_md" />
-            <solid android:color="@color/ds_accent_alpha_20" />
+            <solid android:color="@color/ds_accent_alpha_10" />
             <stroke
-                android:width="2dp"
+                android:width="0.5dp"
                 android:color="@color/ds_accent" />
         </shape>
     </item>

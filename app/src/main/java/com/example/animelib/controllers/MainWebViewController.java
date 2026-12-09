@@ -41,6 +41,8 @@ import com.example.animelib.util.CookieSyncManager;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.LatestViewsManager;
 import com.example.animelib.util.ThemeUtils;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.example.animelib.util.WebViewHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
@@ -119,6 +121,7 @@ public class MainWebViewController {
 
     private final JSInjectionsHandler jsInjectionsHandler;
     private final WebViewCallback callback;
+    private final boolean isTvMode;
 
     public MainWebViewController(
             AppCompatActivity activity,
@@ -137,6 +140,7 @@ public class MainWebViewController {
         this.fullscreenContainer = fullscreenContainer;
         this.jsInjectionsHandler = jsInjectionsHandler;
         this.callback = callback;
+        this.isTvMode = TvDeviceUtils.isTv(activity);
 
         initViews();
         setupWebView();
@@ -160,6 +164,18 @@ public class MainWebViewController {
                 activity.startActivity(intent);
             });
         }
+
+        if (isTvMode) {
+            if (webErrorLayout != null) {
+                webErrorLayout.setFocusable(false);
+            }
+            TvFocusHelper.applyAccentButtonFocus(btnRetryLoad);
+            TvFocusHelper.applyRectFocus(btnOpenDownloads);
+            if (btnRetryLoad != null && btnOpenDownloads != null) {
+                btnRetryLoad.setNextFocusRightId(R.id.btnOpenDownloads);
+                btnOpenDownloads.setNextFocusLeftId(R.id.btnRetryLoad);
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -171,7 +187,10 @@ public class MainWebViewController {
             webView.setBackgroundColor(ThemeUtils.getSiteHeaderColor(activity, null));
         } catch (Exception ignored) {}
 
-        WebViewHelper.configureCommonSettings(webView, WebViewHelper.MOBILE_USER_AGENT);
+        WebViewHelper.configureCommonSettings(
+                webView,
+                isTvMode ? WebViewHelper.DESKTOP_USER_AGENT : WebViewHelper.MOBILE_USER_AGENT
+        );
 
         WebSettings webSettings = webView.getSettings();
         webSettings.setCacheMode(isNetworkAvailable() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
@@ -334,6 +353,7 @@ public class MainWebViewController {
                 if (jsInjectionsHandler != null) {
                     jsInjectionsHandler.setupPlayerButtonListeners(view);
                 }
+                injectTvDesktopViewport(view);
             }
 
             @Override
@@ -355,6 +375,7 @@ public class MainWebViewController {
                 if (jsInjectionsHandler != null) {
                     jsInjectionsHandler.reinjectDomListeners(view);
                 }
+                injectTvDesktopViewport(view);
             }
 
             @Override
@@ -372,6 +393,7 @@ public class MainWebViewController {
                 if (jsInjectionsHandler != null) {
                     jsInjectionsHandler.reinjectDomListeners(view);
                 }
+                injectTvDesktopViewport(view);
                 CookieSyncManager.syncFromUrl(url);
                 CookieSyncManager.injectAuthLocalStorage(view);
                 LatestViewsManager.injectLatestViewsToWebView(view);
@@ -408,6 +430,7 @@ public class MainWebViewController {
                 if (jsInjectionsHandler != null) {
                     jsInjectionsHandler.reinjectDomListeners(view);
                 }
+                injectTvDesktopViewport(view);
             }
 
             @Override
@@ -694,6 +717,13 @@ public class MainWebViewController {
                             ? errorMsg
                             : ("Не удалось открыть страницу: " + (failingUrl != null ? failingUrl : "")));
                 }
+                if (isTvMode && btnRetryLoad != null) {
+                    btnRetryLoad.post(() -> {
+                        if (!isDestroyed && btnRetryLoad.getVisibility() == View.VISIBLE) {
+                            btnRetryLoad.requestFocus();
+                        }
+                    });
+                }
             }
 
             if (webView != null) {
@@ -866,6 +896,55 @@ public class MainWebViewController {
             return true;
         }
         return false;
+    }
+
+    public boolean isErrorPageVisible() {
+        return webErrorLayout != null && webErrorLayout.getVisibility() == View.VISIBLE;
+    }
+
+    private void injectTvDesktopViewport(WebView view) {
+        if (!isTvMode || view == null) {
+            return;
+        }
+        String url = view.getUrl();
+        if (url == null || "about:blank".equals(url)) {
+            return;
+        }
+        float density = activity.getResources().getDisplayMetrics().density;
+        int widthPx = view.getWidth() > 0 ? view.getWidth() : activity.getResources().getDisplayMetrics().widthPixels;
+        float widthDp = density > 0f ? (widthPx / density) : widthPx;
+        int targetWidth = Math.max(1280, Math.round(widthDp));
+        float initialScale = Math.max(0.35f, Math.min(1.0f, widthDp / (float) targetWidth));
+        String targetContent = String.format(
+                java.util.Locale.US,
+                "width=%d, initial-scale=%.3f, minimum-scale=0.3, maximum-scale=2.0",
+                targetWidth,
+                initialScale
+        );
+        String js = "(function(){"
+                + "try{"
+                + "  var target='" + targetContent + "';"
+                + "  var apply=function(){"
+                + "    var head=document.head||document.getElementsByTagName('head')[0];"
+                + "    if(!head)return;"
+                + "    var meta=document.querySelector('meta[name=\"viewport\"]');"
+                + "    if(!meta){"
+                + "      meta=document.createElement('meta');"
+                + "      meta.setAttribute('name','viewport');"
+                + "      head.appendChild(meta);"
+                + "    }"
+                + "    if(meta.getAttribute('content')!==target){"
+                + "      meta.setAttribute('content',target);"
+                + "    }"
+                + "  };"
+                + "  apply();"
+                + "  if(!window.__animelibTvViewportObs && window.MutationObserver && document.head){"
+                + "    window.__animelibTvViewportObs=new MutationObserver(function(){apply();});"
+                + "    window.__animelibTvViewportObs.observe(document.head,{childList:true,subtree:true,attributes:true,attributeFilter:['content']});"
+                + "  }"
+                + "}catch(e){}"
+                + "})();";
+        view.evaluateJavascript(js, null);
     }
 
     public void onStart() {

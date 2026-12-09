@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.util.Log;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -23,6 +24,9 @@ public final class WebViewHelper {
 
     public static final String MOBILE_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+
+    public static final String DESKTOP_USER_AGENT =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
     private WebViewHelper() {
     }
@@ -59,10 +63,7 @@ public final class WebViewHelper {
             settings.setUserAgentString(userAgent);
         }
 
-        try {
-            settings.setForceDark(WebSettings.FORCE_DARK_AUTO);
-        } catch (Exception ignored) {
-        }
+        applyForceDarkMode(settings, true);
 
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
@@ -75,14 +76,20 @@ public final class WebViewHelper {
         if (view == null) {
             return;
         }
+        applyForceDarkMode(view.getSettings(), !JSInjectionsHandler.isIgnoredColorDomain(url));
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void applyForceDarkMode(WebSettings settings, boolean forceDarkAuto) {
+        if (settings == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return;
+        }
+        int targetMode = forceDarkAuto ? WebSettings.FORCE_DARK_AUTO : WebSettings.FORCE_DARK_OFF;
         try {
-            int targetMode = JSInjectionsHandler.isIgnoredColorDomain(url)
-                    ? WebSettings.FORCE_DARK_OFF
-                    : WebSettings.FORCE_DARK_AUTO;
-            if (view.getSettings().getForceDark() != targetMode) {
-                view.getSettings().setForceDark(targetMode);
+            if (settings.getForceDark() != targetMode) {
+                settings.setForceDark(targetMode);
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         }
     }
 

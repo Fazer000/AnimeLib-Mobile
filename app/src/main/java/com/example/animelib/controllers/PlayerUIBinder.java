@@ -64,7 +64,6 @@ public class PlayerUIBinder {
 
     // Controller bar & Landscape episodes views
     public ImageButton ibClosePlayer;
-    public ImageButton ibChronologyMap;
     public ImageButton settingsButton;
     public TextView settingsQualityTag;
     public ImageButton menuToggleFullscreen;
@@ -174,7 +173,6 @@ public class PlayerUIBinder {
         this.controllerView = controllerView;
 
         ibClosePlayer = controllerView.findViewById(R.id.ibClosePlayer);
-        ibChronologyMap = controllerView.findViewById(R.id.ibChronologyMap);
         settingsButton = controllerView.findViewById(R.id.settingsButton);
         settingsQualityTag = controllerView.findViewById(R.id.settingsQualityTag);
         menuToggleFullscreen = controllerView.findViewById(R.id.menuToggleFullscreen);

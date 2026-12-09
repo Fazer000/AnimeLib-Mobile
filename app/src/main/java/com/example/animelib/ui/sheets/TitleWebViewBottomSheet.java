@@ -391,6 +391,9 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                     if (layoutWebError != null) {
                         layoutWebError.setVisibility(View.GONE);
                     }
+                    if (tvCursorController != null) {
+                        tvCursorController.onHostUiStateChanged();
+                    }
                     WebViewHelper.applyForceDarkForUrl(view, url);
                     if (jsInjectionsHandler != null) {
                         jsInjectionsHandler.setupPlayerButtonListeners(view);
@@ -454,6 +457,12 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                         }
                         if (layoutWebError != null) {
                             layoutWebError.setVisibility(View.VISIBLE);
+                        }
+                        if (tvCursorController != null) {
+                            tvCursorController.onHostUiStateChanged();
+                        }
+                        if (TvDeviceUtils.isTv(getContext()) && btnRetryWeb != null) {
+                            btnRetryWeb.post(btnRetryWeb::requestFocus);
                         }
                     }
                 }

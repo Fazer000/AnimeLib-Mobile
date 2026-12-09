@@ -9,6 +9,7 @@ import androidx.annotation.OptIn;
 import androidx.media3.common.util.UnstableApi;
 
 import com.example.animelib.VideoPlayerActivity;
+import com.example.animelib.util.TvDeviceUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -30,6 +31,8 @@ public class JSInjectionsHandler {
     private static final Map<String, String> JS_CACHE = new ConcurrentHashMap<>();
     private static volatile String cachedStartBundle = null;
     private static volatile String cachedFinishBundle = null;
+    private static volatile String cachedStartBundleTv = null;
+    private static volatile String cachedFinishBundleTv = null;
     private static final ExecutorService PRELOAD_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "js-preload");
         t.setDaemon(true);
@@ -70,6 +73,7 @@ public class JSInjectionsHandler {
 
     private final Context appContext;
     private final WeakReference<Context> contextRef;
+    private final boolean isTvMode;
 
     public interface OnPlayerButtonClickListener {
         void onPlayerButtonClicked(String buttonHref);
@@ -84,6 +88,7 @@ public class JSInjectionsHandler {
     public JSInjectionsHandler(Context context) {
         this.appContext = context != null ? context.getApplicationContext() : null;
         this.contextRef = new WeakReference<>(context);
+        this.isTvMode = TvDeviceUtils.isTv(context);
         preloadAssetsAsync(context);
     }
 
@@ -92,13 +97,20 @@ public class JSInjectionsHandler {
      * чтобы исключить чтение файлов из assets на UI-потоке и сократить число IPC вызовов evaluateJavascript.
      */
     public static void preloadAssetsAsync(final Context ctx) {
-        if (ctx == null || (cachedStartBundle != null && cachedFinishBundle != null)) {
+        if (ctx == null) {
+            return;
+        }
+        final boolean isTv = TvDeviceUtils.isTv(ctx);
+        boolean ready = isTv
+                ? (cachedStartBundleTv != null && cachedFinishBundleTv != null)
+                : (cachedStartBundle != null && cachedFinishBundle != null);
+        if (ready) {
             return;
         }
         final Context appCtx = ctx.getApplicationContext();
         PRELOAD_EXECUTOR.execute(() -> {
             try {
-                ensureBundlesBuilt(appCtx);
+                ensureBundlesBuilt(appCtx, isTv);
                 readAssetStatic(appCtx, "js/theme-color-override.js");
                 readAssetStatic(appCtx, "js/remove-bottom-menu.js");
             } catch (Exception e) {
@@ -107,19 +119,31 @@ public class JSInjectionsHandler {
         });
     }
 
-    private static synchronized void ensureBundlesBuilt(Context ctx) {
-        if (cachedStartBundle == null) {
-            cachedStartBundle = buildCombinedBundle(ctx, START_SCRIPTS);
-        }
-        if (cachedFinishBundle == null) {
-            cachedFinishBundle = buildCombinedBundle(ctx, FINISH_SCRIPTS);
+    private static synchronized void ensureBundlesBuilt(Context ctx, boolean isTv) {
+        if (isTv) {
+            if (cachedStartBundleTv == null) {
+                cachedStartBundleTv = buildCombinedBundle(ctx, START_SCRIPTS, true);
+            }
+            if (cachedFinishBundleTv == null) {
+                cachedFinishBundleTv = buildCombinedBundle(ctx, FINISH_SCRIPTS, true);
+            }
+        } else {
+            if (cachedStartBundle == null) {
+                cachedStartBundle = buildCombinedBundle(ctx, START_SCRIPTS, false);
+            }
+            if (cachedFinishBundle == null) {
+                cachedFinishBundle = buildCombinedBundle(ctx, FINISH_SCRIPTS, false);
+            }
         }
     }
 
-    private static String buildCombinedBundle(Context ctx, String[] paths) {
+    private static String buildCombinedBundle(Context ctx, String[] paths, boolean isTv) {
         StringBuilder sb = new StringBuilder(32768);
         sb.append("(function(){");
         sb.append("if(!window.location||!window.location.href||window.location.href==='about:blank'||!window.location.hostname){return;}");
+        if (isTv) {
+            sb.append("window.__animelibTvKeepBottomMenu=true;");
+        }
         for (String path : paths) {
             String code = readAssetStatic(ctx, path);
             if (code != null && !code.isEmpty()) {
@@ -142,10 +166,10 @@ public class JSInjectionsHandler {
      */
     public void setupPlayerButtonListeners(WebView webView) {
         if (webView == null) return;
-        String bundle = cachedStartBundle;
+        String bundle = isTvMode ? cachedStartBundleTv : cachedStartBundle;
         if (bundle == null) {
-            ensureBundlesBuilt(appContext);
-            bundle = cachedStartBundle;
+            ensureBundlesBuilt(appContext, isTvMode);
+            bundle = isTvMode ? cachedStartBundleTv : cachedStartBundle;
         }
         if (bundle != null && !bundle.isEmpty()) {
             webView.evaluateJavascript(bundle, null);
@@ -158,10 +182,10 @@ public class JSInjectionsHandler {
      */
     public void reinjectDomListeners(WebView webView) {
         if (webView == null) return;
-        String bundle = cachedFinishBundle;
+        String bundle = isTvMode ? cachedFinishBundleTv : cachedFinishBundle;
         if (bundle == null) {
-            ensureBundlesBuilt(appContext);
-            bundle = cachedFinishBundle;
+            ensureBundlesBuilt(appContext, isTvMode);
+            bundle = isTvMode ? cachedFinishBundleTv : cachedFinishBundle;
         }
         if (bundle != null && !bundle.isEmpty()) {
             webView.evaluateJavascript(bundle, null);

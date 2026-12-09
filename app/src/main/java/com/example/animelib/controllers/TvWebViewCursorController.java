@@ -31,6 +31,11 @@ public class TvWebViewCursorController {
         boolean shouldInterceptWebViewDpad();
     }
 
+    public interface OverlayClickDelegate {
+        boolean hasClickableOverlayAtScreenPoint(int screenX, int screenY);
+        void dispatchClickAtScreenPoint(int screenX, int screenY);
+    }
+
     private static final float INITIAL_SPEED_DP_PER_SEC = 280f;
     private static final float MAX_SPEED_DP_PER_SEC = 980f;
     private static final float ACCEL_RAMP_MS = 450f;
@@ -66,7 +71,9 @@ public class TvWebViewCursorController {
     private long lastJsScrollUptimeMs = 0L;
 
     private boolean isSelectKeyDown = false;
+    private boolean isOverlayClickDown = false;
     private long selectDownTimeMs = 0L;
+    private OverlayClickDelegate overlayClickDelegate;
 
     private final Runnable frameRunnable = new Runnable() {
         @Override
@@ -123,6 +130,10 @@ public class TvWebViewCursorController {
 
         overlayView.setVisibility(View.VISIBLE);
         overlayView.setCursorEnabled(true);
+    }
+
+    public void setOverlayClickDelegate(OverlayClickDelegate overlayClickDelegate) {
+        this.overlayClickDelegate = overlayClickDelegate;
     }
 
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
@@ -285,19 +296,43 @@ public class TvWebViewCursorController {
                 isSelectKeyDown = true;
                 selectDownTimeMs = SystemClock.uptimeMillis();
                 overlayView.setPressedState(true);
-                dispatchTouchToWebView(MotionEvent.ACTION_DOWN, selectDownTimeMs, selectDownTimeMs);
+                int[] screenPt = getCursorScreenPoint();
+                if (overlayClickDelegate != null
+                        && overlayClickDelegate.hasClickableOverlayAtScreenPoint(screenPt[0], screenPt[1])) {
+                    isOverlayClickDown = true;
+                } else {
+                    isOverlayClickDown = false;
+                    dispatchTouchToWebView(MotionEvent.ACTION_DOWN, selectDownTimeMs, selectDownTimeMs);
+                }
             }
             return true;
         } else if (action == KeyEvent.ACTION_UP) {
             if (isSelectKeyDown) {
-                long eventTime = SystemClock.uptimeMillis();
-                dispatchTouchToWebView(MotionEvent.ACTION_UP, selectDownTimeMs, eventTime);
+                if (isOverlayClickDown) {
+                    int[] screenPt = getCursorScreenPoint();
+                    if (overlayClickDelegate != null) {
+                        overlayClickDelegate.dispatchClickAtScreenPoint(screenPt[0], screenPt[1]);
+                    }
+                    isOverlayClickDown = false;
+                } else {
+                    long eventTime = SystemClock.uptimeMillis();
+                    dispatchTouchToWebView(MotionEvent.ACTION_UP, selectDownTimeMs, eventTime);
+                }
                 isSelectKeyDown = false;
                 overlayView.setPressedState(false);
             }
             return true;
         }
         return true;
+    }
+
+    private int[] getCursorScreenPoint() {
+        int[] overlayLoc = new int[2];
+        overlayView.getLocationOnScreen(overlayLoc);
+        return new int[]{
+                overlayLoc[0] + Math.round(overlayView.getCursorX()),
+                overlayLoc[1] + Math.round(overlayView.getCursorY())
+        };
     }
 
     private void startMoveLoop() {
@@ -523,9 +558,12 @@ public class TvWebViewCursorController {
         stopMoveLoop();
 
         if (isSelectKeyDown) {
-            long now = SystemClock.uptimeMillis();
-            dispatchTouchToWebView(MotionEvent.ACTION_CANCEL, selectDownTimeMs, now);
+            if (!isOverlayClickDown) {
+                long now = SystemClock.uptimeMillis();
+                dispatchTouchToWebView(MotionEvent.ACTION_CANCEL, selectDownTimeMs, now);
+            }
             isSelectKeyDown = false;
+            isOverlayClickDown = false;
             overlayView.setPressedState(false);
         }
     }

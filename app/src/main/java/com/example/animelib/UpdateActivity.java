@@ -27,6 +27,8 @@ import com.example.animelib.models.UpdateInfo;
 import com.example.animelib.services.AppUpdateDownloadService;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.ThemeUtils;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.example.animelib.util.UpdateManager;
 import com.example.animelib.util.markdown.RichTextRenderer;
 import com.google.android.material.button.MaterialButton;
@@ -359,6 +361,37 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
             btnRollbackToStable.setOnClickListener(v -> {
                 if (AppUpdateDownloadService.isDownloadActive()) return;
                 confirmAndRollback();
+            });
+        }
+
+        setupTvFocusIfNeeded(btnBack);
+    }
+
+    private void setupTvFocusIfNeeded(@Nullable ImageButton btnBack) {
+        if (!TvDeviceUtils.isTv(this)) {
+            return;
+        }
+        TvFocusHelper.applyCircleFocus(btnBack);
+        TvFocusHelper.applyRectFocus(betaUpdatesCard);
+        if (switchBetaUpdates != null) {
+            switchBetaUpdates.setFocusable(false);
+            switchBetaUpdates.setFocusableInTouchMode(false);
+            switchBetaUpdates.setClickable(false);
+        }
+        TvFocusHelper.applyRectFocus(btnReinstallBeta);
+        TvFocusHelper.applyRectFocus(btnRollbackToStable);
+        TvFocusHelper.applyAccentButtonFocus(btnDownload);
+        TvFocusHelper.applyRectFocus(btnCancelDownload);
+        TvFocusHelper.applyRectFocus(btnOpenGithub);
+
+        if (betaUpdatesCard != null) {
+            betaUpdatesCard.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (btnDownload != null && btnDownload.getVisibility() == View.VISIBLE && btnDownload.isEnabled()) {
+                    btnDownload.requestFocus();
+                } else if (betaUpdatesCard != null) {
+                    betaUpdatesCard.requestFocus();
+                }
             });
         }
     }
@@ -847,6 +880,15 @@ public class UpdateActivity extends AppCompatActivity implements AppUpdateDownlo
                 dialog.dismiss();
                 checkInstallPermissionAndDownload(targetStable, false);
             });
+        }
+
+        if (TvDeviceUtils.isTv(this)) {
+            TvFocusHelper.applyCircleFocus(btnClose);
+            TvFocusHelper.applyRectFocus(btnCancel);
+            TvFocusHelper.applyAccentButtonFocus(btnConfirm);
+            if (btnCancel != null) {
+                btnCancel.post(btnCancel::requestFocus);
+            }
         }
 
         dialog.show();

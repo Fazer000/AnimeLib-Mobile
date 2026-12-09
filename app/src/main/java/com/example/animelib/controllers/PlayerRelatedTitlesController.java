@@ -663,6 +663,13 @@ public class PlayerRelatedTitlesController {
             int offsetX = targetX - anchorX;
 
             popupWindow.showAsDropDown(anchor, offsetX, dpToPx(context, 6));
+            com.example.animelib.util.TvFocusHelper.applyPopupFocus(
+                    popupView,
+                    R.id.item_filter_all,
+                    R.id.item_filter_anime,
+                    R.id.item_filter_manga,
+                    R.id.item_filter_ranobe
+            );
         } catch (Exception e) {
             Log.e(TAG, "Error showing related filter popup", e);
         }

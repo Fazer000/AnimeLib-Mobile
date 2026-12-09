@@ -12,6 +12,8 @@
         android:id="@+id/toolbarLayout"
         android:layout_width="match_parent"
         android:layout_height="48dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="@color/ds_bg_header"
@@ -107,6 +109,8 @@
         android:id="@+id/layoutSearchContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingHorizontal="16dp"
@@ -201,6 +205,8 @@
                 android:id="@+id/containerDownloadedSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:orientation="vertical">
 
                 <TextView
@@ -219,6 +225,7 @@
                     android:id="@+id/rvDownloadedAnime"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:clipChildren="false"
                     android:clipToPadding="false"
                     android:focusable="false"
                     android:focusableInTouchMode="false"
@@ -232,6 +239,8 @@
                 android:id="@+id/layoutEmpty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:orientation="vertical"
                 android:gravity="center"
                 android:padding="32dp"

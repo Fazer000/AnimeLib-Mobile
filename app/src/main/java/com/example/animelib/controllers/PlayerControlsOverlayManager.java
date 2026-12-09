@@ -273,10 +273,6 @@ public class PlayerControlsOverlayManager {
         if (ui.pipButton != null && isTv) {
             ui.pipButton.setVisibility(View.GONE);
         }
-        if (ui.ibChronologyMap != null) {
-            boolean isOffline = callback != null && callback.isOfflineMode();
-            ui.ibChronologyMap.setVisibility(isTv && visible && !isOffline ? View.VISIBLE : View.GONE);
-        }
 
         boolean commentsDisabled = callback != null && callback.isCommentsDisabledInPlayer();
         PlayerCommentsController commentsCtrl = callback != null ? callback.getCommentsController() : null;

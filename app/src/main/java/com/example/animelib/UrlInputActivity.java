@@ -22,6 +22,8 @@ import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.ItemAnimationUtils;
 import com.example.animelib.util.SiteUtils;
 import com.example.animelib.util.ThemeUtils;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
@@ -181,6 +183,26 @@ public class UrlInputActivity extends AppCompatActivity {
 
         if (saveButton != null) {
             saveButton.setEnabled(true);
+        }
+
+        if (TvDeviceUtils.isTv(this)) {
+            TvFocusHelper.applyCardFocus(cardCis, 1.02f);
+            TvFocusHelper.applyCardFocus(cardOther, 1.02f);
+            TvFocusHelper.applyAccentButtonFocus(saveButton);
+            if (cardCis != null) {
+                cardCis.setNextFocusDownId(R.id.cardOther);
+            }
+            if (cardOther != null) {
+                cardOther.setNextFocusUpId(R.id.cardCis);
+                cardOther.setNextFocusDownId(R.id.saveButton);
+            }
+            if (saveButton != null) {
+                saveButton.setNextFocusUpId(R.id.cardOther);
+            }
+            View initial = selectedIsOther ? cardOther : cardCis;
+            if (initial != null) {
+                initial.post(initial::requestFocus);
+            }
         }
     }
 
