@@ -114,11 +114,18 @@ public class FlexibleBottomSheetUtils {
                 lp.leftMargin = marginHorizontal;
                 lp.rightMargin = marginHorizontal;
             } else {
-                boolean isWideTvWebSheet = (dialog instanceof TitleWebViewBottomSheet) && TvDeviceUtils.isTv(context);
-                int maxAllowedWidth = isWideTvWebSheet
-                        ? Math.min(Math.round(screenWidth * 0.76f),
-                                (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 880, metrics))
-                        : (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 418, metrics);
+                boolean isTv = TvDeviceUtils.isTv(context);
+                boolean isWideTvWebSheet = (dialog instanceof TitleWebViewBottomSheet) && isTv;
+                int maxAllowedWidth;
+                if (isWideTvWebSheet) {
+                    maxAllowedWidth = Math.min(Math.round(screenWidth * 0.76f),
+                            (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 880, metrics));
+                } else if (isTv) {
+                    maxAllowedWidth = Math.min(Math.round(screenWidth * 0.62f),
+                            (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 540, metrics));
+                } else {
+                    maxAllowedWidth = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 418, metrics);
+                }
                 int availableWidth = screenWidth - (marginHorizontal * 2);
                 if (availableWidth > maxAllowedWidth) {
                     lp.width = maxAllowedWidth;

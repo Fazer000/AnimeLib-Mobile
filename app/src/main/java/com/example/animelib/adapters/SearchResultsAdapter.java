@@ -205,6 +205,21 @@ public class SearchResultsAdapter extends RecyclerView.Adapter<SearchResultsAdap
                 }
                 return false;
             });
+
+            // TV shortcut: MENU / PLAY opens player directly without holding OK
+            itemView.setOnKeyListener((v, keyCode, event) -> {
+                if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
+                        && event.getRepeatCount() == 0
+                        && (keyCode == android.view.KeyEvent.KEYCODE_MENU
+                                || keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY
+                                || keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                        && com.example.animelib.util.TvDeviceUtils.isTv(v.getContext())
+                        && listener != null) {
+                    listener.onItemLongClick(item);
+                    return true;
+                }
+                return false;
+            });
         }
     }
 }

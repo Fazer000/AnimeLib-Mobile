@@ -22,6 +22,7 @@ import com.example.animelib.managers.GesturesManager;
 import com.example.animelib.managers.PlayersManager;
 import com.example.animelib.managers.RelatedTitlesManager;
 import com.example.animelib.util.TvFocusHelper;
+import com.google.android.material.tabs.TabLayout;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -158,10 +159,10 @@ public class TvPlayerInputController {
         view.setFocusableInTouchMode(false);
         view.setBackgroundResource(R.drawable.bg_tv_player_focus_circle);
         view.setForeground(null);
-        ensureUnclippedImmediateParents(view);
+        TvFocusHelper.ensureUnclippedParents(view);
         view.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
-                ensureUnclippedImmediateParents(v);
+                TvFocusHelper.ensureUnclippedParents(v);
             }
             float targetScale = hasFocus ? 1.04f : 1.0f;
             v.animate().cancel();
@@ -178,10 +179,10 @@ public class TvPlayerInputController {
         view.setFocusable(true);
         view.setFocusableInTouchMode(false);
         view.setForeground(ContextCompat.getDrawable(activity, R.drawable.bg_tv_player_focus_pill));
-        ensureUnclippedImmediateParents(view);
+        TvFocusHelper.ensureUnclippedParents(view);
         view.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
-                ensureUnclippedImmediateParents(v);
+                TvFocusHelper.ensureUnclippedParents(v);
             }
             float targetScale = hasFocus ? 1.02f : 1.0f;
             v.animate().cancel();
@@ -191,21 +192,6 @@ public class TvPlayerInputController {
                     .setDuration(120L)
                     .start();
         });
-    }
-
-    private static void ensureUnclippedImmediateParents(@NonNull View view) {
-        android.view.ViewParent parent = view.getParent();
-        int depth = 0;
-        while (parent instanceof ViewGroup && depth < 2) {
-            ViewGroup vg = (ViewGroup) parent;
-            if (vg instanceof RecyclerView) {
-                break;
-            }
-            vg.setClipChildren(false);
-            vg.setClipToPadding(false);
-            parent = vg.getParent();
-            depth++;
-        }
     }
 
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
@@ -421,11 +407,163 @@ public class TvPlayerInputController {
                     return true;
                 }
             }
+            if (resolvePanelFallbackFocus(ui, activeContainer, currentFocus, keyCode)) {
+                activePanelConsumedDpadKeyCode = keyCode;
+                return true;
+            }
         }
 
         // Не выпускаем фокус за пределы активной панели/оверлея на контролы плеера
         activePanelConsumedDpadKeyCode = keyCode;
         return true;
+    }
+
+    private boolean resolvePanelFallbackFocus(@NonNull PlayerUIBinder ui,
+                                              @NonNull View activeContainer,
+                                              @NonNull View currentFocus,
+                                              int keyCode) {
+        if (keyCode != KeyEvent.KEYCODE_DPAD_UP && keyCode != KeyEvent.KEYCODE_DPAD_DOWN) {
+            return false;
+        }
+
+        if (activeContainer == ui.slidingMenuPanel) {
+            View tabLayout = activeContainer.findViewById(R.id.tabLayout);
+            View filterBar = activeContainer.findViewById(R.id.voiceoverFilterBar);
+            View playersContainer = activeContainer.findViewById(R.id.playersContainer);
+
+            boolean inHeader = currentFocus.getId() == R.id.closeMenuButton
+                    || currentFocus.getId() == R.id.btnDownloadFromMenu;
+            boolean inTabs = tabLayout != null && isDescendantOf(currentFocus, tabLayout);
+            boolean inFilter = filterBar != null && isDescendantOf(currentFocus, filterBar);
+            boolean inContent = playersContainer != null && isDescendantOf(currentFocus, playersContainer);
+
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (inHeader) {
+                    return focusSelectedTab(tabLayout)
+                            || focusFirstNavigable(activeContainer, R.id.btnSortVoiceovers, R.id.btnClearVoiceoversSearch, R.id.etSearchVoiceovers)
+                            || focusVoiceoverList();
+                }
+                if (inTabs) {
+                    return focusFirstNavigable(activeContainer, R.id.btnSortVoiceovers, R.id.btnClearVoiceoversSearch, R.id.etSearchVoiceovers)
+                            || focusVoiceoverList();
+                }
+            } else {
+                if (inContent) {
+                    return focusFirstNavigable(activeContainer, R.id.btnSortVoiceovers, R.id.btnClearVoiceoversSearch, R.id.etSearchVoiceovers)
+                            || focusSelectedTab(tabLayout)
+                            || focusFirstNavigable(activeContainer, R.id.closeMenuButton, R.id.btnDownloadFromMenu);
+                }
+                if (inFilter) {
+                    return focusSelectedTab(tabLayout)
+                            || focusFirstNavigable(activeContainer, R.id.closeMenuButton, R.id.btnDownloadFromMenu);
+                }
+                if (inTabs) {
+                    return focusFirstNavigable(activeContainer, R.id.closeMenuButton, R.id.btnDownloadFromMenu);
+                }
+            }
+        } else if (activeContainer == ui.commentsPanel) {
+            View commentsContainer = activeContainer.findViewById(R.id.commentsContainer);
+            View commentInputContainer = activeContainer.findViewById(R.id.commentInputContainer);
+
+            boolean inHeader = currentFocus.getId() == R.id.btnSortComments
+                    || currentFocus.getId() == R.id.btnCommentSettings
+                    || currentFocus.getId() == R.id.btnCommentRules
+                    || currentFocus.getId() == R.id.closeCommentsButton;
+            boolean inBody = commentsContainer != null && isDescendantOf(currentFocus, commentsContainer);
+            boolean inInput = commentInputContainer != null && isDescendantOf(currentFocus, commentInputContainer);
+
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (inHeader) {
+                    return focusCommentsBody(activeContainer)
+                            || focusCommentsInput(activeContainer);
+                }
+                if (inBody) {
+                    return focusCommentsInput(activeContainer);
+                }
+            } else {
+                if (inInput) {
+                    return focusCommentsBody(activeContainer)
+                            || focusFirstNavigable(activeContainer, R.id.btnSortComments, R.id.btnCommentSettings, R.id.btnCommentRules, R.id.closeCommentsButton);
+                }
+                if (inBody) {
+                    return focusFirstNavigable(activeContainer, R.id.btnSortComments, R.id.btnCommentSettings, R.id.btnCommentRules, R.id.closeCommentsButton);
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private boolean focusVoiceoverList() {
+        PlayersManager pm = host.getPlayersManager();
+        return pm != null && pm.focusActiveTabVoiceoverList();
+    }
+
+    private static boolean focusSelectedTab(@Nullable View tabLayoutView) {
+        if (!(tabLayoutView instanceof TabLayout) || tabLayoutView.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        TabLayout tabLayout = (TabLayout) tabLayoutView;
+        int count = tabLayout.getTabCount();
+        if (count <= 0) {
+            return false;
+        }
+        int selected = tabLayout.getSelectedTabPosition();
+        if (selected >= 0 && selected < count) {
+            TabLayout.Tab tab = tabLayout.getTabAt(selected);
+            if (tab != null && isNavigable(tab.view) && tab.view.requestFocus()) {
+                return true;
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            TabLayout.Tab tab = tabLayout.getTabAt(i);
+            if (tab != null && isNavigable(tab.view) && tab.view.requestFocus()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean focusCommentsBody(@NonNull View commentsPanel) {
+        View loadingOverlay = commentsPanel.findViewById(R.id.commentsLoadingOverlay);
+        boolean isLoading = loadingOverlay != null && loadingOverlay.getVisibility() == View.VISIBLE;
+        if (!isLoading) {
+            RecyclerView rv = commentsPanel.findViewById(R.id.commentsRecyclerView);
+            if (rv != null && rv.getVisibility() == View.VISIBLE && rv.getChildCount() > 0) {
+                View firstChild = rv.getChildAt(0);
+                if (firstChild != null && firstChild.requestFocus()) {
+                    return true;
+                }
+                if (rv.requestFocus()) {
+                    return true;
+                }
+            }
+        }
+        return focusFirstNavigable(commentsPanel, R.id.btnRetryComments, R.id.btnLandscapeEnableComments);
+    }
+
+    private static boolean focusCommentsInput(@NonNull View commentsPanel) {
+        View inputContainer = commentsPanel.findViewById(R.id.commentInputContainer);
+        if (inputContainer == null || inputContainer.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        return focusFirstNavigable(
+                inputContainer,
+                R.id.commentInputField,
+                R.id.btnFormatBold,
+                R.id.btnSendComment,
+                R.id.btnCancelReply
+        );
+    }
+
+    private static boolean focusFirstNavigable(@NonNull View root, int... ids) {
+        for (int id : ids) {
+            View candidate = root.findViewById(id);
+            if (isNavigable(candidate) && candidate.requestFocus()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int keyCodeToFocusDirection(int keyCode) {
@@ -576,6 +714,7 @@ public class TvPlayerInputController {
                 return true;
 
             case KeyEvent.KEYCODE_MEDIA_NEXT:
+            case KeyEvent.KEYCODE_CHANNEL_UP:
                 if (action == KeyEvent.ACTION_DOWN && repeatCount == 0) {
                     EpisodesManager em = host.getEpisodesManager();
                     if (em != null) {
@@ -585,6 +724,7 @@ public class TvPlayerInputController {
                 return true;
 
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+            case KeyEvent.KEYCODE_CHANNEL_DOWN:
                 if (action == KeyEvent.ACTION_DOWN && repeatCount == 0) {
                     EpisodesManager em = host.getEpisodesManager();
                     if (em != null) {

@@ -130,7 +130,9 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
             });
+            anixartImportBottomSheet.setOnDismissListener(dialog -> notifyTvCursorUiStateChanged(true));
             anixartImportBottomSheet.show();
+            notifyTvCursorUiStateChanged(false);
         }
     }
 
@@ -178,6 +180,7 @@ public class MainActivity extends AppCompatActivity {
             hasCompletedInitialWebSplash = true;
             updateSystemBarColors();
             flushPendingBannerAfterSplash();
+            notifyTvCursorUiStateChanged(true);
         });
         if (hasCompletedInitialWebSplash) {
             webSplashController.dismissImmediately();
@@ -258,6 +261,11 @@ public class MainActivity extends AppCompatActivity {
                     public boolean isInitialSplashActive() {
                         return isInitialWebSplashActive();
                     }
+
+                    @Override
+                    public void onWebUiVisibilityChanged() {
+                        notifyTvCursorUiStateChanged(true);
+                    }
                 }
         );
 
@@ -307,10 +315,18 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         getSupportFragmentManager().addOnBackStackChangedListener(() -> {
-            if (tvCursorController != null) {
-                tvCursorController.onHostUiStateChanged();
-            }
+            notifyTvCursorUiStateChanged(getSupportFragmentManager().getBackStackEntryCount() == 0);
         });
+    }
+
+    private void notifyTvCursorUiStateChanged(boolean showIfActive) {
+        if (tvCursorController == null) {
+            return;
+        }
+        tvCursorController.onHostUiStateChanged();
+        if (showIfActive && shouldInterceptWebViewDpad()) {
+            tvCursorController.showInitialCursor();
+        }
     }
 
     private View findClickableOverlayAtScreenPoint(int screenX, int screenY) {
@@ -374,8 +390,17 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (tvCursorController != null && tvCursorController.dispatchKeyEvent(event)) {
-            return true;
+        if (tvCursorController != null) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_SEARCH && shouldInterceptWebViewDpad()) {
+                if (event.getAction() == KeyEvent.ACTION_UP) {
+                    tvCursorController.cancelActiveInput();
+                    showSearchFragment();
+                }
+                return true;
+            }
+            if (tvCursorController.dispatchKeyEvent(event)) {
+                return true;
+            }
         }
         return super.dispatchKeyEvent(event);
     }
@@ -488,10 +513,12 @@ public class MainActivity extends AppCompatActivity {
                 if (!isFinishing() && !isDestroyed()) {
                     updateSystemBarColors();
                     flushPendingBannerAfterSplash();
+                    notifyTvCursorUiStateChanged(true);
                 }
             });
         } else {
             flushPendingBannerAfterSplash();
+            notifyTvCursorUiStateChanged(true);
         }
     }
 
@@ -757,6 +784,9 @@ public class MainActivity extends AppCompatActivity {
             public void handleOnBackPressed() {
                 if (webViewController != null && webViewController.isCustomViewShowing()) {
                     webViewController.hideCustomView();
+                } else if ((webViewController != null && webViewController.isErrorPageVisible())
+                        || (webErrorLayout != null && webErrorLayout.getVisibility() == View.VISIBLE)) {
+                    performDefaultWebViewBack(this);
                 } else if (webView != null && jsInjectionsHandler != null) {
                     if (isHandlingHeaderBack) {
                         return;
@@ -811,7 +841,9 @@ public class MainActivity extends AppCompatActivity {
             ThemeUtils.saveThemePreference(this, themeMode);
             onAppThemeSelected(themeMode);
         });
+        themeBottomSheet.setOnDismissListener(dialog -> notifyTvCursorUiStateChanged(true));
         themeBottomSheet.show();
+        notifyTvCursorUiStateChanged(false);
     }
 
     public void showSearchFragment() {
@@ -928,7 +960,9 @@ public class MainActivity extends AppCompatActivity {
                     dialogData.currentValue,
                     (value, text) -> updateSelectButton(dialogData.selectId, value, text)
                 );
+            customSelectBottomSheet.setOnDismissListener(dialog -> notifyTvCursorUiStateChanged(true));
             customSelectBottomSheet.show();
+            notifyTvCursorUiStateChanged(false);
 
             Log.d("MainActivity", "Custom select bottom sheet shown for: " + dialogData.selectId);
 
@@ -1045,8 +1079,10 @@ public class MainActivity extends AppCompatActivity {
                 if (webView != null) {
                     webView.post(() -> webView.evaluateJavascript("if (window.animelibKillSitesPopup) window.animelibKillSitesPopup();", null));
                 }
+                notifyTvCursorUiStateChanged(true);
             });
             siteSelectionBottomSheet.show();
+            notifyTvCursorUiStateChanged(false);
             if (webView != null) {
                 webView.post(() -> webView.evaluateJavascript("if (window.animelibKillSitesPopup) window.animelibKillSitesPopup();", null));
             }

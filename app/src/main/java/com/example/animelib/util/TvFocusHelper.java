@@ -149,9 +149,15 @@ public final class TvFocusHelper {
         if (view == null) return;
 
         if (view instanceof EditText
-                || view instanceof Slider
-                || view instanceof SeekBar
                 || view instanceof WebView) {
+            return;
+        }
+
+        if (view instanceof Slider || view instanceof SeekBar) {
+            ensureUnclippedParents(view);
+            view.setFocusable(true);
+            view.setFocusableInTouchMode(false);
+            view.setForeground(ContextCompat.getDrawable(view.getContext(), R.drawable.bg_tv_surface_focus_rect));
             return;
         }
 
@@ -307,18 +313,16 @@ public final class TvFocusHelper {
         });
     }
 
-    private static void ensureUnclippedParents(@NonNull View view) {
+    public static void ensureUnclippedParents(@NonNull View view) {
         ViewParent parent = view.getParent();
         int depth = 0;
         while (parent instanceof ViewGroup && depth < 2) {
             ViewGroup vg = (ViewGroup) parent;
-            if (vg instanceof RecyclerView
-                    || vg instanceof ScrollView
-                    || vg instanceof NestedScrollView
-                    || vg instanceof HorizontalScrollView
-                    || vg instanceof ViewPager2
+            if (vg.getId() == android.R.id.content
+                    || isScrollableOrClippingBoundary(vg)
                     || vg instanceof CardView
-                    || vg instanceof DraggableSidePanel) {
+                    || vg instanceof DraggableSidePanel
+                    || containsScrollableView(vg)) {
                 break;
             }
             vg.setClipChildren(false);
@@ -326,6 +330,29 @@ public final class TvFocusHelper {
             parent = vg.getParent();
             depth++;
         }
+    }
+
+    private static boolean containsScrollableView(@NonNull ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (isScrollableOrClippingBoundary(child)) {
+                return true;
+            }
+            if (child instanceof ViewGroup && containsScrollableView((ViewGroup) child)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isScrollableOrClippingBoundary(@NonNull View view) {
+        return view instanceof RecyclerView
+                || view instanceof ScrollView
+                || view instanceof NestedScrollView
+                || view instanceof HorizontalScrollView
+                || view instanceof ViewPager2
+                || view instanceof WebView
+                || view instanceof android.widget.AdapterView<?>;
     }
 
     public static boolean isDescendantOrSelf(@Nullable View view, @Nullable View container) {

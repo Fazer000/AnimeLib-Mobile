@@ -84,6 +84,7 @@ public class MainWebViewController {
         void onInitialPageLoaded(String loadedUrl);
         void onInitialPageLoadFailed(String failingUrl);
         boolean isInitialSplashActive();
+        default void onWebUiVisibilityChanged() {}
     }
 
     private final AppCompatActivity activity;
@@ -517,6 +518,9 @@ public class MainWebViewController {
                 fullscreenContainer.setVisibility(View.VISIBLE);
 
                 webView.setVisibility(View.GONE);
+                if (MainWebViewController.this.callback != null) {
+                    MainWebViewController.this.callback.onWebUiVisibilityChanged();
+                }
             }
 
             @Override
@@ -532,6 +536,9 @@ public class MainWebViewController {
                 webView.setVisibility(View.VISIBLE);
                 if (customViewCallback != null) {
                     customViewCallback.onCustomViewHidden();
+                }
+                if (MainWebViewController.this.callback != null) {
+                    MainWebViewController.this.callback.onWebUiVisibilityChanged();
                 }
             }
         });
@@ -735,9 +742,12 @@ public class MainWebViewController {
                 swipeRefreshLayout.setRefreshing(false);
             }
 
-            if (callback != null && callback.isInitialSplashActive()) {
-                hasNotifiedInitialPageLoaded = true;
-                callback.onInitialPageLoadFailed(failingUrl);
+            if (callback != null) {
+                callback.onWebUiVisibilityChanged();
+                if (callback.isInitialSplashActive()) {
+                    hasNotifiedInitialPageLoaded = true;
+                    callback.onInitialPageLoadFailed(failingUrl);
+                }
             }
         });
     }
@@ -748,6 +758,9 @@ public class MainWebViewController {
         }
         if (webView != null) {
             webView.setVisibility(View.VISIBLE);
+            if (callback != null) {
+                callback.onWebUiVisibilityChanged();
+            }
             webView.getSettings().setCacheMode(isNetworkAvailable() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
             if (lastFailedUrl != null && !lastFailedUrl.isEmpty() && !"about:blank".equals(lastFailedUrl)) {
                 String retryUrl = lastFailedUrl;

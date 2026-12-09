@@ -82,12 +82,14 @@
         <activity
             android:name="com.example.animelib.DownloadsActivity"
             android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
             android:label="Скачанные аниме"
             android:theme="@style/Theme.AnimeLIB.HeaderBar" />
 
         <activity
             android:name="com.example.animelib.UpdateActivity"
             android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
             android:label="Обновление приложения"
             android:launchMode="singleTop"
             android:theme="@style/Theme.AnimeLIB.HeaderBar" />

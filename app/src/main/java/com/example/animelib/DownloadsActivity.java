@@ -207,9 +207,24 @@ public class DownloadsActivity extends AppCompatActivity implements DownloadServ
                         if (imm != null) {
                             imm.hideSoftInputFromWindow(etSearchDownloads.getWindowToken(), 0);
                         }
-                        if (rvDownloadedAnime != null) {
-                            rvDownloadedAnime.post(() -> rvDownloadedAnime.requestFocus());
-                        }
+                        etSearchDownloads.post(() -> {
+                            if (rvDownloadedAnime != null
+                                    && rvDownloadedAnime.getVisibility() == View.VISIBLE
+                                    && rvDownloadedAnime.getChildCount() > 0) {
+                                rvDownloadedAnime.requestFocus();
+                            } else if (rvDownloadQueue != null
+                                    && containerQueueSection != null
+                                    && containerQueueSection.getVisibility() == View.VISIBLE
+                                    && rvDownloadQueue.getChildCount() > 0) {
+                                rvDownloadQueue.requestFocus();
+                            } else if (btnBackToApp != null && btnBackToApp.getVisibility() == View.VISIBLE) {
+                                btnBackToApp.requestFocus();
+                            } else if (btnClearSearch != null && btnClearSearch.getVisibility() == View.VISIBLE) {
+                                btnClearSearch.requestFocus();
+                            } else if (btnBack != null) {
+                                btnBack.requestFocus();
+                            }
+                        });
                         return true;
                     }
                     return false;
