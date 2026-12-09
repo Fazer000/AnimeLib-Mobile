@@ -40,6 +40,8 @@ public class PlayerRelatedTitlesController {
         PlayerDialogsController getPlayerDialogsController();
         void saveLatestViewOnExit();
         boolean isOfflineMode();
+        default boolean canOpenChronologyMap() { return false; }
+        default void openChronologyMap() {}
         void safeRunOnUiThread(Runnable runnable);
     }
 
@@ -151,6 +153,16 @@ public class PlayerRelatedTitlesController {
                     relatedAnimeTitle, relatedAnimeEngTitle, relatedAnimeTypeChip,
                     relatedAnimeStatusChip, relatedAnimeYearChip, relatedAnimeAgeChip,
                     relatedAnimeRating, relatedAnimeVotes, relatedAnimeEpisodes
+            );
+            View btnRelatedChronologyMap = rootOverlay.findViewById(R.id.btnRelatedChronologyMap);
+            relatedTitlesManager.setChronologyMapButton(
+                    btnRelatedChronologyMap,
+                    () -> callback != null && callback.canOpenChronologyMap(),
+                    () -> {
+                        if (callback != null) {
+                            callback.openChronologyMap();
+                        }
+                    }
             );
             relatedTitlesManager.setAdapter(relatedTitlesAdapter);
         }

@@ -938,6 +938,18 @@ public class VideoPlayerActivity extends AppCompatActivity {
             }
 
             @Override
+            public boolean canOpenChronologyMap() {
+                return playerChronologyController != null && playerChronologyController.canOpenChronology();
+            }
+
+            @Override
+            public void openChronologyMap() {
+                if (playerChronologyController != null) {
+                    playerChronologyController.openChronologyMapSheet();
+                }
+            }
+
+            @Override
             public void safeRunOnUiThread(Runnable runnable) {
                 VideoPlayerActivity.this.safeRunOnUiThread(runnable);
             }
@@ -2317,6 +2329,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             setupFullscreen();
+            if (tvPlayerInputController != null) {
+                tvPlayerInputController.ensureControllerFocus();
+            }
         }
     }
 
@@ -2733,6 +2748,11 @@ public class VideoPlayerActivity extends AppCompatActivity {
             @Override
             public PlayerRelatedTitlesController getRelatedTitlesController() {
                 return playerRelatedTitlesController;
+            }
+
+            @Override
+            public PlayerNextEpisodeController getNextEpisodeController() {
+                return playerNextEpisodeController;
             }
 
             @Override

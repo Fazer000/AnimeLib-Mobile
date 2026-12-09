@@ -29,8 +29,12 @@ import java.util.Map;
 import com.example.animelib.MainActivity;
 import com.example.animelib.R;
 import com.example.animelib.controllers.JSInjectionsHandler;
+import com.example.animelib.controllers.TvWebViewCursorController;
+import com.example.animelib.ui.views.TvCursorOverlayView;
 import com.example.animelib.util.CookieSyncManager;
 import com.example.animelib.VideoPlayerActivity;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.WebViewHelper;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -50,6 +54,8 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
     private View layoutWebError;
     private Button btnRetryWeb;
     private JSInjectionsHandler jsInjectionsHandler;
+    private TvCursorOverlayView tvCursorOverlayView;
+    private TvWebViewCursorController tvCursorController;
     private boolean isNavigatingToPlayer = false;
     private boolean isCheckingHeaderBack = false;
     private boolean bypassHeaderBackCheck = false;
@@ -156,8 +162,59 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
 
         initViews(view);
         setupWebView();
+        setupTvCursorIfNeeded(webViewContainer);
         loadUrl();
         setupBehavior();
+    }
+
+    private void setupTvCursorIfNeeded(FrameLayout webViewContainer) {
+        if (!TvDeviceUtils.isTv(getContext()) || webViewContainer == null || webViewTitle == null) {
+            return;
+        }
+        TvFocusHelper.applyCircleFocus(btnRefreshWeb);
+        TvFocusHelper.applyCircleFocus(btnCloseWeb);
+        TvFocusHelper.applyRectFocus(btnRetryWeb);
+
+        tvCursorOverlayView = new TvCursorOverlayView(getContext());
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        );
+        tvCursorOverlayView.setLayoutParams(lp);
+        tvCursorOverlayView.setElevation(16f * getContext().getResources().getDisplayMetrics().density);
+        webViewContainer.addView(tvCursorOverlayView);
+
+        tvCursorController = new TvWebViewCursorController(
+                webViewContainer,
+                webViewTitle,
+                tvCursorOverlayView,
+                () -> isShowing()
+                        && webViewTitle != null
+                        && (layoutWebError == null || layoutWebError.getVisibility() != View.VISIBLE)
+                        && !isHeaderControlFocused()
+        );
+    }
+
+    private boolean isHeaderControlFocused() {
+        return (btnRefreshWeb != null && btnRefreshWeb.hasFocus())
+                || (btnCloseWeb != null && btnCloseWeb.hasFocus());
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(@NonNull android.view.KeyEvent event) {
+        if (tvCursorController != null) {
+            if (isHeaderControlFocused()
+                    && event.getAction() == android.view.KeyEvent.ACTION_DOWN
+                    && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (btnRefreshWeb != null) btnRefreshWeb.clearFocus();
+                if (btnCloseWeb != null) btnCloseWeb.clearFocus();
+                return true;
+            }
+            if (tvCursorController.dispatchKeyEvent(event)) {
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private void setupBehavior() {
@@ -469,6 +526,11 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
 
     @Override
     public void dismiss() {
+        if (tvCursorController != null) {
+            tvCursorController.destroy();
+            tvCursorController = null;
+        }
+        tvCursorOverlayView = null;
         if (webViewTitle != null) {
             final WebView wv = webViewTitle;
             webViewTitle = null;

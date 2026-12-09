@@ -40,6 +40,8 @@ import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
 import com.example.animelib.services.DownloadService;
 import com.example.animelib.util.DesignTokens;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
@@ -450,12 +452,14 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                         .alpha(1f)
                         .translationX(0f)
                         .setDuration(180)
+                        .withEndAction(() -> focusStep1OnTv())
                         .start();
                 })
                 .start();
         } else {
             layoutStep1.setVisibility(View.VISIBLE);
             layoutStep2.setVisibility(View.GONE);
+            focusStep1OnTv();
         }
     }
 
@@ -482,12 +486,30 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                         .alpha(1f)
                         .translationX(0f)
                         .setDuration(180)
+                        .withEndAction(() -> focusStep2OnTv())
                         .start();
                 })
                 .start();
         } else {
             layoutStep1.setVisibility(View.GONE);
             layoutStep2.setVisibility(View.VISIBLE);
+            focusStep2OnTv();
+        }
+    }
+
+    private void focusStep1OnTv() {
+        View root = getView();
+        if (root != null && TvDeviceUtils.isTv(root.getContext())) {
+            root.post(() -> TvFocusHelper.requestInitialFocus(
+                    layoutStep1, R.id.rvVoiceovers, R.id.chipPlayerAnimelib, R.id.btnNextStep));
+        }
+    }
+
+    private void focusStep2OnTv() {
+        View root = getView();
+        if (root != null && TvDeviceUtils.isTv(root.getContext())) {
+            root.post(() -> TvFocusHelper.requestInitialFocus(
+                    layoutStep2, R.id.rvEpisodes, R.id.btnDownload, R.id.btnSelectAll));
         }
     }
 
@@ -907,6 +929,9 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         chip.setPadding(pdH, 0, pdH, 0);
         chip.setClickable(true);
         chip.setFocusable(true);
+        if (TvDeviceUtils.isTv(ctx)) {
+            TvFocusHelper.applyRectFocus(chip);
+        }
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1103,7 +1128,13 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 closeCrossBtn.setOnClickListener(v -> dialog.dismiss());
             }
 
+            if (TvDeviceUtils.isTv(requireContext())) {
+                TvFocusHelper.applyFocusTree(dialogView);
+            }
             dialog.show();
+            if (TvDeviceUtils.isTv(requireContext())) {
+                dialogView.post(() -> TvFocusHelper.requestInitialFocus(dialogView, R.id.retryButton, R.id.exitButton));
+            }
         } catch (Exception e) {
             com.example.animelib.util.CustomToast.show(requireContext(), message);
         }
@@ -1310,7 +1341,9 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         @Override
         public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_voiceover_choice, parent, false);
-            return new ViewHolder(view);
+            ViewHolder holder = new ViewHolder(view);
+            TvFocusHelper.applyRectFocus(holder.itemContainer != null ? holder.itemContainer : view);
+            return holder;
         }
 
         @Override
@@ -1404,6 +1437,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         @Override
         public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_download_episode, parent, false);
+            TvFocusHelper.applyRectFocus(view);
             return new ViewHolder(view);
         }
 

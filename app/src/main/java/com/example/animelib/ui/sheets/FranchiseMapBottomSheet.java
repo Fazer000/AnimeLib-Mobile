@@ -26,6 +26,8 @@ import com.example.animelib.models.SearchResponse;
 import com.example.animelib.ui.views.FranchiseGraphLayoutEngine;
 import com.example.animelib.ui.views.FranchiseMapGraphView;
 import com.example.animelib.util.DesignTokens;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 /**
@@ -40,6 +42,7 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
     private final ApiService apiService;
 
     private TextView tvMapCountBadge;
+    private View btnOpenChronologyList;
     private ImageButton btnCloseMap;
     private FranchiseMapGraphView franchiseGraphView;
     private View mapGraphContainer;
@@ -91,6 +94,7 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
 
     private void initViews() {
         tvMapCountBadge = findViewById(R.id.tvMapCountBadge);
+        btnOpenChronologyList = findViewById(R.id.btnOpenChronologyList);
         btnCloseMap = findViewById(R.id.btnCloseMap);
         franchiseGraphView = findViewById(R.id.franchiseGraphView);
         mapGraphContainer = findViewById(R.id.mapGraphContainer);
@@ -119,6 +123,26 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
 
         if (btnCloseMap != null) {
             btnCloseMap.setOnClickListener(v -> dismiss());
+        }
+
+        if (btnOpenChronologyList != null) {
+            if (TvDeviceUtils.isTv(getContext())) {
+                TvFocusHelper.applyRectFocus(btnOpenChronologyList);
+                btnOpenChronologyList.setOnClickListener(v -> {
+                    if (franchiseResponse == null) return;
+                    dismiss();
+                    FranchiseChronologyBottomSheet listSheet =
+                            new FranchiseChronologyBottomSheet(getContext(), franchiseResponse);
+                    listSheet.setOnBackPressedAction(this::show);
+                    listSheet.show();
+                });
+            } else {
+                btnOpenChronologyList.setVisibility(View.GONE);
+            }
+        }
+
+        if (TvDeviceUtils.isTv(getContext())) {
+            TvFocusHelper.applyRectFocus(tvZoomPercentage);
         }
 
         setupLegendFilterChips();
@@ -316,6 +340,13 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
                 btnRetryMapLoad.setVisibility(showRetry ? View.VISIBLE : View.GONE);
             }
             mapErrorContainer.setVisibility(View.VISIBLE);
+            if (TvDeviceUtils.isTv(getContext())) {
+                mapErrorContainer.post(() -> TvFocusHelper.requestInitialFocus(
+                        findViewById(R.id.bsMapRoot), R.id.btnRetryMapLoad, R.id.btnCloseMap));
+            }
+        }
+        if (btnOpenChronologyList != null) {
+            btnOpenChronologyList.setVisibility(View.GONE);
         }
     }
 
@@ -363,6 +394,18 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
 
         if (zoomControlsCard != null) {
             zoomControlsCard.setVisibility(View.VISIBLE);
+        }
+
+        if (btnOpenChronologyList != null) {
+            btnOpenChronologyList.setVisibility(TvDeviceUtils.isTv(getContext()) ? View.VISIBLE : View.GONE);
+        }
+
+        if (TvDeviceUtils.isTv(getContext()) && franchiseGraphView != null) {
+            franchiseGraphView.post(() -> {
+                if (isShowing() && franchiseGraphView != null) {
+                    franchiseGraphView.requestFocus();
+                }
+            });
         }
     }
 

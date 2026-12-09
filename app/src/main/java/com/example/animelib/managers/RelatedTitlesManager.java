@@ -29,6 +29,8 @@ public class RelatedTitlesManager {
     private View relatedTitlesDimOverlay;
     private RecyclerView relatedTitlesRecyclerView;
     private TextView relatedTitlesHeader;
+    private View btnRelatedChronologyMap;
+    private java.util.function.BooleanSupplier canShowChronologySupplier;
     private LinearLayout animeInfoContainer;
     private ImageView animeCover;
     private TextView animeTitle;
@@ -102,6 +104,26 @@ public class RelatedTitlesManager {
         }
 
         Log.d(TAG, "RelatedTitlesManager initialized");
+    }
+
+    public void setChronologyMapButton(View button,
+                                      java.util.function.BooleanSupplier canShowSupplier,
+                                      Runnable onClick) {
+        this.btnRelatedChronologyMap = button;
+        this.canShowChronologySupplier = canShowSupplier;
+        if (button == null) return;
+        if (!TvDeviceUtils.isTv(button.getContext())) {
+            button.setVisibility(View.GONE);
+            return;
+        }
+        TvFocusHelper.applyRectFocus(button);
+        button.setNextFocusDownId(com.example.animelib.R.id.relatedTitlesRecyclerView);
+        button.setOnClickListener(v -> {
+            hideRelatedTitles();
+            if (onClick != null) {
+                onClick.run();
+            }
+        });
     }
     
     /**
@@ -244,6 +266,15 @@ public class RelatedTitlesManager {
         if (relatedTitlesHeader != null) {
             relatedTitlesHeader.animate().cancel();
         }
+        if (btnRelatedChronologyMap != null) {
+            btnRelatedChronologyMap.animate().cancel();
+            boolean showMapBtn = TvDeviceUtils.isTv(relatedTitlesOverlay.getContext())
+                    && (canShowChronologySupplier == null || canShowChronologySupplier.getAsBoolean());
+            btnRelatedChronologyMap.setVisibility(showMapBtn ? View.VISIBLE : View.GONE);
+            if (showMapBtn) {
+                btnRelatedChronologyMap.setAlpha(0f);
+            }
+        }
         if (animeInfoContainer != null) {
             animeInfoContainer.animate().cancel();
         }
@@ -338,6 +369,10 @@ public class RelatedTitlesManager {
                         relatedTitlesHeader.setAlpha(Math.max(0f, Math.min(1f, easedAlpha)));
                         relatedTitlesHeader.setTranslationY(-30f * (1f - overshootProgress));
                         relatedTitlesHeader.setRotation(-2f * (1f - localProgress));
+                        if (btnRelatedChronologyMap != null && btnRelatedChronologyMap.getVisibility() == View.VISIBLE) {
+                            btnRelatedChronologyMap.setAlpha(Math.max(0f, Math.min(1f, easedAlpha)));
+                            btnRelatedChronologyMap.setTranslationY(-30f * (1f - overshootProgress));
+                        }
                     }
                     
                     // 🎬 RecyclerView fade-in (0.6 → 1.0)
@@ -363,12 +398,20 @@ public class RelatedTitlesManager {
                         relatedTitlesHeader.setTranslationY(0f);
                         relatedTitlesHeader.setRotation(0f);
                     }
+                    if (btnRelatedChronologyMap != null && btnRelatedChronologyMap.getVisibility() == View.VISIBLE) {
+                        btnRelatedChronologyMap.setAlpha(1f);
+                        btnRelatedChronologyMap.setTranslationY(0f);
+                    }
                     if (relatedTitlesRecyclerView != null) {
                         relatedTitlesRecyclerView.setAlpha(1f);
                         if (TvDeviceUtils.isTv(relatedTitlesOverlay.getContext())) {
-                            relatedTitlesRecyclerView.post(() -> {
-                                if (isRelatedTitlesVisible && relatedTitlesRecyclerView != null) {
-                                    TvFocusHelper.requestInitialFocus(relatedTitlesRecyclerView);
+                            relatedTitlesOverlay.post(() -> {
+                                if (!isRelatedTitlesVisible) return;
+                                boolean focused = relatedTitlesRecyclerView != null
+                                        && TvFocusHelper.requestInitialFocus(relatedTitlesRecyclerView);
+                                if (!focused && btnRelatedChronologyMap != null
+                                        && btnRelatedChronologyMap.getVisibility() == View.VISIBLE) {
+                                    btnRelatedChronologyMap.requestFocus();
                                 }
                             });
                         }
@@ -406,6 +449,9 @@ public class RelatedTitlesManager {
         if (relatedTitlesHeader != null) {
             relatedTitlesHeader.animate().cancel();
         }
+        if (btnRelatedChronologyMap != null) {
+            btnRelatedChronologyMap.animate().cancel();
+        }
         if (animeInfoContainer != null) {
             animeInfoContainer.animate().cancel();
         }
@@ -426,6 +472,14 @@ public class RelatedTitlesManager {
                     .alpha(0f)
                     .translationY(-20f) // Уходит вверх
                     .rotation(2f) // Легкая ротация в обратную сторону
+                    .setDuration(200)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                    .start();
+        }
+        if (btnRelatedChronologyMap != null && btnRelatedChronologyMap.getVisibility() == View.VISIBLE) {
+            btnRelatedChronologyMap.animate()
+                    .alpha(0f)
+                    .translationY(-20f)
                     .setDuration(200)
                     .setInterpolator(new android.view.animation.AccelerateInterpolator())
                     .start();

@@ -42,6 +42,21 @@
             android:clipChildren="false"
             android:clipToPadding="false">
 
+            <!-- Chronology Map Button (TV only, visible via PlayerControlsOverlayManager) -->
+            <ImageButton
+                android:id="@+id/ibChronologyMap"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:background="@android:color/transparent"
+                android:foreground="@drawable/ripple_circle"
+                android:src="@drawable/ic_api_nodes"
+                app:tint="@color/ds_player_text_primary"
+                android:scaleType="fitCenter"
+                android:contentDescription="Карта хронологии"
+                android:padding="7dp"
+                android:visibility="gone" />
+
             <!-- Settings Button Container with Quality Badge overlay and precision cutout -->
             <com.example.animelib.ui.views.SettingsBadgeContainer
                 android:id="@+id/settingsButtonContainer"

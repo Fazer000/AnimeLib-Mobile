@@ -20,6 +20,8 @@ import com.example.animelib.ui.views.M3LinearProgressIndicator;
 import com.example.animelib.util.AnixartParser;
 import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.DesignTokens;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.button.MaterialButton;
 
 import java.io.BufferedReader;
@@ -218,6 +220,10 @@ public class AnixartImportBottomSheet extends FlexibleBottomSheetDialog {
 
             if (btnActionImport != null) {
                 btnActionImport.setEnabled(true);
+                if (TvDeviceUtils.isTv(getContext())) {
+                    TvFocusHelper.applyRectFocus(btnActionImport);
+                    btnActionImport.post(() -> btnActionImport.requestFocus());
+                }
             }
 
         } catch (Exception e) {
@@ -420,6 +426,9 @@ public class AnixartImportBottomSheet extends FlexibleBottomSheetDialog {
                     layoutProblemItemsContainer.addView(itemView);
                 }
             }
+        }
+        if (TvDeviceUtils.isTv(getContext())) {
+            TvFocusHelper.applyFocusTree(layoutResultsSection);
         }
     }
 

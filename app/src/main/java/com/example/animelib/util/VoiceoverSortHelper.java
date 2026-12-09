@@ -103,6 +103,18 @@ public class VoiceoverSortHelper {
             int offsetX = targetX - anchorX;
             int offsetY = (int) (6 * density);
 
+            if (TvDeviceUtils.isTv(context)) {
+                int selectedId = R.id.item_sort_name_asc;
+                if (PlayerTabsAdapter.SORT_NAME_DESC.equals(currentSort)) {
+                    selectedId = R.id.item_sort_name_desc;
+                } else if (PlayerTabsAdapter.SORT_QUALITY_DESC.equals(currentSort)) {
+                    selectedId = R.id.item_sort_quality;
+                } else if (PlayerTabsAdapter.SORT_SUBTITLES_FIRST.equals(currentSort)) {
+                    selectedId = R.id.item_sort_subtitles;
+                }
+                TvFocusHelper.applyPopupFocus(popupView, selectedId);
+            }
+
             popupWindow.showAsDropDown(anchorView, offsetX, offsetY);
         } catch (Exception e) {
             Log.e("VoiceoverSortHelper", "Error showing voiceovers sort popup", e);

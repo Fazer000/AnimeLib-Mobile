@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat;
 
 import com.example.animelib.R;
 import com.example.animelib.managers.PlayerBackdropBlurManager;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -120,6 +122,60 @@ public class LandscapeEpisodeNumpadView {
                 }
             });
         }
+
+        if (TvDeviceUtils.isTv(rootView.getContext())) {
+            setupTvFocusGrid();
+        }
+    }
+
+    private void setupTvFocusGrid() {
+        for (View key : interactiveKeys) {
+            if (key == btnClose) {
+                TvFocusHelper.applyCircleFocus(key);
+            } else {
+                TvFocusHelper.applyCardFocus(key, 1.06f);
+            }
+        }
+        View k1 = rootView.findViewById(R.id.numpadKey1);
+        View k2 = rootView.findViewById(R.id.numpadKey2);
+        View k3 = rootView.findViewById(R.id.numpadKey3);
+        View k4 = rootView.findViewById(R.id.numpadKey4);
+        View k5 = rootView.findViewById(R.id.numpadKey5);
+        View k6 = rootView.findViewById(R.id.numpadKey6);
+        View k7 = rootView.findViewById(R.id.numpadKey7);
+        View k8 = rootView.findViewById(R.id.numpadKey8);
+        View k9 = rootView.findViewById(R.id.numpadKey9);
+        View k0 = rootView.findViewById(R.id.numpadKey0);
+
+        if (btnClose != null) {
+            btnClose.setNextFocusLeftId(R.id.btnNumpadClose);
+            btnClose.setNextFocusRightId(R.id.btnNumpadClose);
+            btnClose.setNextFocusUpId(R.id.btnNumpadClose);
+            btnClose.setNextFocusDownId(R.id.numpadKey3);
+        }
+        wireKey(k1, R.id.numpadKey1, R.id.numpadKey2, R.id.btnNumpadClose, R.id.numpadKey4);
+        wireKey(k2, R.id.numpadKey1, R.id.numpadKey3, R.id.btnNumpadClose, R.id.numpadKey5);
+        wireKey(k3, R.id.numpadKey2, R.id.numpadKey3, R.id.btnNumpadClose, R.id.numpadKey6);
+
+        wireKey(k4, R.id.numpadKey4, R.id.numpadKey5, R.id.numpadKey1, R.id.numpadKey7);
+        wireKey(k5, R.id.numpadKey4, R.id.numpadKey6, R.id.numpadKey2, R.id.numpadKey8);
+        wireKey(k6, R.id.numpadKey5, R.id.numpadKey6, R.id.numpadKey3, R.id.numpadKey9);
+
+        wireKey(k7, R.id.numpadKey7, R.id.numpadKey8, R.id.numpadKey4, R.id.numpadKeyBackspace);
+        wireKey(k8, R.id.numpadKey7, R.id.numpadKey9, R.id.numpadKey5, R.id.numpadKey0);
+        wireKey(k9, R.id.numpadKey8, R.id.numpadKey9, R.id.numpadKey6, R.id.numpadKeyConfirm);
+
+        wireKey(keyBackspace, R.id.numpadKeyBackspace, R.id.numpadKey0, R.id.numpadKey7, R.id.numpadKeyBackspace);
+        wireKey(k0, R.id.numpadKeyBackspace, R.id.numpadKeyConfirm, R.id.numpadKey8, R.id.numpadKey0);
+        wireKey(keyConfirm, R.id.numpadKey0, R.id.numpadKeyConfirm, R.id.numpadKey9, R.id.numpadKeyConfirm);
+    }
+
+    private static void wireKey(@Nullable View view, int leftId, int rightId, int upId, int downId) {
+        if (view == null) return;
+        view.setNextFocusLeftId(leftId);
+        view.setNextFocusRightId(rightId);
+        view.setNextFocusUpId(upId);
+        view.setNextFocusDownId(downId);
     }
 
     private void cancelChildRipples() {
@@ -183,6 +239,13 @@ public class LandscapeEpisodeNumpadView {
                     setTransitionFrameRateActive(false);
                 })
                 .start();
+        if (TvDeviceUtils.isTv(rootView.getContext())) {
+            rootView.post(() -> {
+                if (isVisible) {
+                    TvFocusHelper.requestInitialFocus(rootView, R.id.numpadKey1);
+                }
+            });
+        }
     }
 
     public void hide(boolean immediate) {

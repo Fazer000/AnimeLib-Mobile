@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.animelib.R;
 import com.example.animelib.models.FranchiseResponse;
 import com.example.animelib.util.ImageLoader;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
@@ -81,6 +82,7 @@ public class FranchiseChronologyAdapter extends RecyclerView.Adapter<FranchiseCh
             view.setLayoutParams(mlp);
         }
 
+        TvFocusHelper.applyCardFocus(view, 1.03f);
         return new ChronologyViewHolder(view);
     }
 

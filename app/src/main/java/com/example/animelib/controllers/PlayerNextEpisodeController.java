@@ -15,6 +15,8 @@ import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
 import com.example.animelib.util.AnimelibCdnManager;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.List;
@@ -65,6 +67,32 @@ public class PlayerNextEpisodeController {
         if (playNextEpisodeButton != null) {
             playNextEpisodeButton.setOnClickListener(v -> playNextEpisodeNow());
         }
+        if (TvDeviceUtils.isTv(rootView.getContext())) {
+            TvFocusHelper.applyRectFocus(cancelNextEpisodeButton);
+            TvFocusHelper.applyRectFocus(playNextEpisodeButton);
+            if (cancelNextEpisodeButton != null && playNextEpisodeButton != null) {
+                cancelNextEpisodeButton.setNextFocusRightId(R.id.playNextEpisodeButton);
+                cancelNextEpisodeButton.setNextFocusLeftId(R.id.cancelNextEpisodeButton);
+                cancelNextEpisodeButton.setNextFocusUpId(R.id.cancelNextEpisodeButton);
+                cancelNextEpisodeButton.setNextFocusDownId(R.id.cancelNextEpisodeButton);
+
+                playNextEpisodeButton.setNextFocusLeftId(R.id.cancelNextEpisodeButton);
+                playNextEpisodeButton.setNextFocusRightId(R.id.playNextEpisodeButton);
+                playNextEpisodeButton.setNextFocusUpId(R.id.playNextEpisodeButton);
+                playNextEpisodeButton.setNextFocusDownId(R.id.playNextEpisodeButton);
+            }
+        }
+    }
+
+    public void ensureOverlayFocus() {
+        if (!isOverlayVisible() || nextEpisodeOverlay == null || !TvDeviceUtils.isTv(nextEpisodeOverlay.getContext())) {
+            return;
+        }
+        boolean alreadyFocused = (playNextEpisodeButton != null && playNextEpisodeButton.hasFocus())
+                || (cancelNextEpisodeButton != null && cancelNextEpisodeButton.hasFocus());
+        if (!alreadyFocused) {
+            TvFocusHelper.requestInitialFocus(nextEpisodeOverlay, R.id.playNextEpisodeButton, R.id.cancelNextEpisodeButton);
+        }
     }
 
     public void setEpisodesManager(EpisodesManager episodesManager) {
@@ -111,6 +139,11 @@ public class PlayerNextEpisodeController {
                 .alpha(1f)
                 .setDuration(300)
                 .start();
+
+        if (TvDeviceUtils.isTv(nextEpisodeOverlay.getContext())) {
+            nextEpisodeOverlay.post(() -> TvFocusHelper.requestInitialFocus(
+                    nextEpisodeOverlay, R.id.playNextEpisodeButton, R.id.cancelNextEpisodeButton));
+        }
 
         startCountdown();
     }

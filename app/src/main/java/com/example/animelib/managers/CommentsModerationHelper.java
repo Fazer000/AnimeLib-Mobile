@@ -29,6 +29,8 @@ import com.example.animelib.ui.sheets.FlexibleBottomSheetDialog;
 import com.example.animelib.ui.sheets.settings.CommentSettingsBottomSheet;
 import com.example.animelib.ui.sheets.RulesBottomSheet;
 import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 
 /**
  * Помощник модерации, попапов действий, сортировки и диалогов настроек/правил комментариев.
@@ -128,6 +130,16 @@ public class CommentsModerationHelper {
                 }
             });
 
+            if (TvDeviceUtils.isTv(context)) {
+                int selectedId = R.id.item_sort_new;
+                if ("asc".equals(currentSortType)) {
+                    selectedId = R.id.item_sort_old;
+                } else if ("votes_up".equals(currentSortType)) {
+                    selectedId = R.id.item_sort_popular;
+                }
+                TvFocusHelper.applyPopupFocus(popupView, selectedId);
+            }
+
             popupWindow.showAsDropDown(anchorView, 0, dpToPx(6));
         } catch (Exception e) {
             Log.e(TAG, "Error showing sort options popup", e);
@@ -220,6 +232,10 @@ public class CommentsModerationHelper {
                 });
             }
 
+            if (TvDeviceUtils.isTv(context)) {
+                TvFocusHelper.applyPopupFocus(popupView, R.id.item_comment_copy, R.id.item_comment_edit);
+            }
+
             popupWindow.showAsDropDown(anchorView, 0, dpToPx(4));
         } catch (Exception e) {
             Log.e(TAG, "Error showing comment actions popup", e);
@@ -304,7 +320,13 @@ public class CommentsModerationHelper {
                     activeAlertDialog = null;
                 }
             });
+            if (TvDeviceUtils.isTv(context)) {
+                TvFocusHelper.applyFocusTree(dialogView);
+            }
             dialog.show();
+            if (TvDeviceUtils.isTv(context)) {
+                dialogView.post(() -> TvFocusHelper.requestInitialFocus(dialogView, R.id.btnCancelIgnore, R.id.btnConfirmIgnore));
+            }
         } catch (Exception e) {
             Log.e(TAG, "Error showing ignore user dialog", e);
         }
@@ -370,7 +392,13 @@ public class CommentsModerationHelper {
                     activeAlertDialog = null;
                 }
             });
+            if (TvDeviceUtils.isTv(context)) {
+                TvFocusHelper.applyFocusTree(dialogView);
+            }
             dialog.show();
+            if (TvDeviceUtils.isTv(context)) {
+                dialogView.post(() -> TvFocusHelper.requestInitialFocus(dialogView, R.id.btnCancel, R.id.btnDelete));
+            }
         } catch (Exception e) {
             Log.e(TAG, "Error showing delete comment dialog", e);
         }

@@ -21,6 +21,8 @@ import com.example.animelib.R;
 import com.example.animelib.models.DownloadTask;
 import com.example.animelib.services.DownloadService;
 import com.example.animelib.ui.views.M3LinearProgressIndicator;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 
@@ -396,9 +398,7 @@ public class DownloadProgressBottomSheet extends FlexibleBottomSheetDialogFragme
                 tvOverallStatus.setText("Ожидание очереди");
                 tvOverallStatus.setTextColor(accentTextColor);
             }
-            if (btnPauseResumeDownload != null) {
-                btnPauseResumeDownload.setVisibility(View.GONE);
-            }
+            hidePauseResumeSafelyOnTv();
             styleStopButton(true);
         } else {
             tvProgressHeaderSubtitle.setText(animeName.isEmpty() ? "Завершено" : animeName);
@@ -406,10 +406,21 @@ public class DownloadProgressBottomSheet extends FlexibleBottomSheetDialogFragme
                 tvOverallStatus.setText(isAllCompleted ? "Загрузка завершена" : "Завершено с ошибками");
                 tvOverallStatus.setTextColor(isAllCompleted ? successColor : ContextCompat.getColor(ctx, R.color.ds_status_danger_accent));
             }
-            if (btnPauseResumeDownload != null) {
-                btnPauseResumeDownload.setVisibility(View.GONE);
-            }
+            hidePauseResumeSafelyOnTv();
             styleStopButton(false);
+        }
+    }
+
+    private void hidePauseResumeSafelyOnTv() {
+        if (btnPauseResumeDownload == null) return;
+        boolean hadFocus = btnPauseResumeDownload.hasFocus();
+        btnPauseResumeDownload.setVisibility(View.GONE);
+        if (hadFocus && getContext() != null && TvDeviceUtils.isTv(getContext())) {
+            if (btnStopDownload != null && btnStopDownload.getVisibility() == View.VISIBLE) {
+                btnStopDownload.requestFocus();
+            } else if (btnOpenDownloadSheet != null && btnOpenDownloadSheet.getVisibility() == View.VISIBLE) {
+                btnOpenDownloadSheet.requestFocus();
+            }
         }
     }
 
@@ -594,6 +605,7 @@ public class DownloadProgressBottomSheet extends FlexibleBottomSheetDialogFragme
                 if (tvTaskTitle != null) {
                     tvTaskTitle.setSelected(true);
                 }
+                TvFocusHelper.applyRectFocus(itemView);
             }
         }
     }

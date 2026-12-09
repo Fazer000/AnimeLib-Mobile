@@ -1,6 +1,8 @@
 package com.example.animelib.util;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
@@ -17,6 +19,7 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.animelib.R;
 import com.example.animelib.ui.views.DraggableSidePanel;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.tabs.TabLayout;
 
@@ -35,7 +38,44 @@ public final class TvFocusHelper {
 
         view.setFocusable(true);
         view.setFocusableInTouchMode(false);
-        view.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_surface_focus_rect));
+        if (isAccentFilledButton(context, view)) {
+            view.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_accent_button_focus_rect));
+            attachScaleFocusListener(view, 1.04f);
+        } else {
+            view.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_surface_focus_rect));
+        }
+    }
+
+    public static void applyAccentButtonFocus(@Nullable View view) {
+        if (view == null) return;
+        Context context = view.getContext();
+        if (!TvDeviceUtils.isTv(context)) return;
+
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(false);
+        view.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_accent_button_focus_rect));
+        attachScaleFocusListener(view, 1.04f);
+    }
+
+    private static boolean isAccentFilledButton(Context context, View view) {
+        if (!(view instanceof MaterialButton)) {
+            return false;
+        }
+        MaterialButton button = (MaterialButton) view;
+        ColorStateList tint = button.getBackgroundTintList();
+        if (tint == null) {
+            return false;
+        }
+        int defaultColor = tint.getDefaultColor();
+        if (defaultColor == Color.TRANSPARENT || Color.alpha(defaultColor) < 128) {
+            return false;
+        }
+        int accentColor = ContextCompat.getColor(context, R.color.ds_accent);
+        int accentBright = ContextCompat.getColor(context, R.color.ds_accent_bright);
+        int dangerAccent = ContextCompat.getColor(context, R.color.ds_status_danger_accent);
+        return defaultColor == accentColor
+                || defaultColor == accentBright
+                || defaultColor == dangerAccent;
     }
 
     public static void applyCircleFocus(@Nullable View view) {
@@ -58,6 +98,12 @@ public final class TvFocusHelper {
         view.setFocusableInTouchMode(false);
         view.setForeground(ContextCompat.getDrawable(context, R.drawable.bg_tv_surface_focus_rect));
         attachScaleFocusListener(view, focusedScale);
+    }
+
+    public static void applyPopupFocus(@Nullable View popupRoot, @IdRes int... preferredIds) {
+        if (popupRoot == null || !TvDeviceUtils.isTv(popupRoot.getContext())) return;
+        applyFocusTree(popupRoot);
+        popupRoot.post(() -> requestInitialFocus(popupRoot, preferredIds));
     }
 
     public static void applyTabLayoutFocus(@Nullable TabLayout tabLayout) {
@@ -126,7 +172,13 @@ public final class TvFocusHelper {
                 || id == R.id.closeButton
                 || id == R.id.btnCloseSettings
                 || id == R.id.closeMenuButton
-                || id == R.id.closeCommentsButton;
+                || id == R.id.closeCommentsButton
+                || id == R.id.btnCloseMap
+                || id == R.id.btnCloseWeb
+                || id == R.id.btnNumpadClose
+                || id == R.id.closeErrorCrossButton
+                || id == R.id.closeDownloadedErrorCrossButton
+                || id == R.id.btnCloseIgnoreDialog;
     }
 
     private static boolean isContainerExcludedFromFocus(@Nullable View view) {

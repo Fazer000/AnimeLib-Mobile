@@ -64,19 +64,47 @@
                     android:textSize="@dimen/ds_text_micro" />
             </LinearLayout>
 
-            <ImageButton
-                android:id="@+id/btnCloseMap"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:background="@drawable/button_close_background"
-                android:clipToOutline="true"
-                android:contentDescription="Закрыть карту"
-                android:padding="7dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_close"
-                app:tint="@color/ds_text_secondary" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOpenChronologyList"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="8dp"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="Списком"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_caption"
+                    app:backgroundTint="@color/ds_bg_surface_elevated"
+                    app:cornerRadius="@dimen/ds_radius_pill"
+                    app:strokeColor="@color/ds_border_default"
+                    app:strokeWidth="@dimen/ds_stroke_hairline"
+                    android:visibility="gone" />
+
+                <ImageButton
+                    android:id="@+id/btnCloseMap"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/button_close_background"
+                    android:clipToOutline="true"
+                    android:contentDescription="Закрыть карту"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_close"
+                    app:tint="@color/ds_text_secondary" />
+            </LinearLayout>
         </RelativeLayout>
 
         <!-- Interactive M3 Legend / Filter Chips -->

@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import com.example.animelib.R;
 import com.example.animelib.ui.sheets.FlexibleBottomSheetDialog;
 import com.example.animelib.ui.sheets.FlexibleBottomSheetUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.tabs.TabLayout;
 
 public class FaqBottomSheet extends FlexibleBottomSheetDialog {
@@ -48,6 +49,7 @@ public class FaqBottomSheet extends FlexibleBottomSheetDialog {
         if (tabLayout != null) {
             tabLayout.addTab(tabLayout.newTab().setText("Жесты и управление"));
             tabLayout.addTab(tabLayout.newTab().setText("Правообладателям"));
+            TvFocusHelper.applyTabLayoutFocus(tabLayout);
 
             tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
                 @Override

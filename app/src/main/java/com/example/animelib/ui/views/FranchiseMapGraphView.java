@@ -7,12 +7,14 @@ import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PointF;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.GestureDetector;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
@@ -33,6 +35,7 @@ import com.example.animelib.models.FranchiseResponse;
 import com.example.animelib.ui.sheets.FranchiseChronologyBottomSheet;
 import com.example.animelib.util.DesignTokens;
 import com.example.animelib.util.ImageLoader;
+import com.example.animelib.util.TvDeviceUtils;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
@@ -106,6 +109,7 @@ public class FranchiseMapGraphView extends ViewGroup {
 
     // Selection & Relation Filter
     private long selectedNodeId = -1;
+    private long focusedNodeId = -1;
     @Nullable
     private FranchiseGraphLayoutEngine.EdgeLayout selectedEdge = null;
     @Nullable
@@ -166,6 +170,7 @@ public class FranchiseMapGraphView extends ViewGroup {
     private Paint badgeBgPaint;
     private Paint badgeStrokePaint;
     private Paint badgeTextPaint;
+    private Paint tvFocusPaint;
 
     private final Path reusableEdgePath = new Path();
     private final Path reusableArrowPath = new Path();
@@ -205,6 +210,10 @@ public class FranchiseMapGraphView extends ViewGroup {
 
         initPaints(context);
         initGestures(context);
+        if (TvDeviceUtils.isTv(context)) {
+            setFocusable(true);
+            setFocusableInTouchMode(false);
+        }
     }
 
     private void initPaints(Context context) {
@@ -286,6 +295,11 @@ public class FranchiseMapGraphView extends ViewGroup {
         badgeTextPaint.setTextSize(10f * density);
         badgeTextPaint.setTextAlign(Paint.Align.CENTER);
         badgeTextPaint.setTypeface(boldTf != null ? boldTf : Typeface.DEFAULT_BOLD);
+
+        tvFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tvFocusPaint.setStyle(Paint.Style.STROKE);
+        tvFocusPaint.setStrokeWidth(3.5f * density);
+        tvFocusPaint.setColor(DesignTokens.color(context, R.color.ds_accent));
     }
 
     private Paint createCurvePaint(@ColorInt int color, float strokeWidth, boolean dashed) {
@@ -492,6 +506,7 @@ public class FranchiseMapGraphView extends ViewGroup {
         highlightedNodeIds.clear();
         highlightedEdges.clear();
         selectedNodeId = -1;
+        focusedNodeId = -1;
         selectedEdge = null;
         activeCategoryFilter = null;
 
@@ -517,16 +532,24 @@ public class FranchiseMapGraphView extends ViewGroup {
         contentHeight = Math.round(layoutResult.contentHeight);
 
         LayoutInflater inflater = LayoutInflater.from(getContext());
+        long firstId = -1;
         for (FranchiseResponse.NodeItem node : franchise.getNodes()) {
             if (node == null) continue;
             FranchiseGraphLayoutEngine.NodeLayout nl = layoutResult.nodes.get(node.getId());
             if (nl == null) continue;
+            if (firstId <= 0) {
+                firstId = node.getId();
+            }
             nodePositionsMap.put(node.getId(), new PointF(nl.x, nl.y));
 
             View cardView = createNodeCardView(inflater, node, nl, franchise.getCurrentId());
             nodeViewsMap.put(node.getId(), cardView);
             addView(cardView);
         }
+
+        focusedNodeId = (layoutResult.focalNodeId > 0 && nodePositionsMap.containsKey(layoutResult.focalNodeId))
+                ? layoutResult.focalNodeId
+                : firstId;
 
         requestLayout();
         invalidate();
@@ -1024,12 +1047,136 @@ public class FranchiseMapGraphView extends ViewGroup {
         // 4. Native M3 CardViews
         super.dispatchDraw(canvas);
 
+        // 4.5. TV D-Pad focus highlight ring around focused node card
+        if (TvDeviceUtils.isTv(getContext()) && hasFocus() && focusedNodeId > 0) {
+            PointF focusPos = nodePositionsMap.get(focusedNodeId);
+            if (focusPos != null) {
+                reusableRect.set(
+                        focusPos.x - 4f * density,
+                        focusPos.y - 4f * density,
+                        focusPos.x + cardWidthPx + 4f * density,
+                        focusPos.y + cardHeightPx + 4f * density
+                );
+                canvas.drawRoundRect(reusableRect, 16f * density, 16f * density, tvFocusPaint);
+            }
+        }
+
         // 5. Floating relation badges on actively highlighted curves (drawn crisp above curves)
         if (isHighlightModeActive()) {
             drawHighlightedEdgeBadges(canvas);
         }
 
         canvas.restore();
+    }
+
+    @Override
+    protected void onFocusChanged(boolean gainFocus, int direction, @Nullable Rect previouslyFocusedRect) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        if (TvDeviceUtils.isTv(getContext())) {
+            if (gainFocus && focusedNodeId <= 0 && !nodePositionsMap.isEmpty()) {
+                focusedNodeId = (layoutResult.focalNodeId > 0 && nodePositionsMap.containsKey(layoutResult.focalNodeId))
+                        ? layoutResult.focalNodeId
+                        : nodePositionsMap.keySet().iterator().next();
+            }
+            invalidate();
+        }
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (!TvDeviceUtils.isTv(getContext()) || nodePositionsMap.isEmpty()) {
+            return super.onKeyDown(keyCode, event);
+        }
+        if (focusedNodeId <= 0 || !nodePositionsMap.containsKey(focusedNodeId)) {
+            focusedNodeId = (layoutResult.focalNodeId > 0 && nodePositionsMap.containsKey(layoutResult.focalNodeId))
+                    ? layoutResult.focalNodeId
+                    : nodePositionsMap.keySet().iterator().next();
+        }
+
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (event.getRepeatCount() == 0 && focusedNodeId > 0) {
+                    onCardTapped(focusedNodeId);
+                }
+                return true;
+
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN: {
+                long nextId = findNearestNodeInDirection(focusedNodeId, keyCode);
+                if (nextId > 0) {
+                    focusedNodeId = nextId;
+                    centerOnNode(nextId, true, Math.max(scaleFactor, DEFAULT_READING_SCALE));
+                    invalidate();
+                    return true;
+                }
+                // На верхней/нижней границе графа отдаём фокус легенде или кнопкам зума
+                return keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+            }
+
+            default:
+                return super.onKeyDown(keyCode, event);
+        }
+    }
+
+    private long findNearestNodeInDirection(long fromNodeId, int keyCode) {
+        PointF fromPos = nodePositionsMap.get(fromNodeId);
+        if (fromPos == null) return -1L;
+
+        float fromCx = fromPos.x + cardWidthPx * 0.5f;
+        float fromCy = fromPos.y + cardHeightPx * 0.5f;
+        float minHorizontalDelta = cardWidthPx * 0.2f;
+        float minVerticalDelta = cardHeightPx * 0.2f;
+
+        long bestId = -1L;
+        float bestScore = Float.MAX_VALUE;
+
+        for (Map.Entry<Long, PointF> entry : nodePositionsMap.entrySet()) {
+            long id = entry.getKey();
+            if (id == fromNodeId) continue;
+            PointF p = entry.getValue();
+            if (p == null) continue;
+
+            float dx = (p.x + cardWidthPx * 0.5f) - fromCx;
+            float dy = (p.y + cardHeightPx * 0.5f) - fromCy;
+
+            float primary;
+            float perp;
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    primary = dx;
+                    perp = Math.abs(dy);
+                    if (primary <= minHorizontalDelta) continue;
+                    break;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                    primary = -dx;
+                    perp = Math.abs(dy);
+                    if (primary <= minHorizontalDelta) continue;
+                    break;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    primary = dy;
+                    perp = Math.abs(dx);
+                    if (primary <= minVerticalDelta) continue;
+                    break;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    primary = -dy;
+                    perp = Math.abs(dx);
+                    if (primary <= minVerticalDelta) continue;
+                    break;
+                default:
+                    continue;
+            }
+
+            float score = primary + perp * 1.8f;
+            if (score < bestScore) {
+                bestScore = score;
+                bestId = id;
+            }
+        }
+        return bestId;
     }
 
     private void drawDotGrid(@NonNull Canvas canvas) {

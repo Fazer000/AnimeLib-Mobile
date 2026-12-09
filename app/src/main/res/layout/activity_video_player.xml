@@ -713,18 +713,50 @@
 
             </LinearLayout>
 
-            <!-- Заголовок "Связанные тайтлы" -->
-            <TextView
-                android:id="@+id/relatedTitlesHeader"
-                android:layout_width="wrap_content"
+            <!-- Заголовок "Связанные тайтлы" и кнопка карты хронологии (для TV) -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
+                android:layout_marginHorizontal="16dp"
                 android:layout_marginBottom="12dp"
-                android:text="Связанные тайтлы"
-                android:textColor="@color/ds_text_primary"
-                android:textSize="@dimen/ds_text_subtitle"
-                android:textStyle="bold"
-                android:alpha="0" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/relatedTitlesHeader"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Связанные тайтлы"
+                    android:textColor="@color/ds_text_primary"
+                    android:textSize="@dimen/ds_text_subtitle"
+                    android:textStyle="bold"
+                    android:alpha="0" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRelatedChronologyMap"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="Карта хронологии"
+                    android:textAllCaps="false"
+                    android:textSize="@dimen/ds_text_caption"
+                    android:textColor="@color/ds_text_primary"
+                    app:backgroundTint="@color/ds_bg_surface_elevated"
+                    app:cornerRadius="@dimen/ds_radius_pill"
+                    app:icon="@drawable/ic_api_nodes"
+                    app:iconSize="15dp"
+                    app:iconTint="@color/ds_accent"
+                    app:strokeColor="@color/ds_border_default"
+                    app:strokeWidth="@dimen/ds_stroke_hairline"
+                    android:visibility="gone"
+                    android:alpha="0" />
+            </LinearLayout>
 
             <!-- RecyclerView для связанных тайтлов -->
             <androidx.recyclerview.widget.RecyclerView

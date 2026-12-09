@@ -360,9 +360,10 @@ public class EpisodesManager {
     private void setupLandscapeCustomNumpadSearch(@NonNull View searchBtn,
                                                   @NonNull TextView inputEt,
                                                   @NonNull View numpadRoot) {
-        // Кастомный нумпад не использует системную клавиатуру — полностью отключаем фокус/IME/Editor,
-        // чтобы Android VRR / InputMethodManager не снижали герцовку экрана и не перехватывали фокус при закрытии.
-        searchBtn.setFocusable(false);
+        // Кастомный нумпад не использует системную клавиатуру — отключаем IME/Editor.
+        // На Android TV кнопка поиска остаётся фокусируемой для D-Pad навигации.
+        boolean isTv = TvDeviceUtils.isTv(context);
+        searchBtn.setFocusable(isTv);
         searchBtn.setFocusableInTouchMode(false);
         inputEt.setLongClickable(false);
         inputEt.setFocusable(false);
@@ -488,6 +489,14 @@ public class EpisodesManager {
             } else {
                 landscapeSearchContainer.setBackgroundResource(R.drawable.player_episode_item_horizontal_normal);
             }
+        }
+        if (!immediate && TvDeviceUtils.isTv(context) && isEpisodesMenuVisible && landscapeSearchButton != null) {
+            landscapeSearchButton.post(() -> {
+                if (isEpisodesMenuVisible && landscapeSearchButton != null
+                        && landscapeSearchButton.getVisibility() == View.VISIBLE) {
+                    landscapeSearchButton.requestFocus();
+                }
+            });
         }
     }
 

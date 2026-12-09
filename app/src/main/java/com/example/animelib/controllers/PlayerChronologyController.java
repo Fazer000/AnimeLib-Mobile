@@ -32,6 +32,7 @@ public class PlayerChronologyController {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private View btnOpenChronologyMap;
+    private View ibChronologyMap;
     private FranchiseResponse currentFranchiseResponse;
     private long currentShikimoriId = -1;
     private boolean hasAnimeInfoLoaded = false;
@@ -46,18 +47,40 @@ public class PlayerChronologyController {
         if (rootView == null) return;
 
         btnOpenChronologyMap = rootView.findViewById(R.id.btnOpenChronologyMap);
+        ibChronologyMap = rootView.findViewById(R.id.ibChronologyMap);
 
+        bindChronologyTrigger(btnOpenChronologyMap);
+        bindChronologyTrigger(ibChronologyMap);
+        syncTriggerButtonsState(false);
+    }
+
+    private void bindChronologyTrigger(View trigger) {
+        if (trigger == null) return;
+        trigger.setOnClickListener(v -> {
+            if (trigger.isEnabled() && canOpenChronology()) {
+                openChronologyMapSheet();
+            }
+        });
+    }
+
+    public boolean canOpenChronology() {
+        boolean isOffline = callback != null && callback.isOfflineMode();
+        return !isOffline && (currentShikimoriId > 0 || hasAnimeInfoLoaded);
+    }
+
+    private void syncTriggerButtonsState(boolean showPortraitButtonIfEnabled) {
+        boolean canOpen = canOpenChronology();
+        float alpha = canOpen ? 1.0f : 0.4f;
         if (btnOpenChronologyMap != null) {
-            boolean isOffline = callback != null && callback.isOfflineMode();
-            boolean canOpen = !isOffline && (currentShikimoriId > 0 || hasAnimeInfoLoaded);
+            if (showPortraitButtonIfEnabled && canOpen) {
+                btnOpenChronologyMap.setVisibility(View.VISIBLE);
+            }
             btnOpenChronologyMap.setEnabled(canOpen);
-            btnOpenChronologyMap.setAlpha(canOpen ? 1.0f : 0.4f);
-            btnOpenChronologyMap.setOnClickListener(v -> {
-                boolean offlineNow = callback != null && callback.isOfflineMode();
-                if (btnOpenChronologyMap.isEnabled() && !offlineNow && (currentShikimoriId > 0 || hasAnimeInfoLoaded)) {
-                    openChronologyMapSheet();
-                }
-            });
+            btnOpenChronologyMap.setAlpha(alpha);
+        }
+        if (ibChronologyMap != null) {
+            ibChronologyMap.setEnabled(canOpen);
+            ibChronologyMap.setAlpha(alpha);
         }
     }
 
@@ -91,19 +114,13 @@ public class PlayerChronologyController {
         hasAnimeInfoLoaded = false;
 
         if (callback != null && callback.isOfflineMode()) {
-            if (btnOpenChronologyMap != null) {
-                btnOpenChronologyMap.setEnabled(false);
-                btnOpenChronologyMap.setAlpha(0.4f);
-            }
+            syncTriggerButtonsState(false);
             return;
         }
 
         if (animeInfo == null || animeInfo.getData() == null) {
             Log.w(TAG, "animeInfo is null, cannot load franchise");
-            if (btnOpenChronologyMap != null) {
-                btnOpenChronologyMap.setEnabled(false);
-                btnOpenChronologyMap.setAlpha(0.4f);
-            }
+            syncTriggerButtonsState(false);
             return;
         }
 
@@ -112,12 +129,8 @@ public class PlayerChronologyController {
         long shikimoriId = ApiService.extractShikimoriId(shikimoriHref);
         this.currentShikimoriId = shikimoriId;
 
-        // Enable Map button so user can open the chronology map sheet (or see missing ID error)
-        if (btnOpenChronologyMap != null) {
-            btnOpenChronologyMap.setVisibility(View.VISIBLE);
-            btnOpenChronologyMap.setEnabled(true);
-            btnOpenChronologyMap.setAlpha(1.0f);
-        }
+        // Enable Map buttons so user can open the chronology map sheet (or see missing ID error)
+        syncTriggerButtonsState(true);
 
         if (shikimoriId <= 0) {
             Log.d(TAG, "No valid Shikimori ID found in shikimori_href: " + shikimoriHref);

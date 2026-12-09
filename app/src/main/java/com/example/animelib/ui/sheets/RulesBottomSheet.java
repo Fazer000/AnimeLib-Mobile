@@ -15,6 +15,8 @@ import androidx.annotation.NonNull;
 import com.example.animelib.R;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.models.ArticleResponse;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.example.animelib.util.markdown.RichTextRenderer;
 import com.google.android.material.button.MaterialButton;
 
@@ -110,6 +112,9 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
         }
         if (rulesContentContainer != null) rulesContentContainer.setVisibility(View.GONE);
         if (btnUnderstandRules != null) btnUnderstandRules.setVisibility(View.GONE);
+        if (TvDeviceUtils.isTv(getContext()) && btnRulesRetry != null) {
+            btnRulesRetry.post(() -> TvFocusHelper.requestInitialFocus(layoutRulesError, R.id.btnRulesRetry));
+        }
     }
 
     private void displayRules(ArticleResponse.Post post) {
@@ -130,5 +135,9 @@ public class RulesBottomSheet extends FlexibleBottomSheetDialog {
                 RichTextRenderer.Options.forRules(),
                 "Правила отсутствуют."
         );
+
+        if (TvDeviceUtils.isTv(getContext()) && btnUnderstandRules != null) {
+            btnUnderstandRules.post(() -> btnUnderstandRules.requestFocus());
+        }
     }
 }

@@ -20,6 +20,8 @@ import com.example.animelib.ui.sheets.TitleWebViewBottomSheet;
 import com.example.animelib.ui.sheets.settings.BugReportBottomSheet;
 import com.example.animelib.ui.sheets.settings.SettingsBottomSheet;
 import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.example.animelib.util.VpnNetworkHelper;
 import com.google.android.material.button.MaterialButton;
 
@@ -250,7 +252,13 @@ public class PlayerDialogsController {
                 closeCrossBtn.setOnClickListener(v -> dismissErrorDialog());
             }
 
+            if (TvDeviceUtils.isTv(activity)) {
+                TvFocusHelper.applyFocusTree(dialogView);
+            }
             currentErrorDialog.show();
+            if (TvDeviceUtils.isTv(activity)) {
+                dialogView.post(() -> TvFocusHelper.requestInitialFocus(dialogView, R.id.retryButton, R.id.exitButton));
+            }
         };
 
         if (callback != null) {
@@ -421,7 +429,18 @@ public class PlayerDialogsController {
                 closeCrossBtn.setOnClickListener(v -> dismissErrorDialog());
             }
 
+            if (TvDeviceUtils.isTv(activity)) {
+                TvFocusHelper.applyFocusTree(dialogView);
+            }
             currentErrorDialog.show();
+            if (TvDeviceUtils.isTv(activity)) {
+                dialogView.post(() -> TvFocusHelper.requestInitialFocus(
+                        dialogView,
+                        R.id.redownloadEpisodeButton,
+                        R.id.downloadedRetryButton,
+                        R.id.downloadedExitButton
+                ));
+            }
         };
 
         if (callback != null) {

@@ -25,6 +25,8 @@ import com.example.animelib.api.ApiService;
 import com.example.animelib.models.FranchiseResponse;
 import com.example.animelib.models.SearchResponse;
 import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.TvDeviceUtils;
+import com.example.animelib.util.TvFocusHelper;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
@@ -186,6 +188,18 @@ public class FranchiseChronologyBottomSheet extends FlexibleBottomSheetDialog {
             int desiredRight = Math.min(anchorX + anchorView.getWidth(), screenWidth - rightMarginPx);
             int targetX = Math.max(rightMarginPx, desiredRight - popupWidth);
             int offsetX = targetX - anchorX;
+
+            if (TvDeviceUtils.isTv(context)) {
+                int selectedId = R.id.item_sort_asc;
+                if ("desc".equals(currentSortMode)) {
+                    selectedId = R.id.item_sort_desc;
+                } else if ("name_asc".equals(currentSortMode)) {
+                    selectedId = R.id.item_sort_name_asc;
+                } else if ("name_desc".equals(currentSortMode)) {
+                    selectedId = R.id.item_sort_name_desc;
+                }
+                TvFocusHelper.applyPopupFocus(popupView, selectedId);
+            }
 
             popupWindow.showAsDropDown(anchorView, offsetX, (int) (6 * density));
         } catch (Exception e) {
