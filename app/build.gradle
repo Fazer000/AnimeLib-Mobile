@@ -47,7 +47,7 @@ android {
 
     defaultConfig {
         applicationId "com.aistudio.animelib.mgyxza"
-        minSdk 29
+        minSdk 28
         targetSdk 35
         versionCode 25
         versionName appVersionName
