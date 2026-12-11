@@ -223,6 +223,20 @@ public class ApiService {
         }
     }
 
+    public static class EpisodeDataSyncResult {
+        public final boolean success;
+        public final boolean rateLimited;
+        public final int httpCode;
+        public final EpisodeResponse response;
+
+        public EpisodeDataSyncResult(boolean success, boolean rateLimited, int httpCode, EpisodeResponse response) {
+            this.success = success;
+            this.rateLimited = rateLimited;
+            this.httpCode = httpCode;
+            this.response = response;
+        }
+    }
+
     // ======================== Sub-services ========================
 
     private final ApiClientCore core;
@@ -327,6 +341,10 @@ public class ApiService {
 
     public EpisodeResponse fetchEpisodeDataSync(int episodeId) {
         return catalogApi.fetchEpisodeDataSync(episodeId);
+    }
+
+    public EpisodeDataSyncResult fetchEpisodeDataSyncWithStatus(int episodeId) {
+        return catalogApi.fetchEpisodeDataSyncWithStatus(episodeId);
     }
 
     public void loadAnimeFromUrl(String animeUrl, EpisodeDataCallback callback) {

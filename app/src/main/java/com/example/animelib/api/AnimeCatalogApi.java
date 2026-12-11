@@ -433,30 +433,45 @@ public class AnimeCatalogApi {
     }
 
     public EpisodeResponse fetchEpisodeDataSync(int episodeId) {
+        ApiService.EpisodeDataSyncResult result = fetchEpisodeDataSyncWithStatus(episodeId);
+        return result.success ? result.response : null;
+    }
+
+    public ApiService.EpisodeDataSyncResult fetchEpisodeDataSyncWithStatus(int episodeId) {
         if (episodeId <= 0) {
-            return null;
+            return new ApiService.EpisodeDataSyncResult(false, false, 0, null);
         }
         EpisodeResponse cached = ApiCacheManager.EPISODE_DATA.getValid(episodeId, EPISODE_DATA_TTL_MS);
         if (cached != null) {
-            return cached;
+            return new ApiService.EpisodeDataSyncResult(true, false, 200, cached);
         }
         String apiUrl = ApiClientCore.API_BASE_HAPI + "/episodes/" + episodeId;
         try {
             Request request = core.buildApiRequest(apiUrl, true).build();
             try (Response response = core.getHttpClient().newCall(request).execute()) {
+                int code = response.code();
                 if (response.isSuccessful() && response.body() != null) {
                     String body = response.body().string();
                     EpisodeResponse episodeResponse = core.getGson().fromJson(body, EpisodeResponse.class);
                     if (episodeResponse != null && episodeResponse.getData() != null) {
                         ApiCacheManager.EPISODE_DATA.put(episodeId, episodeResponse);
-                        return episodeResponse;
+                        return new ApiService.EpisodeDataSyncResult(true, false, code, episodeResponse);
                     }
+                    return new ApiService.EpisodeDataSyncResult(false, false, code, null);
                 }
+                if (code == 429) {
+                    EpisodeResponse stale = ApiCacheManager.EPISODE_DATA.getStale(episodeId);
+                    if (stale != null && stale.getData() != null) {
+                        return new ApiService.EpisodeDataSyncResult(true, false, 200, stale);
+                    }
+                    return new ApiService.EpisodeDataSyncResult(false, true, 429, null);
+                }
+                return new ApiService.EpisodeDataSyncResult(false, false, code, null);
             }
         } catch (Exception e) {
-            Log.w(TAG, "fetchEpisodeDataSync failed for " + episodeId + ": " + e.getMessage());
+            Log.w(TAG, "fetchEpisodeDataSyncWithStatus failed for " + episodeId + ": " + e.getMessage());
+            return new ApiService.EpisodeDataSyncResult(false, false, 0, null);
         }
-        return null;
     }
 
     public void loadAnimeFromUrl(String animeUrl, ApiService.EpisodeDataCallback callback) {

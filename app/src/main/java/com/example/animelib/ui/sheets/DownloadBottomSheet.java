@@ -31,9 +31,11 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.animelib.DownloadsActivity;
 import com.example.animelib.R;
+import com.example.animelib.api.ApiCacheManager;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.data.DatabaseManager;
 import com.example.animelib.data.entity.DownloadedEpisodeEntity;
+import com.example.animelib.managers.DownloadsManager;
 import com.example.animelib.models.DownloadTask;
 import com.example.animelib.models.EpisodeResponse;
 import com.example.animelib.models.EpisodesListResponse;
@@ -54,8 +56,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
@@ -163,6 +169,8 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         public boolean isAvailable;
         public boolean isAlreadyDownloaded;
         public boolean isDownloading;
+        public boolean isVoiceoverVerified;
+        public boolean isUserManuallyToggled;
 
         public EpisodeCheckItem(EpisodesListResponse.EpisodeItem episode, boolean isChecked, boolean isAvailable, boolean isAlreadyDownloaded) {
             this.episode = episode;
@@ -170,6 +178,8 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             this.isAvailable = isAvailable;
             this.isAlreadyDownloaded = isAlreadyDownloaded;
             this.isDownloading = false;
+            this.isVoiceoverVerified = false;
+            this.isUserManuallyToggled = false;
         }
     }
 
@@ -205,6 +215,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     private TextView btnDeselectAll;
     private TextView btnInvertSelection;
     private TextView tvSelectedCounter;
+    private TextView tvAvailabilityNotice;
     private ProgressBar pbLoading;
     private RecyclerView rvEpisodes;
     private MaterialButton btnDownload;
@@ -215,6 +226,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     private VoiceoverOption selectedVoiceover;
 
     private final Map<String, Set<String>> kodikQualitiesCache = new HashMap<>();
+    private final Map<Integer, List<EpisodeResponse.PlayerData>> episodePlayersCache = new ConcurrentHashMap<>();
     private final List<TextView> dynamicQualityChips = new ArrayList<>();
 
     private final List<VoiceoverOption> allVoiceovers = new ArrayList<>();
@@ -227,8 +239,16 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     private ApiService apiService;
     private DatabaseManager databaseManager;
     private androidx.appcompat.app.AlertDialog activeErrorDialog;
+    private final AtomicInteger availabilityCheckGeneration = new AtomicInteger(0);
+    private volatile boolean isCheckingVoiceoverAvailability = false;
+    private volatile boolean hadAvailabilityRateLimitOrError = false;
     private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "download-bs-worker");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ExecutorService episodeCheckPool = Executors.newFixedThreadPool(3, r -> {
+        Thread t = new Thread(r, "download-bs-ep-check");
         t.setDaemon(true);
         return t;
     });
@@ -302,9 +322,14 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         btnDeselectAll = view.findViewById(R.id.btnDeselectAll);
         btnInvertSelection = view.findViewById(R.id.btnInvertSelection);
         tvSelectedCounter = view.findViewById(R.id.tvSelectedCounter);
+        tvAvailabilityNotice = view.findViewById(R.id.tvAvailabilityNotice);
         pbLoading = view.findViewById(R.id.pbLoading);
         rvEpisodes = view.findViewById(R.id.rvEpisodes);
         btnDownload = view.findViewById(R.id.btnDownload);
+
+        if (sourceEpisodeId > 0 && currentPlayers != null && !currentPlayers.isEmpty()) {
+            episodePlayersCache.put(sourceEpisodeId, new ArrayList<>(currentPlayers));
+        }
 
         // Setup Header Listeners
         if (btnBsClose != null) btnBsClose.setOnClickListener(v -> dismiss());
@@ -343,10 +368,18 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
         if (btnSelectAll != null) {
             btnSelectAll.setOnClickListener(v -> {
+                int availableCount = 0;
                 for (EpisodeCheckItem item : checkItems) {
-                    if (item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading) {
-                        item.isChecked = true;
+                    if (item.isAvailable) {
+                        availableCount++;
+                        if (!item.isAlreadyDownloaded && !item.isDownloading) {
+                            item.isChecked = true;
+                            item.isUserManuallyToggled = true;
+                        }
                     }
+                }
+                if (availableCount == 0 && !checkItems.isEmpty() && !isCheckingVoiceoverAvailability) {
+                    com.example.animelib.util.CustomToast.showWarning(requireContext(), "В выбранной озвучке нет доступных серий");
                 }
                 if (episodeAdapter != null) episodeAdapter.notifyDataSetChanged();
                 updateDownloadButtonText();
@@ -357,6 +390,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             btnDeselectAll.setOnClickListener(v -> {
                 for (EpisodeCheckItem item : checkItems) {
                     item.isChecked = false;
+                    item.isUserManuallyToggled = true;
                 }
                 if (episodeAdapter != null) episodeAdapter.notifyDataSetChanged();
                 updateDownloadButtonText();
@@ -365,10 +399,18 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
         if (btnInvertSelection != null) {
             btnInvertSelection.setOnClickListener(v -> {
+                int availableCount = 0;
                 for (EpisodeCheckItem item : checkItems) {
-                    if (item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading) {
-                        item.isChecked = !item.isChecked;
+                    if (item.isAvailable) {
+                        availableCount++;
+                        if (!item.isAlreadyDownloaded && !item.isDownloading) {
+                            item.isChecked = !item.isChecked;
+                            item.isUserManuallyToggled = true;
+                        }
                     }
+                }
+                if (availableCount == 0 && !checkItems.isEmpty() && !isCheckingVoiceoverAvailability) {
+                    com.example.animelib.util.CustomToast.showWarning(requireContext(), "В выбранной озвучке нет доступных серий");
                 }
                 if (episodeAdapter != null) episodeAdapter.notifyDataSetChanged();
                 updateDownloadButtonText();
@@ -388,6 +430,8 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
     @Override
     public void onDestroyView() {
+        availabilityCheckGeneration.incrementAndGet();
+        isCheckingVoiceoverAvailability = false;
         dismissActiveErrorDialog();
         for (ExpressivePillState state : expressiveChipStates.values()) {
             if (state != null && state.animator != null) {
@@ -401,8 +445,10 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
     @Override
     public void onDestroy() {
+        availabilityCheckGeneration.incrementAndGet();
         dismissActiveErrorDialog();
         backgroundExecutor.shutdownNow();
+        episodeCheckPool.shutdownNow();
         if (apiService != null) {
             apiService.shutdown();
             apiService = null;
@@ -432,6 +478,10 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     }
 
     private void showStep1() {
+        availabilityCheckGeneration.incrementAndGet();
+        isCheckingVoiceoverAvailability = false;
+        if (pbLoading != null) pbLoading.setVisibility(View.GONE);
+        if (tvAvailabilityNotice != null) tvAvailabilityNotice.setVisibility(View.GONE);
         if (btnBsBack != null) {
             btnBsBack.setVisibility(getOnBackPressedAction() != null ? View.VISIBLE : View.GONE);
         }
@@ -466,6 +516,11 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     private void showStep2() {
         btnBsBack.setVisibility(View.VISIBLE);
         tvTitle.setText("Выбор серий");
+        if (tvSubtitle != null) {
+            String voiceoverName = (selectedVoiceover != null ? selectedVoiceover.teamName : "Озвучка");
+            String qualityName = selectedQuality != null ? selectedQuality : "";
+            tvSubtitle.setText(voiceoverName + " • " + qualityName);
+        }
         updateDownloadButtonText();
 
         if (selectedVoiceover != null) {
@@ -1035,6 +1090,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
         rvEpisodes.setLayoutManager(new GridLayoutManager(requireContext(), 3));
         rvEpisodes.setNestedScrollingEnabled(false);
+        rvEpisodes.setItemAnimator(null);
         episodeAdapter = new EpisodeAdapter();
         rvEpisodes.setAdapter(episodeAdapter);
         updateDownloadButtonText();
@@ -1059,7 +1115,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                                 checkItems.add(new EpisodeCheckItem(ep, true, true, false));
                             }
                             if (episodeAdapter != null) episodeAdapter.notifyDataSetChanged();
-                            if (selectedVoiceover != null) {
+                            if (selectedVoiceover != null && layoutStep2 != null && layoutStep2.getVisibility() == View.VISIBLE) {
                                 checkVoiceoverAvailability(selectedVoiceover);
                             } else {
                                 updateDownloadButtonText();
@@ -1142,16 +1198,34 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
     private void checkVoiceoverAvailability(VoiceoverOption option) {
         if (option == null) return;
+        final int gen = availabilityCheckGeneration.incrementAndGet();
+        isCheckingVoiceoverAvailability = true;
+        hadAvailabilityRateLimitOrError = false;
         if (pbLoading != null) pbLoading.setVisibility(View.VISIBLE);
-        if (backgroundExecutor.isShutdown()) return;
+        updateAvailabilityNotice();
+        if (backgroundExecutor.isShutdown()) {
+            isCheckingVoiceoverAvailability = false;
+            if (pbLoading != null) pbLoading.setVisibility(View.GONE);
+            updateAvailabilityNotice();
+            return;
+        }
+
+        for (EpisodeCheckItem item : checkItems) {
+            if (item != null) {
+                item.isUserManuallyToggled = false;
+            }
+        }
 
         // Snapshot list on UI thread to avoid ConcurrentModificationException and field races
         final List<EpisodeCheckItem> snapshot = new ArrayList<>(checkItems);
         final String targetAnimeId = animeId;
         final VoiceoverOption targetOption = option;
         final int openEpisodeId = sourceEpisodeId;
+        final ApiService serviceRef = apiService;
 
         backgroundExecutor.execute(() -> {
+            if (availabilityCheckGeneration.get() != gen) return;
+
             List<DownloadService.TaskProgressItem> activeTasks = DownloadService.getActiveTaskItems();
             List<DownloadedEpisodeEntity> animeDownloads = databaseManager != null
                     ? databaseManager.getEpisodesForAnimeSync(targetAnimeId)
@@ -1159,6 +1233,9 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             int size = snapshot.size();
             boolean[] downloadedFlags = new boolean[size];
             boolean[] downloadingFlags = new boolean[size];
+            boolean[] availableFlags = new boolean[size];
+            boolean[] verifiedFlags = new boolean[size];
+            final List<Integer> pendingIndices = new ArrayList<>();
 
             for (int i = 0; i < size; i++) {
                 EpisodeCheckItem item = snapshot.get(i);
@@ -1201,25 +1278,187 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
                 downloadedFlags[i] = hasValidFile;
                 downloadingFlags[i] = isDownloadingOrQueued;
+
+                List<EpisodeResponse.PlayerData> cachedPlayers = resolveCachedEpisodePlayers(epId);
+                if (cachedPlayers != null) {
+                    verifiedFlags[i] = true;
+                    availableFlags[i] = isVoiceoverAvailableInPlayers(cachedPlayers, targetOption, targetPlayerIdForEp);
+                } else if (epId > 0 && serviceRef != null) {
+                    verifiedFlags[i] = false;
+                    availableFlags[i] = true;
+                    pendingIndices.add(i);
+                } else {
+                    verifiedFlags[i] = true;
+                    availableFlags[i] = true;
+                }
             }
 
+            if (availabilityCheckGeneration.get() != gen) return;
+
+            final boolean hasPendingChecks = !pendingIndices.isEmpty();
             if (isAdded() && getActivity() != null) {
                 getActivity().runOnUiThread(() -> {
-                    if (!isAdded()) return;
+                    if (!isAdded() || availabilityCheckGeneration.get() != gen) return;
                     for (int i = 0; i < size; i++) {
                         EpisodeCheckItem item = snapshot.get(i);
                         if (item == null) continue;
                         item.isAlreadyDownloaded = downloadedFlags[i];
                         item.isDownloading = downloadingFlags[i];
-                        item.isAvailable = true; // By default available
-                        item.isChecked = item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading;
+                        item.isAvailable = availableFlags[i];
+                        item.isVoiceoverVerified = verifiedFlags[i];
+                        if (!item.isUserManuallyToggled || !item.isAvailable || item.isAlreadyDownloaded || item.isDownloading) {
+                            item.isChecked = item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading;
+                        }
                     }
-                    if (pbLoading != null) pbLoading.setVisibility(View.GONE);
+                    isCheckingVoiceoverAvailability = hasPendingChecks;
+                    if (!hasPendingChecks && pbLoading != null) {
+                        pbLoading.setVisibility(View.GONE);
+                    }
                     if (episodeAdapter != null) episodeAdapter.notifyDataSetChanged();
                     updateDownloadButtonText();
+                    updateAvailabilityNotice();
+                });
+            }
+
+            if (!hasPendingChecks) {
+                return;
+            }
+
+            final AtomicInteger cursor = new AtomicInteger(0);
+            final AtomicBoolean rateLimitAbort = new AtomicBoolean(false);
+            final AtomicBoolean hadErrorOrLimit = new AtomicBoolean(false);
+            final int workerCount = Math.min(3, pendingIndices.size());
+            final CountDownLatch workersLatch = new CountDownLatch(workerCount);
+
+            for (int w = 0; w < workerCount; w++) {
+                if (episodeCheckPool.isShutdown()) {
+                    workersLatch.countDown();
+                    continue;
+                }
+                episodeCheckPool.execute(() -> {
+                    try {
+                        while (availabilityCheckGeneration.get() == gen
+                                && !rateLimitAbort.get()
+                                && !Thread.currentThread().isInterrupted()) {
+                            int pos = cursor.getAndIncrement();
+                            if (pos >= pendingIndices.size()) {
+                                break;
+                            }
+                            final int itemIndex = pendingIndices.get(pos);
+                            final EpisodeCheckItem item = snapshot.get(itemIndex);
+                            if (item == null || item.episode == null || item.episode.getId() <= 0) {
+                                continue;
+                            }
+                            int epId = item.episode.getId();
+                            int targetPlayerIdForEp = (openEpisodeId > 0 && epId == openEpisodeId) ? targetOption.playerId : 0;
+
+                            ApiService.EpisodeDataSyncResult res = serviceRef.fetchEpisodeDataSyncWithStatus(epId);
+                            if (res.rateLimited && availabilityCheckGeneration.get() == gen && !rateLimitAbort.get()) {
+                                try {
+                                    Thread.sleep(1200L);
+                                } catch (InterruptedException ie) {
+                                    Thread.currentThread().interrupt();
+                                    break;
+                                }
+                                if (availabilityCheckGeneration.get() != gen) break;
+                                res = serviceRef.fetchEpisodeDataSyncWithStatus(epId);
+                                if (res.rateLimited) {
+                                    hadErrorOrLimit.set(true);
+                                    rateLimitAbort.set(true);
+                                    break;
+                                }
+                            }
+
+                            if (availabilityCheckGeneration.get() != gen) {
+                                break;
+                            }
+
+                            if (res.success && res.response != null && res.response.getData() != null) {
+                                List<EpisodeResponse.PlayerData> players = res.response.getData().getPlayers();
+                                if (players == null) {
+                                    players = Collections.emptyList();
+                                }
+                                episodePlayersCache.put(epId, players);
+                                final boolean epAvailable = isVoiceoverAvailableInPlayers(players, targetOption, targetPlayerIdForEp);
+
+                                if (isAdded() && getActivity() != null) {
+                                    getActivity().runOnUiThread(() -> {
+                                        if (!isAdded() || availabilityCheckGeneration.get() != gen) return;
+                                        item.isVoiceoverVerified = true;
+                                        item.isAvailable = epAvailable;
+                                        if (!epAvailable) {
+                                            item.isChecked = false;
+                                        } else if (!item.isUserManuallyToggled) {
+                                            item.isChecked = !item.isAlreadyDownloaded && !item.isDownloading;
+                                        }
+                                        if (episodeAdapter != null && itemIndex >= 0 && itemIndex < checkItems.size()) {
+                                            episodeAdapter.notifyItemChanged(itemIndex);
+                                        }
+                                        updateDownloadButtonText();
+                                        updateAvailabilityNotice();
+                                    });
+                                }
+                            } else {
+                                hadErrorOrLimit.set(true);
+                            }
+                        }
+                    } finally {
+                        workersLatch.countDown();
+                    }
+                });
+            }
+
+            try {
+                workersLatch.await();
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+
+            if (availabilityCheckGeneration.get() != gen) return;
+            if (isAdded() && getActivity() != null) {
+                getActivity().runOnUiThread(() -> {
+                    if (!isAdded() || availabilityCheckGeneration.get() != gen) return;
+                    isCheckingVoiceoverAvailability = false;
+                    hadAvailabilityRateLimitOrError = hadErrorOrLimit.get();
+                    if (pbLoading != null) pbLoading.setVisibility(View.GONE);
+                    updateDownloadButtonText();
+                    updateAvailabilityNotice();
                 });
             }
         });
+    }
+
+    @Nullable
+    private List<EpisodeResponse.PlayerData> resolveCachedEpisodePlayers(int epId) {
+        if (epId <= 0) return null;
+        List<EpisodeResponse.PlayerData> local = episodePlayersCache.get(epId);
+        if (local != null) {
+            return local;
+        }
+        EpisodeResponse cached = ApiCacheManager.EPISODE_DATA.getValid(epId, 5L * 60L * 1000L);
+        if (cached != null && cached.getData() != null) {
+            List<EpisodeResponse.PlayerData> players = cached.getData().getPlayers();
+            if (players == null) {
+                players = Collections.emptyList();
+            }
+            episodePlayersCache.put(epId, players);
+            return players;
+        }
+        return null;
+    }
+
+    private static boolean isVoiceoverAvailableInPlayers(@Nullable List<EpisodeResponse.PlayerData> players,
+                                                         @NonNull VoiceoverOption option,
+                                                         int targetPlayerIdForEp) {
+        EpisodeResponse.PlayerData matched = DownloadsManager.findMatchingPlayer(
+                players,
+                option.playerType,
+                targetPlayerIdForEp,
+                option.teamId,
+                option.translationTypeId,
+                option.teamName
+        );
+        return matched != null && DownloadsManager.isPlayerPlayable(matched);
     }
 
     private static boolean isTaskMatchingVoiceover(DownloadTask task, VoiceoverOption option, int targetPlayerIdForEp) {
@@ -1252,8 +1491,11 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
     private void updateDownloadButtonText() {
         int selectedCount = 0;
+        int unavailableCount = 0;
         for (EpisodeCheckItem item : checkItems) {
-            if (item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading && item.isChecked) {
+            if (!item.isAvailable) {
+                unavailableCount++;
+            } else if (!item.isAlreadyDownloaded && !item.isDownloading && item.isChecked) {
                 selectedCount++;
             }
         }
@@ -1269,10 +1511,68 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         }
 
         if (btnDownload != null) {
-            btnDownload.setText(selectedCount > 0 ? ("Скачать (" + selectedCount + ")") : "Скачать");
+            boolean allUnavailable = !checkItems.isEmpty()
+                    && unavailableCount >= checkItems.size()
+                    && !isCheckingVoiceoverAvailability;
+            if (allUnavailable) {
+                btnDownload.setText("Нет в этой озвучке");
+            } else {
+                btnDownload.setText(selectedCount > 0 ? ("Скачать (" + selectedCount + ")") : "Скачать");
+            }
             btnDownload.setEnabled(selectedCount > 0);
             btnDownload.setAlpha(selectedCount > 0 ? 1.0f : 0.45f);
         }
+    }
+
+    private void updateAvailabilityNotice() {
+        if (tvAvailabilityNotice == null || !isAdded() || getContext() == null) return;
+        Context ctx = requireContext();
+
+        List<String> unavailableNumbers = new ArrayList<>();
+        for (EpisodeCheckItem item : checkItems) {
+            if (item != null && !item.isAvailable && item.episode != null) {
+                String num = item.episode.getNumber();
+                unavailableNumbers.add(num != null && !num.trim().isEmpty() ? num.trim() : "?");
+            }
+        }
+
+        int unavailableCount = unavailableNumbers.size();
+        if (isCheckingVoiceoverAvailability) {
+            tvAvailabilityNotice.setBackgroundResource(R.drawable.bg_m3_tonal_pill_purple);
+            tvAvailabilityNotice.setTextColor(DesignTokens.color(ctx, R.color.ds_accent));
+            if (unavailableCount > 0) {
+                tvAvailabilityNotice.setText("Проверка серий в озвучке… (нет: " + unavailableCount + ")");
+            } else {
+                tvAvailabilityNotice.setText("Проверка наличия серий в выбранной озвучке…");
+            }
+            tvAvailabilityNotice.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        if (unavailableCount > 0) {
+            tvAvailabilityNotice.setBackgroundResource(R.drawable.badge_error);
+            tvAvailabilityNotice.setTextColor(DesignTokens.color(ctx, R.color.ds_status_danger_fg));
+            if (!checkItems.isEmpty() && unavailableCount >= checkItems.size()) {
+                tvAvailabilityNotice.setText("В выбранной озвучке нет ни одной серии");
+            } else if (unavailableNumbers.size() <= 5) {
+                tvAvailabilityNotice.setText("Нет в выбранной озвучке: серия " + String.join(", ", unavailableNumbers));
+            } else {
+                tvAvailabilityNotice.setText("В выбранной озвучке отсутствует серий: "
+                        + unavailableCount + " из " + checkItems.size());
+            }
+            tvAvailabilityNotice.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        if (hadAvailabilityRateLimitOrError) {
+            tvAvailabilityNotice.setBackgroundResource(R.drawable.bg_m3_tonal_pill_purple);
+            tvAvailabilityNotice.setTextColor(DesignTokens.color(ctx, R.color.ds_text_secondary));
+            tvAvailabilityNotice.setText("Не все серии удалось проверить (ошибка сети или лимит запросов)");
+            tvAvailabilityNotice.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        tvAvailabilityNotice.setVisibility(View.GONE);
     }
 
     private void startDownloadQueue() {
@@ -1592,7 +1892,7 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 holder.tileShape.setColor(errorBgColor);
                 holder.tileShape.setStroke(thinStrokePx, unavailableStrokeColor);
                 holder.tileRipple.setColor(ColorStateList.valueOf(Color.TRANSPARENT));
-                holder.tvStatus.setText("Недоступно");
+                holder.tvStatus.setText("Нет озвучки");
                 holder.tvStatus.setTextColor(errorColor);
                 holder.tvEpisodeName.setTextColor(primaryTextColor);
                 holder.itemView.setAlpha(0.55f);
@@ -1607,8 +1907,14 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             holder.itemView.setOnClickListener(v -> {
                 if (item.isAvailable && !item.isAlreadyDownloaded && !item.isDownloading) {
                     item.isChecked = !item.isChecked;
+                    item.isUserManuallyToggled = true;
                     animateEpisodeState(holder, item.isChecked);
                     updateDownloadButtonText();
+                } else if (!item.isAvailable) {
+                    com.example.animelib.util.CustomToast.showWarning(
+                            ctx,
+                            title + " отсутствует в выбранной озвучке"
+                    );
                 }
             });
         }

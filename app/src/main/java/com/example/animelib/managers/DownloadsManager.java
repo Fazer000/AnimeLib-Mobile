@@ -754,12 +754,12 @@ public class DownloadsManager {
     }
 
     @Nullable
-    private EpisodeResponse.PlayerData findMatchingPlayer(List<EpisodeResponse.PlayerData> players,
-                                                          @Nullable String taskPlayerType,
-                                                          int taskPlayerId,
-                                                          int taskTeamId,
-                                                          int taskTranslationTypeId,
-                                                          @Nullable String taskTeamName) {
+    public static EpisodeResponse.PlayerData findMatchingPlayer(List<EpisodeResponse.PlayerData> players,
+                                                                @Nullable String taskPlayerType,
+                                                                int taskPlayerId,
+                                                                int taskTeamId,
+                                                                int taskTranslationTypeId,
+                                                                @Nullable String taskTeamName) {
         if (players == null || players.isEmpty()) return null;
         String cleanTeam = taskTeamName != null ? taskTeamName.trim() : "";
 
@@ -813,7 +813,22 @@ public class DownloadsManager {
         return null;
     }
 
-    private boolean isTeamMatch(@NonNull EpisodeResponse.PlayerData p, int taskTeamId, @NonNull String cleanTeamName) {
+    public static boolean isPlayerPlayable(@Nullable EpisodeResponse.PlayerData player) {
+        if (player == null) return false;
+        if ("kodik".equalsIgnoreCase(player.getPlayer())) {
+            return player.getSrc() != null && !player.getSrc().trim().isEmpty();
+        }
+        if (player.getVideo() != null && player.getVideo().getQuality() != null) {
+            for (EpisodeResponse.QualityData qd : player.getVideo().getQuality()) {
+                if (qd != null && qd.getHref() != null && !qd.getHref().trim().isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return player.getSrc() != null && !player.getSrc().trim().isEmpty();
+    }
+
+    private static boolean isTeamMatch(@NonNull EpisodeResponse.PlayerData p, int taskTeamId, @NonNull String cleanTeamName) {
         if (p.getTeam() == null) return false;
         int pTeamId = p.getTeam().getId();
         if (taskTeamId > 0 && pTeamId > 0) {
