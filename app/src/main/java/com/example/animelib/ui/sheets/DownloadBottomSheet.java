@@ -215,7 +215,6 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     private TextView btnDeselectAll;
     private TextView btnInvertSelection;
     private TextView tvSelectedCounter;
-    private TextView tvAvailabilityNotice;
     private ProgressBar pbLoading;
     private RecyclerView rvEpisodes;
     private MaterialButton btnDownload;
@@ -241,7 +240,6 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
     private androidx.appcompat.app.AlertDialog activeErrorDialog;
     private final AtomicInteger availabilityCheckGeneration = new AtomicInteger(0);
     private volatile boolean isCheckingVoiceoverAvailability = false;
-    private volatile boolean hadAvailabilityRateLimitOrError = false;
     private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "download-bs-worker");
         t.setDaemon(true);
@@ -322,7 +320,6 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         btnDeselectAll = view.findViewById(R.id.btnDeselectAll);
         btnInvertSelection = view.findViewById(R.id.btnInvertSelection);
         tvSelectedCounter = view.findViewById(R.id.tvSelectedCounter);
-        tvAvailabilityNotice = view.findViewById(R.id.tvAvailabilityNotice);
         pbLoading = view.findViewById(R.id.pbLoading);
         rvEpisodes = view.findViewById(R.id.rvEpisodes);
         btnDownload = view.findViewById(R.id.btnDownload);
@@ -481,7 +478,6 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         availabilityCheckGeneration.incrementAndGet();
         isCheckingVoiceoverAvailability = false;
         if (pbLoading != null) pbLoading.setVisibility(View.GONE);
-        if (tvAvailabilityNotice != null) tvAvailabilityNotice.setVisibility(View.GONE);
         if (btnBsBack != null) {
             btnBsBack.setVisibility(getOnBackPressedAction() != null ? View.VISIBLE : View.GONE);
         }
@@ -1200,13 +1196,10 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
         if (option == null) return;
         final int gen = availabilityCheckGeneration.incrementAndGet();
         isCheckingVoiceoverAvailability = true;
-        hadAvailabilityRateLimitOrError = false;
         if (pbLoading != null) pbLoading.setVisibility(View.VISIBLE);
-        updateAvailabilityNotice();
         if (backgroundExecutor.isShutdown()) {
             isCheckingVoiceoverAvailability = false;
             if (pbLoading != null) pbLoading.setVisibility(View.GONE);
-            updateAvailabilityNotice();
             return;
         }
 
@@ -1316,7 +1309,6 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                     }
                     if (episodeAdapter != null) episodeAdapter.notifyDataSetChanged();
                     updateDownloadButtonText();
-                    updateAvailabilityNotice();
                 });
             }
 
@@ -1326,7 +1318,6 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
 
             final AtomicInteger cursor = new AtomicInteger(0);
             final AtomicBoolean rateLimitAbort = new AtomicBoolean(false);
-            final AtomicBoolean hadErrorOrLimit = new AtomicBoolean(false);
             final int workerCount = Math.min(3, pendingIndices.size());
             final CountDownLatch workersLatch = new CountDownLatch(workerCount);
 
@@ -1363,7 +1354,6 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                                 if (availabilityCheckGeneration.get() != gen) break;
                                 res = serviceRef.fetchEpisodeDataSyncWithStatus(epId);
                                 if (res.rateLimited) {
-                                    hadErrorOrLimit.set(true);
                                     rateLimitAbort.set(true);
                                     break;
                                 }
@@ -1395,11 +1385,8 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                                             episodeAdapter.notifyItemChanged(itemIndex);
                                         }
                                         updateDownloadButtonText();
-                                        updateAvailabilityNotice();
                                     });
                                 }
-                            } else {
-                                hadErrorOrLimit.set(true);
                             }
                         }
                     } finally {
@@ -1419,10 +1406,8 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
                 getActivity().runOnUiThread(() -> {
                     if (!isAdded() || availabilityCheckGeneration.get() != gen) return;
                     isCheckingVoiceoverAvailability = false;
-                    hadAvailabilityRateLimitOrError = hadErrorOrLimit.get();
                     if (pbLoading != null) pbLoading.setVisibility(View.GONE);
                     updateDownloadButtonText();
-                    updateAvailabilityNotice();
                 });
             }
         });
@@ -1522,57 +1507,6 @@ public class DownloadBottomSheet extends FlexibleBottomSheetDialogFragment {
             btnDownload.setEnabled(selectedCount > 0);
             btnDownload.setAlpha(selectedCount > 0 ? 1.0f : 0.45f);
         }
-    }
-
-    private void updateAvailabilityNotice() {
-        if (tvAvailabilityNotice == null || !isAdded() || getContext() == null) return;
-        Context ctx = requireContext();
-
-        List<String> unavailableNumbers = new ArrayList<>();
-        for (EpisodeCheckItem item : checkItems) {
-            if (item != null && !item.isAvailable && item.episode != null) {
-                String num = item.episode.getNumber();
-                unavailableNumbers.add(num != null && !num.trim().isEmpty() ? num.trim() : "?");
-            }
-        }
-
-        int unavailableCount = unavailableNumbers.size();
-        if (isCheckingVoiceoverAvailability) {
-            tvAvailabilityNotice.setBackgroundResource(R.drawable.bg_m3_tonal_pill_purple);
-            tvAvailabilityNotice.setTextColor(DesignTokens.color(ctx, R.color.ds_accent));
-            if (unavailableCount > 0) {
-                tvAvailabilityNotice.setText("Проверка серий в озвучке… (нет: " + unavailableCount + ")");
-            } else {
-                tvAvailabilityNotice.setText("Проверка наличия серий в выбранной озвучке…");
-            }
-            tvAvailabilityNotice.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        if (unavailableCount > 0) {
-            tvAvailabilityNotice.setBackgroundResource(R.drawable.badge_error);
-            tvAvailabilityNotice.setTextColor(DesignTokens.color(ctx, R.color.ds_status_danger_fg));
-            if (!checkItems.isEmpty() && unavailableCount >= checkItems.size()) {
-                tvAvailabilityNotice.setText("В выбранной озвучке нет ни одной серии");
-            } else if (unavailableNumbers.size() <= 5) {
-                tvAvailabilityNotice.setText("Нет в выбранной озвучке: серия " + String.join(", ", unavailableNumbers));
-            } else {
-                tvAvailabilityNotice.setText("В выбранной озвучке отсутствует серий: "
-                        + unavailableCount + " из " + checkItems.size());
-            }
-            tvAvailabilityNotice.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        if (hadAvailabilityRateLimitOrError) {
-            tvAvailabilityNotice.setBackgroundResource(R.drawable.bg_m3_tonal_pill_purple);
-            tvAvailabilityNotice.setTextColor(DesignTokens.color(ctx, R.color.ds_text_secondary));
-            tvAvailabilityNotice.setText("Не все серии удалось проверить (ошибка сети или лимит запросов)");
-            tvAvailabilityNotice.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        tvAvailabilityNotice.setVisibility(View.GONE);
     }
 
     private void startDownloadQueue() {

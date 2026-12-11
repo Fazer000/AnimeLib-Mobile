@@ -490,21 +490,6 @@
 
             </LinearLayout>
 
-            <!-- Availability Notice Banner -->
-            <TextView
-                android:id="@+id/tvAvailabilityNotice"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="16dp"
-                android:layout_marginBottom="10dp"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="8dp"
-                android:background="@drawable/badge_error"
-                android:textColor="@color/ds_status_danger_fg"
-                android:textSize="@dimen/ds_text_caption"
-                android:fontFamily="@font/open_sans_semibold"
-                android:visibility="gone" />
-
             <!-- Episodes Grid (M3 Expressive morphing tiles) -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvEpisodes"
