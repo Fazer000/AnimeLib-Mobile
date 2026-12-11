@@ -137,6 +137,18 @@ public final class AnimelibCdnManager {
         FAILED_DOMAINS.remove(normalized);
     }
 
+    /**
+     * Сбрасывает lastWorkingDomain, если он указывает на указанный домен,
+     * не отправляя сам домен в глобальный cooldown (полезно при точечном HTTP 404).
+     */
+    public static void clearLastWorkingDomainIfMatches(@Nullable String domainOrUrl) {
+        String normalized = normalizeDomainKey(domainOrUrl);
+        if (normalized == null) return;
+        if (normalized.equals(lastWorkingDomain)) {
+            lastWorkingDomain = null;
+        }
+    }
+
     @Nullable
     public static String getLastWorkingDomain() {
         String working = lastWorkingDomain;
@@ -237,6 +249,10 @@ public final class AnimelibCdnManager {
 
     public static void setPreferDirectOverVpnForTests(@Nullable Boolean preferDirect) {
         preferDirectOverVpn = preferDirect;
+    }
+
+    public static void resetPreferDirectOverVpn() {
+        preferDirectOverVpn = null;
     }
 
     /**

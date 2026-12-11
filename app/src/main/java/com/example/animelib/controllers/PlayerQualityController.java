@@ -810,10 +810,14 @@ public class PlayerQualityController {
             }
         }
 
-        if ("animelib".equalsIgnoreCase(currentPlayer.getPlayer())
-                && (currentVideoDomain == null || currentVideoDomain.isEmpty())) {
-            currentVideoDomain = AnimelibCdnManager.resolvePreferredDomain(
-                    currentPlayer.getVideoDomain(), userSelectedVideoDomain);
+        if ("animelib".equalsIgnoreCase(currentPlayer.getPlayer())) {
+            if (resolver != null) {
+                resolver.resetAnimelibRecoveryState();
+            }
+            if (currentVideoDomain == null || currentVideoDomain.isEmpty()) {
+                currentVideoDomain = AnimelibCdnManager.resolvePreferredDomain(
+                        currentPlayer.getVideoDomain(), userSelectedVideoDomain);
+            }
         }
 
         String newVideoUrl = resolveUrlForQuality(currentPlayer, newOnlineQuality);
@@ -929,6 +933,7 @@ public class PlayerQualityController {
         if (resolver != null) {
             resolver.incrementPlaybackRestartGeneration();
             resolver.cancelPendingResolutions();
+            resolver.resetAnimelibRecoveryState();
         }
 
         if (host.isPlayingDownloadedVideo() && offlineCtrl != null && playback != null) {

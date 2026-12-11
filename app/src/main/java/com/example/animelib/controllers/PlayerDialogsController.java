@@ -149,17 +149,22 @@ public class PlayerDialogsController {
             }
 
             boolean vpnActive = VpnNetworkHelper.isVpnActive(activity);
+            PlayersManager pm = callback != null ? callback.getPlayersManager() : null;
+            EpisodeResponse.PlayerData playerData = pm != null ? pm.getCurrentPlayerData() : null;
+            boolean isKodikPlayer = playerData != null && "kodik".equalsIgnoreCase(playerData.getPlayer());
             if (vpnWarningContainer != null && vpnWarningTv != null) {
-                vpnWarningContainer.setVisibility(View.VISIBLE);
-                if (vpnActive) {
-                    vpnWarningTv.setText("Обнаружен включённый VPN. Для работы плеера Kodik необходимо выключить VPN.");
+                if (isVoiceoverError || !isKodikPlayer) {
+                    vpnWarningContainer.setVisibility(View.GONE);
                 } else {
-                    vpnWarningTv.setText("Для работы плеера Kodik необходимо выключить VPN.");
+                    vpnWarningContainer.setVisibility(View.VISIBLE);
+                    if (vpnActive) {
+                        vpnWarningTv.setText("Обнаружен включённый VPN. Для работы плеера Kodik необходимо выключить VPN.");
+                    } else {
+                        vpnWarningTv.setText("Для работы плеера Kodik необходимо выключить VPN.");
+                    }
                 }
             }
 
-            PlayersManager pm = callback != null ? callback.getPlayersManager() : null;
-            EpisodeResponse.PlayerData playerData = pm != null ? pm.getCurrentPlayerData() : null;
             StringBuilder playerDetailsBuilder = new StringBuilder();
             if (playerData != null && !isVoiceoverError && detailsTv != null) {
                 String pName = playerData.getPlayer() != null ? playerData.getPlayer() : "Неизвестный";

@@ -106,4 +106,14 @@ public class AnimelibCdnManagerTest {
                 "https://video1.cdnlibs.org/ep.mp4", VideoUrlHelper.DOMAIN_MAIN, tried);
         assertEquals(VideoUrlHelper.DOMAIN_SECONDARY_2, next);
     }
+
+    @Test
+    public void clearLastWorkingDomainIfMatches_clearsWithoutCooldown() {
+        AnimelibCdnManager.markDomainSuccess("https://video2.cdnlibs.org/video/ep1.mp4");
+        assertEquals(VideoUrlHelper.DOMAIN_SECONDARY_1, AnimelibCdnManager.getLastWorkingDomain());
+
+        AnimelibCdnManager.clearLastWorkingDomainIfMatches(VideoUrlHelper.DOMAIN_SECONDARY_1);
+        assertNull(AnimelibCdnManager.getLastWorkingDomain());
+        assertFalse(AnimelibCdnManager.isDomainInCooldown(VideoUrlHelper.DOMAIN_SECONDARY_1));
+    }
 }
