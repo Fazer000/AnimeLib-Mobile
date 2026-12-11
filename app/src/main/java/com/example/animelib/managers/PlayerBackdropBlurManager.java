@@ -32,6 +32,7 @@ import com.example.animelib.R;
 import com.example.animelib.ui.views.AmbientLightView;
 import com.example.animelib.ui.views.FrostedGlassDrawable;
 import com.example.animelib.util.DesignTokens;
+import com.example.animelib.util.ThemeUtils;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -172,6 +173,7 @@ public class PlayerBackdropBlurManager {
     private float lastComposedBackdropW = Float.NaN;
     private float lastComposedBackdropH = Float.NaN;
 
+    private boolean isEnabled;
     private boolean isLoopRunning = false;
     private boolean isPaused = false;
     private boolean isReleased = false;
@@ -186,7 +188,7 @@ public class PlayerBackdropBlurManager {
     private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
         @Override
         public void doFrame(long frameTimeNanos) {
-            if (!isLoopRunning || isPaused || isReleased) {
+            if (!isEnabled || !isLoopRunning || isPaused || isReleased) {
                 isLoopRunning = false;
                 return;
             }
@@ -262,6 +264,7 @@ public class PlayerBackdropBlurManager {
         this.context = context.getApplicationContext();
         this.playerView = playerView;
         this.density = context.getResources().getDisplayMetrics().density;
+        this.isEnabled = ThemeUtils.isFrostedGlassEnabled(this.context);
 
         int pixelCount = BLUR_WIDTH * BLUR_HEIGHT;
         this.uiRawPixels = new int[pixelCount];
@@ -310,13 +313,49 @@ public class PlayerBackdropBlurManager {
         if (ambientView != null && !isReleased) {
             ambientView.setOnContentUpdatedListener(this::onAmbientContentUpdated);
         }
-        if (!isPaused && !isReleased) {
+        if (!isPaused && !isReleased && isEnabled) {
             ensureLoopStarted();
         }
     }
 
+    public boolean isEnabled() {
+        return isEnabled && !isReleased;
+    }
+
+    public void setEnabled(boolean enabled) {
+        if (isReleased || this.isEnabled == enabled) return;
+        this.isEnabled = enabled;
+        if (!enabled) {
+            stopLoop();
+            resetBlurStabilization();
+            hasCapturedFrame = false;
+            hasCompositeFrame = false;
+            sharedCompositeShader = null;
+            lastSurfaceTimestamp = Long.MIN_VALUE;
+            lastComposedAmbientGen = -1L;
+            lastComposedAmbientAlpha = -1f;
+            invalidateAllTargets();
+        } else {
+            forceNextCapture = true;
+            resetBlurStabilization();
+            lastComposedAmbientGen = -1L;
+            lastComposedAmbientAlpha = -1f;
+            updateVideoBounds();
+            if (!isPaused) {
+                boolean captured = captureAndBlurIfNeeded(true);
+                composeUnifiedBackdropIfNeeded(captured);
+                invalidateAllTargets();
+                if (hasAnyVisibleTarget()) {
+                    ensureLoopStarted();
+                }
+            } else {
+                invalidateAllTargets();
+            }
+        }
+    }
+
     private void onAmbientContentUpdated() {
-        if (isPaused || isReleased) {
+        if (!isEnabled || isPaused || isReleased) {
             return;
         }
         // Не делаем немедленный invalidateVisibleTargets() здесь — doFrame() скомпозитит
@@ -329,7 +368,7 @@ public class PlayerBackdropBlurManager {
     public void setVerticalDragActive(boolean active) {
         if (this.isVerticalDragging == active) return;
         this.isVerticalDragging = active;
-        if (!isPaused && !isReleased) {
+        if (isEnabled && !isPaused && !isReleased) {
             ensureLoopStarted();
         }
     }
@@ -506,7 +545,7 @@ public class PlayerBackdropBlurManager {
 
                 @Override
                 public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
-                    if (dx == 0 && dy == 0) return;
+                    if (!isEnabled || (dx == 0 && dy == 0)) return;
                     if (hasHardwareLayerInChain(rv)) return;
                     int childCount = rv.getChildCount();
                     for (int i = 0; i < childCount; i++) {
@@ -543,7 +582,7 @@ public class PlayerBackdropBlurManager {
      * и при самом первом показе гарантировать наличие хотя бы одного композитного кадра.
      */
     public void notifyDrawableDrawn() {
-        if (isPaused || isReleased) return;
+        if (!isEnabled || isPaused || isReleased) return;
         if (!hasCapturedFrame) {
             updateVideoBounds();
             boolean captured = captureAndBlurIfNeeded(true);
@@ -558,7 +597,7 @@ public class PlayerBackdropBlurManager {
     }
 
     private void ensureLoopStarted() {
-        if (isLoopRunning || isPaused || isReleased) return;
+        if (!isEnabled || isLoopRunning || isPaused || isReleased) return;
         isLoopRunning = true;
         Choreographer.getInstance().postFrameCallback(frameCallback);
     }
@@ -576,7 +615,7 @@ public class PlayerBackdropBlurManager {
     }
 
     public void requestImmediateRefresh() {
-        if (isReleased) return;
+        if (!isEnabled || isReleased) return;
         forceNextCapture = true;
         resetBlurStabilization();
         lastComposedAmbientGen = -1L;
@@ -614,6 +653,14 @@ public class PlayerBackdropBlurManager {
     public void onResume() {
         if (isReleased) return;
         isPaused = false;
+        boolean prefEnabled = ThemeUtils.isFrostedGlassEnabled(context);
+        if (prefEnabled != isEnabled) {
+            setEnabled(prefEnabled);
+            return;
+        }
+        if (!isEnabled) {
+            return;
+        }
         forceNextCapture = true;
         resetBlurStabilization();
         invalidateVisibleTargets();
@@ -678,7 +725,7 @@ public class PlayerBackdropBlurManager {
      * (используется AmbientLightManager для объединения GPU->CPU захвата кадра).
      */
     public boolean isActivelySampling() {
-        return !isReleased && !isPaused && isLoopRunning
+        return isEnabled && !isReleased && !isPaused && isLoopRunning
                 && sampleBitmap != null && !sampleBitmap.isRecycled();
     }
 
@@ -696,7 +743,7 @@ public class PlayerBackdropBlurManager {
                                                 long preTs,
                                                 boolean mustCapture,
                                                 @NonNull int[] outAmbientPixels) {
-        if (isReleased || isPaused || sampleBitmap == null || sampleBitmap.isRecycled()
+        if (!isEnabled || isReleased || isPaused || sampleBitmap == null || sampleBitmap.isRecycled()
                 || outAmbientPixels.length < AMBIENT_W * AMBIENT_H) {
             return Long.MIN_VALUE;
         }
@@ -810,6 +857,21 @@ public class PlayerBackdropBlurManager {
     @NonNull
     public static Bitmap getSharedGrainBitmap() {
         return ensureSharedGrainBitmap();
+    }
+
+    private void invalidateAllTargets() {
+        for (int i = targets.size() - 1; i >= 0; i--) {
+            FrostedGlassDrawable drawable = targets.get(i).get();
+            if (drawable == null) {
+                targets.remove(i);
+                continue;
+            }
+            drawable.invalidateSelf();
+            View host = drawable.getHostView();
+            if (host != null) {
+                host.invalidate();
+            }
+        }
     }
 
     private void invalidateVisibleTargets() {

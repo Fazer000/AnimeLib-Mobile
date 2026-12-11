@@ -232,6 +232,70 @@
                     android:visibility="visible"/>
             </LinearLayout>
 
+            <!-- Frosted Glass Switch Option -->
+            <LinearLayout
+                android:id="@+id/frostedGlassOption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="12dp"
+                android:background="@drawable/bg_m3_item_single"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_frosted_glass"
+                    app:tint="@color/ds_text_primary"
+                    android:layout_marginEnd="14dp"
+                    android:contentDescription="Матовое стекло"/>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Матовое стекло"
+                        android:textColor="@color/ds_text_primary"
+                        android:fontFamily="@font/open_sans_bold"
+                        android:textSize="@dimen/ds_text_body_lg"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Эффект размытия фона в плеере"
+                        android:textColor="@color/ds_text_secondary"
+                        android:fontFamily="@font/open_sans"
+                        android:textSize="@dimen/ds_text_caption"/>
+                </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/frostedGlassSwitch"
+                    style="@style/Widget.AnimeLIB.MaterialSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="12dp"
+                    app:trackTint="@color/switch_track_tint"
+                    app:thumbTint="@color/switch_thumb_tint"
+                    app:trackDecoration="@null"
+                    app:trackDecorationTint="@android:color/transparent"
+                    app:showText="false"
+                    android:showText="false"
+                    android:textOn=""
+                    android:textOff=""
+                    android:checked="true"/>
+            </LinearLayout>
+
         </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

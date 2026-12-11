@@ -40,6 +40,8 @@ import java.lang.ref.WeakReference;
  */
 public class FrostedGlassDrawable extends Drawable {
 
+    private final int disabledBgNormal;
+    private final int disabledBgSelected;
     private final int fallbackBgNormal;
     private final int fallbackBgSelected;
     private final int tintOverlayNormal;
@@ -171,6 +173,8 @@ public class FrostedGlassDrawable extends Drawable {
         this.isSelected = selected;
 
         Context ctx = hostView.getContext();
+        this.disabledBgNormal = DesignTokens.color(ctx, R.color.ds_player_glass_bg);
+        this.disabledBgSelected = DesignTokens.color(ctx, R.color.ds_player_glass_bg);
         this.fallbackBgNormal = DesignTokens.color(ctx, R.color.ds_player_glass_fallback_normal);
         this.fallbackBgSelected = DesignTokens.color(ctx, R.color.ds_player_glass_fallback_selected);
         this.tintOverlayNormal = DesignTokens.color(ctx, R.color.ds_player_glass_tint_normal);
@@ -256,10 +260,28 @@ public class FrostedGlassDrawable extends Drawable {
         int height = bounds.height();
         if (width <= 0 || height <= 0) return;
 
-        manager.notifyDrawableDrawn();
-
         boundsRect.set(bounds);
         float radius = isPill ? (Math.min(width, height) * 0.5f) : cornerRadiusPx;
+
+        if (!manager.isEnabled()) {
+            tintPaint.setColor(isSelected ? disabledBgSelected : disabledBgNormal);
+            tintPaint.setAlpha(scaleAlpha(tintPaint.getAlpha()));
+            canvas.drawRoundRect(boundsRect, radius, radius, tintPaint);
+
+            updateStrokeStyle(height);
+            float halfStroke = strokePaint.getStrokeWidth() * 0.5f;
+            strokeRect.set(
+                    boundsRect.left + halfStroke,
+                    boundsRect.top + halfStroke,
+                    boundsRect.right - halfStroke,
+                    boundsRect.bottom - halfStroke
+            );
+            float strokeRadius = Math.max(0f, radius - halfStroke);
+            canvas.drawRoundRect(strokeRect, strokeRadius, strokeRadius, strokePaint);
+            return;
+        }
+
+        manager.notifyDrawableDrawn();
 
         View host = hostViewRef.get();
         Bitmap backdrop = manager.getCompositeBackdropBitmap();

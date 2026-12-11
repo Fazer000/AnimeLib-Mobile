@@ -75,6 +75,7 @@ public class SettingsBottomSheet extends FlexibleBottomSheetDialog {
     private SkipDurationBottomSheet.OnOpeningDetectionChangedListener onOpeningDetectionChangedListener;
     private int currentTheme = ThemeUtils.THEME_SYSTEM;
     private final OnThemeChangedListener onThemeChangedListener;
+    private ThemeSelectionBottomSheet.OnFrostedGlassChangedListener onFrostedGlassChangedListener;
     private int currentResizeMode = 0; // RESIZE_MODE_FIT
     private OnResizeModeChangedListener onResizeModeChangedListener;
     private boolean isOfflineMode = false;
@@ -1026,6 +1027,10 @@ public class SettingsBottomSheet extends FlexibleBottomSheetDialog {
         void onThemeChanged(int themeMode);
     }
 
+    public void setOnFrostedGlassChangedListener(ThemeSelectionBottomSheet.OnFrostedGlassChangedListener listener) {
+        this.onFrostedGlassChangedListener = listener;
+    }
+
     private void showThemeDialog() {
         ThemeSelectionBottomSheet bottomSheet = new ThemeSelectionBottomSheet(getContext(), currentTheme, themeMode -> {
             currentTheme = themeMode;
@@ -1039,6 +1044,11 @@ public class SettingsBottomSheet extends FlexibleBottomSheetDialog {
             // Propagate to owner
             if (onThemeChangedListener != null) {
                 onThemeChangedListener.onThemeChanged(themeMode);
+            }
+        });
+        bottomSheet.setOnFrostedGlassChangedListener(enabled -> {
+            if (onFrostedGlassChangedListener != null) {
+                onFrostedGlassChangedListener.onFrostedGlassChanged(enabled);
             }
         });
 

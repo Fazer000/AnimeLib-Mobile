@@ -13,6 +13,8 @@ import com.example.animelib.R;
 import com.example.animelib.ui.sheets.FlexibleBottomSheetDialog;
 import com.example.animelib.ui.sheets.FlexibleBottomSheetUtils;
 import com.example.animelib.util.ThemeUtils;
+import com.example.animelib.util.TvDeviceUtils;
+import com.google.android.material.materialswitch.MaterialSwitch;
 
 public class ThemeSelectionBottomSheet extends FlexibleBottomSheetDialog {
     
@@ -23,9 +25,14 @@ public class ThemeSelectionBottomSheet extends FlexibleBottomSheetDialog {
     public interface OnBackPressedListener {
         void onBackPressed();
     }
+
+    public interface OnFrostedGlassChangedListener {
+        void onFrostedGlassChanged(boolean enabled);
+    }
     
     private OnThemeChangedListener listener;
     private OnBackPressedListener onBackPressedListener;
+    private OnFrostedGlassChangedListener onFrostedGlassChangedListener;
     private int currentTheme;
     
     private View themeAutoPill;
@@ -39,6 +46,10 @@ public class ThemeSelectionBottomSheet extends FlexibleBottomSheetDialog {
         super(context, com.example.animelib.R.style.ThemeOverlay_AnimeLIB_BottomSheetDialog);
         this.currentTheme = currentTheme;
         this.listener = listener;
+    }
+
+    public void setOnFrostedGlassChangedListener(OnFrostedGlassChangedListener listener) {
+        this.onFrostedGlassChangedListener = listener;
     }
     
     @Override
@@ -54,6 +65,8 @@ public class ThemeSelectionBottomSheet extends FlexibleBottomSheetDialog {
         LinearLayout themeAutoOption = view.findViewById(R.id.themeAutoOption);
         LinearLayout themeLightOption = view.findViewById(R.id.themeLightOption);
         LinearLayout themeDarkOption = view.findViewById(R.id.themeDarkOption);
+        LinearLayout frostedGlassOption = view.findViewById(R.id.frostedGlassOption);
+        MaterialSwitch frostedGlassSwitch = view.findViewById(R.id.frostedGlassSwitch);
         
         themeAutoPill = view.findViewById(R.id.themeAutoPill);
         themeAutoUnselected = view.findViewById(R.id.themeAutoUnselected);
@@ -64,6 +77,24 @@ public class ThemeSelectionBottomSheet extends FlexibleBottomSheetDialog {
         
         // Устанавливаем текущую тему
         updateThemeSelection();
+
+        if (frostedGlassSwitch != null) {
+            boolean frostedEnabled = ThemeUtils.isFrostedGlassEnabled(getContext());
+            frostedGlassSwitch.setChecked(frostedEnabled);
+            frostedGlassSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                ThemeUtils.setFrostedGlassEnabled(getContext(), isChecked);
+                if (onFrostedGlassChangedListener != null) {
+                    onFrostedGlassChangedListener.onFrostedGlassChanged(isChecked);
+                }
+            });
+            if (frostedGlassOption != null) {
+                frostedGlassOption.setOnClickListener(v -> frostedGlassSwitch.toggle());
+            }
+            if (TvDeviceUtils.isTv(getContext())) {
+                frostedGlassSwitch.setFocusable(false);
+                frostedGlassSwitch.setClickable(false);
+            }
+        }
         
         // Обработчики кликов
         closeButton.setOnClickListener(v -> {

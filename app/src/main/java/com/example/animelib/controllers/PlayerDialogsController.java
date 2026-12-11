@@ -492,6 +492,7 @@ public class PlayerDialogsController {
         default void onOpeningDetectionChanged(boolean enabled) {}
         int getCurrentTheme();
         void onThemeChanged(int themeMode);
+        default void onFrostedGlassChanged(boolean enabled) {}
         float[] getVideoFilters();
         void onVideoFiltersChanged(float b, float c, float s, float g, float h);
         boolean isSurround3DEnabled();
@@ -614,6 +615,7 @@ public class PlayerDialogsController {
             }
         }
         dialog.setVideoServerSettings(provider.getCurrentVideoDomain(), checkKodik, provider::onVideoDomainChanged);
+        dialog.setOnFrostedGlassChangedListener(provider::onFrostedGlassChanged);
 
         this.currentSettingsBottomSheet = dialog;
         dialog.show();

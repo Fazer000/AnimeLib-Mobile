@@ -1953,6 +1953,11 @@ public class VideoPlayerActivity extends AppCompatActivity {
                         setupFullscreen();
                         checkAndUpdateOrientation();
                     }
+                    @Override public void setFrostedGlassEnabled(boolean enabled) {
+                        if (backdropBlurManager != null) {
+                            backdropBlurManager.setEnabled(enabled);
+                        }
+                    }
                 }
         ));
     }

@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 public class ThemeUtils {
     public static final String THEME_PREFERENCE = "theme_preference";
     public static final String THEME_MODE = "theme_mode";
+    public static final String FROSTED_GLASS_ENABLED = "frosted_glass_enabled";
     public static final int THEME_LIGHT = 0;
     public static final int THEME_DARK = 1;
     public static final int THEME_SYSTEM = 2;
@@ -100,5 +101,17 @@ public class ThemeUtils {
     public static int getSavedThemePreference(Context context) {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
         return preferences.getInt(THEME_MODE, THEME_LIGHT); // по умолчанию светлая тема
+    }
+
+    public static boolean isFrostedGlassEnabled(Context context) {
+        if (context == null) return true;
+        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext());
+        return preferences.getBoolean(FROSTED_GLASS_ENABLED, true);
+    }
+
+    public static void setFrostedGlassEnabled(Context context, boolean enabled) {
+        if (context == null) return;
+        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext());
+        preferences.edit().putBoolean(FROSTED_GLASS_ENABLED, enabled).apply();
     }
 }

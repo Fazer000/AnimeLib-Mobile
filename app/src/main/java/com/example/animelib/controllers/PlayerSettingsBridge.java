@@ -62,6 +62,7 @@ public class PlayerSettingsBridge implements PlayerDialogsController.SettingsDat
 
         int getCurrentTheme();
         void applyThemeAndOrientation(int themeMode);
+        default void setFrostedGlassEnabled(boolean enabled) {}
     }
 
     private final Host host;
@@ -235,6 +236,11 @@ public class PlayerSettingsBridge implements PlayerDialogsController.SettingsDat
     public void onThemeChanged(int themeMode) {
         host.applyThemeAndOrientation(themeMode);
         host.getApiService().saveThemeSetting(themeMode);
+    }
+
+    @Override
+    public void onFrostedGlassChanged(boolean enabled) {
+        host.setFrostedGlassEnabled(enabled);
     }
 
     @Override
