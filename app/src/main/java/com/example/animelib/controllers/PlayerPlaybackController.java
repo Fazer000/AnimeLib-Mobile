@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.TextureView;
 import android.view.View;
@@ -43,6 +44,7 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
 import com.example.animelib.R;
+import com.example.animelib.api.ApiClientCore;
 import com.example.animelib.api.ApiService;
 import com.example.animelib.api.FastDns;
 import com.example.animelib.api.KodikLinksExtractor;
@@ -72,11 +74,12 @@ import okhttp3.Request;
 public class PlayerPlaybackController {
 
     private static final String TAG = "PlayerPlaybackController";
-    private static final long BUFFERING_TIMEOUT_MS = 12_000L;
-    private static final long INITIAL_ANIMELIB_BUFFERING_TIMEOUT_MS = 7_500L;
+    private static final long BUFFERING_TIMEOUT_MS = 18_000L;
+    private static final long INITIAL_ANIMELIB_BUFFERING_TIMEOUT_MS = 14_000L;
+    private static final long BUFFERING_WATCHDOG_POLL_MS = 1_500L;
+    private static final long BUFFERING_PROGRESS_STEP_MS = 500L;
     private static final int PROGRESSIVE_CONTINUE_LOADING_INTERVAL_BYTES = 256 * 1024;
-    private static final String STREAM_USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36";
+    private static final String STREAM_USER_AGENT = ApiClientCore.USER_AGENT_MOBILE;
 
     private static final ConnectionPool SHARED_STREAM_POOL = new ConnectionPool(12, 3, TimeUnit.MINUTES);
 
@@ -347,9 +350,9 @@ public class PlayerPlaybackController {
                     .connectionPool(SHARED_STREAM_POOL)
                     .dispatcher(FastDns.createDispatcher(64, 16))
                     .dns(FastDns.INSTANCE)
-                    .connectTimeout(4, TimeUnit.SECONDS)
-                    .readTimeout(10, TimeUnit.SECONDS)
-                    .writeTimeout(8, TimeUnit.SECONDS)
+                    .connectTimeout(10, TimeUnit.SECONDS)
+                    .readTimeout(20, TimeUnit.SECONDS)
+                    .writeTimeout(12, TimeUnit.SECONDS)
                     .followRedirects(true)
                     .followSslRedirects(true)
                     .retryOnConnectionFailure(true)
@@ -431,16 +434,18 @@ public class PlayerPlaybackController {
                 Throwable ex = loadErrorInfo.exception;
                 if (ex instanceof HttpDataSource.InvalidResponseCodeException) {
                     int code = ((HttpDataSource.InvalidResponseCodeException) ex).responseCode;
-                    if (code == 403 || code == 404 || code == 410 || code == 451
-                            || (!isHls && (code == 502 || code == 503 || code == 504))) {
+                    if (code == 403 || code == 404 || code == 410 || code == 451) {
                         return C.TIME_UNSET;
+                    }
+                    if (!isHls && (code == 500 || code == 502 || code == 503 || code == 504 || code == 429)) {
+                        return loadErrorInfo.errorCount <= 1 ? 400L : C.TIME_UNSET;
                     }
                 }
                 if (loadErrorInfo.errorCount > maxRetries) {
                     return C.TIME_UNSET;
                 }
-                long baseDelay = isHls ? 350L : 250L;
-                return Math.min(baseDelay * loadErrorInfo.errorCount, isHls ? 1500L : 600L);
+                long baseDelay = isHls ? 350L : 300L;
+                return Math.min(baseDelay * loadErrorInfo.errorCount, isHls ? 1500L : 800L);
             }
 
             @Override
@@ -638,9 +643,9 @@ public class PlayerPlaybackController {
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build();
             DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
-                    .setUserAgent("Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36")
+                    .setUserAgent(STREAM_USER_AGENT)
                     .setConnectTimeoutMs(10000)
-                    .setReadTimeoutMs(15000)
+                    .setReadTimeoutMs(20000)
                     .setAllowCrossProtocolRedirects(true);
             if (callback != null && callback.getApiService() != null) {
                 httpFactory.setDefaultRequestProperties(callback.getApiService().getVideoRequestHeaders());
@@ -941,21 +946,49 @@ public class PlayerPlaybackController {
         return BUFFERING_TIMEOUT_MS;
     }
 
+    static boolean shouldResetBufferingWatchdogOnProgress(long currentBufferedMs, long lastBufferedMs) {
+        return lastBufferedMs >= 0L && (currentBufferedMs - lastBufferedMs) >= BUFFERING_PROGRESS_STEP_MS;
+    }
+
     private void startBufferingWatchdog() {
         cancelBufferingWatchdog();
         final long timeoutMs = computeBufferingTimeoutMs(isFirstFrameRendered, currentStreamUrl);
-        bufferingWatchdogRunnable = () -> {
-            if (player != null && player.getPlaybackState() == Player.STATE_BUFFERING && player.getPlayWhenReady()) {
-                Log.w(TAG, "Playback stuck in buffering for " + timeoutMs + "ms (url=" + currentStreamUrl + ")");
-                if (callback != null) {
-                    callback.onPlayerError(new PlaybackException(
-                            "Превышено время ожидания видеопотока. Попробуйте сменить качество или озвучку.",
-                            null,
-                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT));
+        final long[] stallStartElapsedMs = { SystemClock.elapsedRealtime() };
+        final long[] lastBufferedPosMs = { player != null ? Math.max(0L, player.getBufferedPosition()) : -1L };
+        bufferingWatchdogRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (player == null || player.getPlaybackState() != Player.STATE_BUFFERING || !player.getPlayWhenReady()) {
+                    return;
                 }
+                if (seamlessSwitcher.isSwitching()) {
+                    stallStartElapsedMs[0] = SystemClock.elapsedRealtime();
+                    watchdogHandler.postDelayed(this, BUFFERING_WATCHDOG_POLL_MS);
+                    return;
+                }
+                long nowElapsed = SystemClock.elapsedRealtime();
+                long currentBuffered = Math.max(0L, player.getBufferedPosition());
+                if (shouldResetBufferingWatchdogOnProgress(currentBuffered, lastBufferedPosMs[0])) {
+                    lastBufferedPosMs[0] = currentBuffered;
+                    stallStartElapsedMs[0] = nowElapsed;
+                    watchdogHandler.postDelayed(this, BUFFERING_WATCHDOG_POLL_MS);
+                    return;
+                }
+                lastBufferedPosMs[0] = Math.max(lastBufferedPosMs[0], currentBuffered);
+                if (nowElapsed - stallStartElapsedMs[0] >= timeoutMs) {
+                    Log.w(TAG, "Playback stuck in buffering for " + timeoutMs + "ms (url=" + currentStreamUrl + ")");
+                    if (callback != null) {
+                        callback.onPlayerError(new PlaybackException(
+                                "Превышено время ожидания видеопотока. Попробуйте сменить качество или озвучку.",
+                                null,
+                                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT));
+                    }
+                    return;
+                }
+                watchdogHandler.postDelayed(this, BUFFERING_WATCHDOG_POLL_MS);
             }
         };
-        watchdogHandler.postDelayed(bufferingWatchdogRunnable, timeoutMs);
+        watchdogHandler.postDelayed(bufferingWatchdogRunnable, BUFFERING_WATCHDOG_POLL_MS);
     }
 
     private void cancelBufferingWatchdog() {

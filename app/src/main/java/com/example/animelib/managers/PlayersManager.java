@@ -568,34 +568,13 @@ public class PlayersManager {
                     
                     EpisodeResponse.PlayerData matchingPlayer = null;
                     
-                    if (prefs != null && prefs.getPlayer() != null && prefs.getTeamId() != null && prefs.getTeamId() > 0) {
+                    if (prefs != null && prefs.getTeamId() != null && prefs.getTeamId() > 0) {
                         Log.d(TAG, "Found saved preferences: player=" + prefs.getPlayer() + ", teamId=" + prefs.getTeamId());
-                        
-                        // Сначала ищем точное совпадение (сохраненный плеер + озвучка)
-                        for (EpisodeResponse.PlayerData player : players) {
-                            if (player.getPlayer() != null && 
-                                player.getPlayer().equals(prefs.getPlayer()) && 
-                                player.getTeam() != null && 
-                                player.getTeam().getId() == prefs.getTeamId()) {
-                                matchingPlayer = player;
-                                Log.d(TAG, "Found exact match in saved player: " + player.getPlayer() + 
-                                      ", team: " + player.getTeam().getName());
-                                break;
-                            }
-                        }
-                        
-                        // Если не найдено в сохраненном плеере, ищем озвучку в других плеерах
-                        if (matchingPlayer == null) {
-                            Log.d(TAG, "Team not found in saved player, searching in other players");
-                            for (EpisodeResponse.PlayerData player : players) {
-                                if (player.getTeam() != null && 
-                                    player.getTeam().getId() == prefs.getTeamId()) {
-                                    matchingPlayer = player;
-                                    Log.d(TAG, "Found team in different player: " + player.getPlayer() + 
-                                          ", team: " + player.getTeam().getName());
-                                    break;
-                                }
-                            }
+                        matchingPlayer = com.example.animelib.controllers.PlayerMetadataHelper
+                                .findBestSavedPlayerMatch(players, prefs.getPlayer(), prefs.getTeamId());
+                        if (matchingPlayer != null) {
+                            Log.d(TAG, "Matched saved player: " + matchingPlayer.getPlayer() +
+                                    ", team: " + (matchingPlayer.getTeam() != null ? matchingPlayer.getTeam().getName() : "null"));
                         }
                     } else {
                         Log.d(TAG, "No saved player preferences found");

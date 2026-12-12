@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class PlayerPlaybackControllerTest {
@@ -22,19 +23,43 @@ public class PlayerPlaybackControllerTest {
         String animelibUrl = "https://video1.cdnlibs.org/.%D0%B0s/test/1080.mp4";
         String kodikUrl = "https://cloud.kodik-storage.com/useruploads/test/720.mp4:hls:manifest.m3u8";
 
-        assertEquals(7_500L, PlayerPlaybackController.computeBufferingTimeoutMs(false, animelibUrl));
-        assertEquals(12_000L, PlayerPlaybackController.computeBufferingTimeoutMs(true, animelibUrl));
-        assertEquals(12_000L, PlayerPlaybackController.computeBufferingTimeoutMs(false, kodikUrl));
-        assertEquals(12_000L, PlayerPlaybackController.computeBufferingTimeoutMs(false, "file:///tmp/ep.mp4"));
+        assertEquals(14_000L, PlayerPlaybackController.computeBufferingTimeoutMs(false, animelibUrl));
+        assertEquals(18_000L, PlayerPlaybackController.computeBufferingTimeoutMs(true, animelibUrl));
+        assertEquals(18_000L, PlayerPlaybackController.computeBufferingTimeoutMs(false, kodikUrl));
+        assertEquals(18_000L, PlayerPlaybackController.computeBufferingTimeoutMs(false, "file:///tmp/ep.mp4"));
     }
 
     @Test
-    public void progressiveErrorPolicy_failsFastOn5xxAndLimitsRetriesComparedToHls() {
+    public void shouldResetBufferingWatchdogOnProgress_resetsOnlyWhenBufferAdvances() {
+        assertFalse(PlayerPlaybackController.shouldResetBufferingWatchdogOnProgress(1_000L, -1L));
+        assertFalse(PlayerPlaybackController.shouldResetBufferingWatchdogOnProgress(1_400L, 1_000L));
+        assertTrue(PlayerPlaybackController.shouldResetBufferingWatchdogOnProgress(1_500L, 1_000L));
+        assertTrue(PlayerPlaybackController.shouldResetBufferingWatchdogOnProgress(4_000L, 2_000L));
+    }
+
+    @Test
+    public void progressiveErrorPolicy_failsFastOn404AndRetries5xxOnce() {
         LoadErrorHandlingPolicy progressive = PlayerPlaybackController.createStreamErrorHandlingPolicy(false);
         LoadErrorHandlingPolicy hls = PlayerPlaybackController.createStreamErrorHandlingPolicy(true);
 
         assertEquals(2, progressive.getMinimumLoadableRetryCount(C.DATA_TYPE_MEDIA));
         assertEquals(4, hls.getMinimumLoadableRetryCount(C.DATA_TYPE_MEDIA));
+
+        HttpDataSource.InvalidResponseCodeException http404 = new HttpDataSource.InvalidResponseCodeException(
+                404,
+                "Not Found",
+                null,
+                Collections.emptyMap(),
+                null,
+                new byte[0]
+        );
+        LoadErrorHandlingPolicy.LoadErrorInfo err404 = new LoadErrorHandlingPolicy.LoadErrorInfo(
+                null,
+                new MediaLoadData(C.DATA_TYPE_MEDIA),
+                http404,
+                1
+        );
+        assertEquals(C.TIME_UNSET, progressive.getRetryDelayMsFor(err404));
 
         HttpDataSource.InvalidResponseCodeException http503 = new HttpDataSource.InvalidResponseCodeException(
                 503,
@@ -44,15 +69,22 @@ public class PlayerPlaybackControllerTest {
                 null,
                 new byte[0]
         );
-        LoadErrorHandlingPolicy.LoadErrorInfo err503 = new LoadErrorHandlingPolicy.LoadErrorInfo(
+        LoadErrorHandlingPolicy.LoadErrorInfo err503First = new LoadErrorHandlingPolicy.LoadErrorInfo(
                 null,
                 new MediaLoadData(C.DATA_TYPE_MEDIA),
                 http503,
                 1
         );
+        LoadErrorHandlingPolicy.LoadErrorInfo err503Second = new LoadErrorHandlingPolicy.LoadErrorInfo(
+                null,
+                new MediaLoadData(C.DATA_TYPE_MEDIA),
+                http503,
+                2
+        );
 
-        assertEquals(C.TIME_UNSET, progressive.getRetryDelayMsFor(err503));
-        assertTrue(hls.getRetryDelayMsFor(err503) > 0L);
+        assertEquals(400L, progressive.getRetryDelayMsFor(err503First));
+        assertEquals(C.TIME_UNSET, progressive.getRetryDelayMsFor(err503Second));
+        assertTrue(hls.getRetryDelayMsFor(err503First) > 0L);
 
         LoadErrorHandlingPolicy.LoadErrorInfo ioErr3 = new LoadErrorHandlingPolicy.LoadErrorInfo(
                 null,

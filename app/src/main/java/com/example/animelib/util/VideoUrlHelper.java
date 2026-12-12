@@ -70,26 +70,34 @@ public class VideoUrlHelper {
      * Достраивает относительную или меняет домен абсолютной ссылки в зависимости от сервера
      */
     public static String toAbsoluteVideoUrl(String href, String domain) {
-        if (href == null || href.isEmpty()) {
+        if (href == null) {
+            return null;
+        }
+        String trimmed = href.trim();
+        if (trimmed.isEmpty()) {
             return null;
         }
         String baseUrl = getBaseUrlForDomain(domain);
 
-        if (href.startsWith("http://") || href.startsWith("https://")) {
-            String relativePath = extractRelativePathFromCdnUrl(href);
+        if (trimmed.startsWith("//")) {
+            trimmed = "https:" + trimmed;
+        }
+
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            String relativePath = extractRelativePathFromCdnUrl(trimmed);
             if (relativePath != null) {
                 if (!relativePath.startsWith("/")) {
                     relativePath = "/" + relativePath;
                 }
                 return baseUrl + relativePath;
             }
-            return href;
+            return trimmed;
         }
 
-        if (href.startsWith("/")) {
-            return baseUrl + href;
+        if (trimmed.startsWith("/")) {
+            return baseUrl + trimmed;
         } else {
-            return baseUrl + "/" + href;
+            return baseUrl + "/" + trimmed;
         }
     }
 

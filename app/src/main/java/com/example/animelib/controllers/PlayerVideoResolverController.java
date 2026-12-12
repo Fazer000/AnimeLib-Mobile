@@ -131,6 +131,7 @@ public class PlayerVideoResolverController {
     private String qualityOverrideForAnimelibRecovery = null;
     private boolean sawNon404AnimelibError = false;
     private boolean sawHttp404AnimelibError = false;
+    private boolean sawHttpForbiddenAnimelibError = false;
     private boolean hasRefreshedEpisodeOn404 = false;
 
     public PlayerVideoResolverController(ApiService apiService, TimecodeManager timecodeManager, PlayersManager playersManager, ResolverProvider provider) {
@@ -176,6 +177,7 @@ public class PlayerVideoResolverController {
         qualityOverrideForAnimelibRecovery = null;
         sawNon404AnimelibError = false;
         sawHttp404AnimelibError = false;
+        sawHttpForbiddenAnimelibError = false;
         hasRefreshedEpisodeOn404 = false;
     }
 
@@ -575,10 +577,11 @@ public class PlayerVideoResolverController {
         }
 
         boolean is404Error = isHttpNotFoundError(error);
+        boolean isForbiddenError = isHttpForbiddenError(error);
         if (qualityCtrl != null && AnimelibCdnManager.isAnimelibCdnUrl(currentVideoUrl)) {
-            String failedDomain = AnimelibCdnManager.normalizeDomainKey(qualityCtrl.getCurrentVideoDomain());
+            String failedDomain = AnimelibCdnManager.extractDomainKeyFromUrl(currentVideoUrl);
             if (failedDomain == null) {
-                failedDomain = AnimelibCdnManager.extractDomainKeyFromUrl(currentVideoUrl);
+                failedDomain = AnimelibCdnManager.normalizeDomainKey(qualityCtrl.getCurrentVideoDomain());
             }
             if (failedDomain != null) {
                 triedAnimelibDomains.add(failedDomain);
@@ -586,12 +589,18 @@ public class PlayerVideoResolverController {
                     sawHttp404AnimelibError = true;
                     AnimelibCdnManager.clearLastWorkingDomainIfMatches(failedDomain);
                 } else {
+                    if (isForbiddenError) {
+                        sawHttpForbiddenAnimelibError = true;
+                    }
                     sawNon404AnimelibError = true;
                     AnimelibCdnManager.markDomainFailed(failedDomain);
                 }
             } else if (is404Error) {
                 sawHttp404AnimelibError = true;
             } else {
+                if (isForbiddenError) {
+                    sawHttpForbiddenAnimelibError = true;
+                }
                 sawNon404AnimelibError = true;
             }
 
@@ -626,7 +635,7 @@ public class PlayerVideoResolverController {
                 AnimelibCdnManager.resetPreferDirectOverVpn();
             }
 
-            if ((is404Error || sawHttp404AnimelibError)
+            if ((is404Error || sawHttp404AnimelibError || isForbiddenError || sawHttpForbiddenAnimelibError)
                     && activePd != null
                     && "animelib".equalsIgnoreCase(activePd.getPlayer())) {
                 EpisodesListResponse.EpisodeItem currentEp = em != null ? em.getCurrentEpisode() : null;
@@ -648,7 +657,7 @@ public class PlayerVideoResolverController {
                                 provider.hideLoading();
                                 EpisodeResponse.PlayerData refreshedPd = findMatchingRefreshedPlayer(response, activePd);
                                 if (refreshedPd != null && hasDifferentAnimelibVideoSources(activePd, refreshedPd)) {
-                                    Log.w(TAG, "Episode data refreshed after 404; retrying with updated video URLs");
+                                    Log.w(TAG, "Episode data refreshed after 404/403; retrying with updated video URLs");
                                     playersManager.setCurrentPlayerData(refreshedPd);
                                     triedAnimelibDomains.clear();
                                     triedAnimelibDirectRoutes.clear();
@@ -656,6 +665,7 @@ public class PlayerVideoResolverController {
                                     qualityOverrideForAnimelibRecovery = null;
                                     sawNon404AnimelibError = false;
                                     sawHttp404AnimelibError = false;
+                                    sawHttpForbiddenAnimelibError = false;
                                     String freshDomain = AnimelibCdnManager.resolvePreferredDomain(
                                             refreshedPd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
                                     triedAnimelibDomains.add(freshDomain);
@@ -682,7 +692,8 @@ public class PlayerVideoResolverController {
                     return;
                 }
 
-                if (tryFallbackAnimelibQualityOn404(activePd, qualityCtrl, resumePos)) {
+                if ((is404Error || sawHttp404AnimelibError)
+                        && tryFallbackAnimelibQualityOn404(activePd, qualityCtrl, resumePos)) {
                     return;
                 }
             }
@@ -793,6 +804,24 @@ public class PlayerVideoResolverController {
             if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
                 int code = ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
                 return code == 404 || code == 410;
+            }
+            cause = cause.getCause();
+            depth++;
+        }
+        return false;
+    }
+
+    public static boolean isHttpForbiddenError(@Nullable PlaybackException error) {
+        return error != null && isHttpForbiddenError(error.getCause());
+    }
+
+    public static boolean isHttpForbiddenError(@Nullable Throwable initialCause) {
+        Throwable cause = initialCause;
+        int depth = 0;
+        while (cause != null && depth < 6) {
+            if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
+                int code = ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+                return code == 403;
             }
             cause = cause.getCause();
             depth++;

@@ -159,10 +159,10 @@ public final class AnimelibCdnManager {
     }
 
     /**
-     * Выбирает оптимальный CDN-сервер AnimeLib для нового запуска:
+     * Выбирает оптимальный CDN-сервер AnimeLib для нового запуска (аналогично Desktop orderVideoServers):
      * 1. Ручной выбор пользователя из настроек (если задан и не в cooldown).
-     * 2. Последний подтверждённый рабочий сервер в текущей сессии (если не в cooldown).
-     * 3. Сервер, рекомендованный API (если не в cooldown).
+     * 2. Сервер, рекомендованный API (player.video_domain, если задан и не в cooldown).
+     * 3. Последний подтверждённый рабочий сервер в текущей сессии (fallback если API-домен отсутствует или в cooldown).
      * 4. Первый здоровый сервер из списка main -> secondary_1 -> secondary_2.
      * 5. Fallback на ручной/API/main, если все серверы временно в cooldown.
      */
@@ -176,14 +176,14 @@ public final class AnimelibCdnManager {
             return manual;
         }
 
-        String working = getLastWorkingDomain();
-        if (working != null) {
-            return working;
-        }
-
         String apiDomain = normalizeDomainKey(apiSuggestedDomain);
         if (apiDomain != null && !isDomainInCooldown(apiDomain)) {
             return apiDomain;
+        }
+
+        String working = getLastWorkingDomain();
+        if (working != null) {
+            return working;
         }
 
         for (String candidate : ORDERED_DOMAINS) {

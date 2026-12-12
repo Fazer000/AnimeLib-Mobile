@@ -112,9 +112,20 @@ public class PlayerMetadataHelperTest {
         List<EpisodeResponse.PlayerData> list = Arrays.asList(p1, p2, p3);
 
         assertSame(p2, PlayerMetadataHelper.findBestSavedPlayerMatch(list, "animelib", 10));
+        assertSame(p2, PlayerMetadataHelper.findBestSavedPlayerMatch(list, "Animelib", 10));
         assertSame(p1, PlayerMetadataHelper.findBestSavedPlayerMatch(list, "other_player", 10));
         assertNull(PlayerMetadataHelper.findBestSavedPlayerMatch(list, "animelib", 999));
         assertNull(PlayerMetadataHelper.findBestSavedPlayerMatch(list, "animelib", 0));
+    }
+
+    @Test
+    public void findBestSavedPlayerMatch_prefersPlayableEntryWhenDuplicateTeamExists() {
+        EpisodeResponse.PlayerData unplayable = createPlayerWithId("animelib", "Team1", 10);
+        unplayable.setVideo(null);
+        EpisodeResponse.PlayerData playable = createPlayerWithId("animelib", "Team1", 10);
+
+        List<EpisodeResponse.PlayerData> list = Arrays.asList(unplayable, playable);
+        assertSame(playable, PlayerMetadataHelper.findBestSavedPlayerMatch(list, "animelib", 10));
     }
 
     @Test
@@ -231,7 +242,8 @@ public class PlayerMetadataHelperTest {
     }
 
     private static EpisodeResponse.PlayerData createPlayerWithId(String playerType, String teamName, int teamId) {
-        EpisodeResponse.PlayerData pd = createPlayer(playerType, teamName, null, 720);
+        String src = "kodik".equalsIgnoreCase(playerType) ? "https://kodik.info/seria/1" : null;
+        EpisodeResponse.PlayerData pd = createPlayer(playerType, teamName, src, "kodik".equalsIgnoreCase(playerType) ? 0 : 720);
         pd.getTeam().setId(teamId);
         return pd;
     }

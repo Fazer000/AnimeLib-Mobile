@@ -71,6 +71,24 @@ public class AnimelibCdnManagerTest {
     }
 
     @Test
+    public void resolvePreferredDomain_prioritizesHealthyApiDomainOverLastWorking() {
+        AnimelibCdnManager.markDomainSuccess("https://video2.cdnlibs.org/video/ep1.mp4");
+        assertEquals(VideoUrlHelper.DOMAIN_SECONDARY_1, AnimelibCdnManager.getLastWorkingDomain());
+
+        // When API explicitly specifies a healthy video_domain for the current episode, respect it first
+        assertEquals(VideoUrlHelper.DOMAIN_MAIN,
+                AnimelibCdnManager.resolvePreferredDomain(VideoUrlHelper.DOMAIN_MAIN, null));
+        assertEquals(VideoUrlHelper.DOMAIN_SECONDARY_2,
+                AnimelibCdnManager.resolvePreferredDomain(VideoUrlHelper.DOMAIN_SECONDARY_2, null));
+
+        // If API did not provide video_domain (null/empty), fall back to lastWorkingDomain
+        assertEquals(VideoUrlHelper.DOMAIN_SECONDARY_1,
+                AnimelibCdnManager.resolvePreferredDomain(null, null));
+        assertEquals(VideoUrlHelper.DOMAIN_SECONDARY_1,
+                AnimelibCdnManager.resolvePreferredDomain("", null));
+    }
+
+    @Test
     public void findNextFallbackDomain_cyclesAllDomainsWithoutLooping() {
         Set<String> tried = new LinkedHashSet<>();
         tried.add(VideoUrlHelper.DOMAIN_SECONDARY_1);

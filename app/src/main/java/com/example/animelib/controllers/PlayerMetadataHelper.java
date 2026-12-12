@@ -275,26 +275,43 @@ public final class PlayerMetadataHelper {
             String savedPlayer,
             Integer savedTeamId
     ) {
-        if (players == null || players.isEmpty() || savedPlayer == null || savedTeamId == null || savedTeamId <= 0) {
+        if (players == null || players.isEmpty() || savedTeamId == null || savedTeamId <= 0) {
             return null;
         }
-        for (EpisodeResponse.PlayerData player : players) {
-            if (player != null
-                    && player.getPlayer() != null
-                    && player.getPlayer().equals(savedPlayer)
-                    && player.getTeam() != null
-                    && player.getTeam().getId() == savedTeamId) {
-                return player;
+        if (savedPlayer != null && !savedPlayer.trim().isEmpty()) {
+            EpisodeResponse.PlayerData unplayableExact = null;
+            for (EpisodeResponse.PlayerData player : players) {
+                if (player != null
+                        && player.getPlayer() != null
+                        && player.getPlayer().equalsIgnoreCase(savedPlayer.trim())
+                        && player.getTeam() != null
+                        && player.getTeam().getId() == savedTeamId) {
+                    if (com.example.animelib.managers.DownloadsManager.isPlayerPlayable(player)) {
+                        return player;
+                    }
+                    if (unplayableExact == null) {
+                        unplayableExact = player;
+                    }
+                }
+            }
+            if (unplayableExact != null) {
+                return unplayableExact;
             }
         }
+        EpisodeResponse.PlayerData unplayableTeam = null;
         for (EpisodeResponse.PlayerData player : players) {
             if (player != null
                     && player.getTeam() != null
                     && player.getTeam().getId() == savedTeamId) {
-                return player;
+                if (com.example.animelib.managers.DownloadsManager.isPlayerPlayable(player)) {
+                    return player;
+                }
+                if (unplayableTeam == null) {
+                    unplayableTeam = player;
+                }
             }
         }
-        return null;
+        return unplayableTeam;
     }
 
     public static String findNextCdnFallbackDomain(String currentVideoUrl, String currentVideoDomain) {

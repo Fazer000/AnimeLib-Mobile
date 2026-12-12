@@ -3559,6 +3559,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
                         }
                     }
                     playerQualityController.refreshQualityUiState();
+                    if (!switchedToLocal && playerVideoResolverController != null) {
+                        playerVideoResolverController.onPlaybackStartedSuccessfully();
+                    }
                 }
                 if (playerControlsOverlayManager != null) {
                     playerControlsOverlayManager.notifySeamlessSwitchCompleted();

@@ -58,6 +58,32 @@ public class PlayerVideoResolverControllerTest {
     }
 
     @Test
+    @SuppressWarnings("ConstantConditions")
+    public void isHttpForbiddenError_detects403Only() {
+        HttpDataSource.InvalidResponseCodeException http403 = new HttpDataSource.InvalidResponseCodeException(
+                403,
+                "Forbidden",
+                null,
+                Collections.emptyMap(),
+                null,
+                new byte[0]
+        );
+        assertTrue(PlayerVideoResolverController.isHttpForbiddenError(new IOException("wrapped", http403)));
+
+        HttpDataSource.InvalidResponseCodeException http404 = new HttpDataSource.InvalidResponseCodeException(
+                404,
+                "Not Found",
+                null,
+                Collections.emptyMap(),
+                null,
+                new byte[0]
+        );
+        assertFalse(PlayerVideoResolverController.isHttpForbiddenError(http404));
+        assertFalse(PlayerVideoResolverController.isHttpForbiddenError((Throwable) null));
+        assertFalse(PlayerVideoResolverController.isHttpForbiddenError((PlaybackException) null));
+    }
+
+    @Test
     public void findFallbackQualityOn404_prefersClosestLowerThenHigherAndRespects4k() {
         EpisodeResponse.PlayerData pd = new EpisodeResponse.PlayerData();
         EpisodeResponse.VideoData vd = new EpisodeResponse.VideoData();

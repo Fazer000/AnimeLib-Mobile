@@ -55,12 +55,10 @@ public class ApiClientCore {
     public static final String API_BASE_HAPI = "https://hapi.hentaicdn.org/api";
     public static final MediaType JSON_MEDIA_TYPE = MediaType.get("application/json; charset=utf-8");
 
-    private static final String USER_AGENT_MOBILE =
-            "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36";
-
-    // Fallback токен если нет токена в БД
-    private static final String FALLBACK_BEARER_TOKEN =
-            "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIxIiwianRpIjoiOTZkYjliMDI4NGM0OWQ1Yzc2NTIxMzkxZTRlNDJkNjAwNTFmMDUzMDU2NjBjZGQzYTRjYmEzN2FjMmRmYTZhNjEyM2VmNDgxZDBjMGU0Y2MiLCJpYXQiOjE3NTc0MzEyNDcuOTg2MjE5LCJuYmYiOjE3NTc0MzEyNDcuOTg2MjIxLCJleHAiOjE3NjAwMjMyNDcuOTgyNTM3LCJzdWIiOiI5NDM5MzIxIiwic2NvcGVzIjpbXX0.FG2bBdeF0328Prrsr9Q_SL-VkQyeJMqE9b9uQ1E74JsCnJPveeMMLYNuJt_cTp5XpkvFK3XHltfCM7wi4Gg-x3rlpG-sTELMaoMNWv-4TmNcQbrKwSnTSVJfUFlnguVA7kpGHBgfAaL3NVKSwu_Pu1xqq6UwqpV9hBSJ6iTHG7T3vz7e_HxhGWQ7AZ47xmoo76aOnWQ2vIceF-zq6gF0peKBsHXuG8Prl-88xyltkT2SSnAJrTl4xmPQsM0F0OntkkFZGU6XPdFwXw-orxvtpCfsv556ra5fdbACMjqfZ3euwqXEHGRtkjMJpmku1-sV_xubQvCgbwuO8WRc-ukuWv3x2WTffkXypFKviEdNTXLBFki5ex4sblvaYhDUd4IrZwIjL-GRPQ9_X6WZITz7Lic5faKs1kr3mxXDSuK7u7tC2WSCom_I_CYR9_aIytJ_XkxixG-aa3LP9-jaOn0n7iZS8XNjaIlLHyqr2Of9wPvJ-A1NVv41EeaptXWs7VcSWg42-fUkofNyS2Qn1Qdo9DzVKmqzO9jMpe-8suwBVGl3gpr4nCwn4J8tIKOTzWX--xHkotH5w1TYaQAtzKs6ocyptylNdAD8WRm_FU3E3pdY5Ecarem7SK8ij5rh724GMiBXN9y9s6jBSwPoIAD9W-R4UoXo1mhsRNGiJ4EkC0U";
+    public static final String USER_AGENT_MOBILE =
+            "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36";
+    private static final String SEC_CH_UA_MOBILE =
+            "\"Not)A;Brand\";v=\"8\", \"Chromium\";v=\"138\", \"Android WebView\";v=\"138\"";
 
     private static final ConnectionPool SHARED_API_POOL = new ConnectionPool(10, 3, TimeUnit.MINUTES);
     private static final Pattern MEDIA_SLUG_PATTERN = Pattern.compile("/anime/([^/\\?#]+)");
@@ -303,21 +301,25 @@ public class ApiClientCore {
     public Request.Builder buildApiRequest(String url, boolean includeSiteId) {
         String siteUrl = resolveSiteUrl();
         String referer = siteUrl + "/";
+        String token = getBearerToken();
 
         Request.Builder builder = new Request.Builder()
                 .url(url)
-                .addHeader("Authorization", "Bearer " + getBearerToken())
                 .addHeader("Accept", "*/*")
                 .addHeader("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
                 .addHeader("Content-Type", "application/json")
                 .addHeader("Origin", siteUrl)
                 .addHeader("Referer", referer)
-                .addHeader("Sec-Ch-Ua", "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\", \"Android WebView\";v=\"150\"")
+                .addHeader("Sec-Ch-Ua", SEC_CH_UA_MOBILE)
                 .addHeader("Sec-Ch-Ua-Mobile", "?1")
                 .addHeader("Sec-Ch-Ua-Platform", "\"Android\"")
                 .addHeader("Sec-Fetch-Dest", "empty")
                 .addHeader("Sec-Fetch-Mode", "cors")
                 .addHeader("Sec-Fetch-Site", "cross-site");
+
+        if (token != null && !token.isEmpty()) {
+            builder.addHeader("Authorization", "Bearer " + token);
+        }
 
         if (includeSiteId) {
             builder.addHeader("Site-Id", "5");
@@ -340,7 +342,7 @@ public class ApiClientCore {
             Log.e(TAG, "Failed to get token from database", e);
         }
 
-        return stripBearerPrefix(FALLBACK_BEARER_TOKEN);
+        return "";
     }
 
     private static String stripBearerPrefix(String rawToken) {
@@ -428,15 +430,19 @@ public class ApiClientCore {
 
         headers.put("Referer", siteUrl + "/");
         headers.put("Origin", siteUrl);
+        headers.put("Site-Id", "5");
+        headers.put("Client-Time-Zone", "Europe/Moscow");
         headers.put("User-Agent", USER_AGENT_MOBILE);
-        headers.put("accept", "video/webm,video/ogg,video/*;q=0.9,application/ogg;q=0.7,audio/*;q=0.6,*/*;q=0.5");
-        headers.put("accept-language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
-        headers.put("sec-ch-ua", "\"Not=A?Brand\";v=\"99\", \"Android WebView\";v=\"151\", \"Chromium\";v=\"151\"");
-        headers.put("sec-ch-ua-mobile", "?1");
-        headers.put("sec-ch-ua-platform", "\"Android\"");
-        headers.put("sec-fetch-dest", "video");
-        headers.put("sec-fetch-mode", "cors");
-        headers.put("sec-fetch-site", "cross-site");
+        headers.put("Accept", "*/*");
+        headers.put("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
+        headers.put("Accept-Encoding", "identity;q=1, *;q=0");
+        headers.put("Sec-Ch-Ua", SEC_CH_UA_MOBILE);
+        headers.put("Sec-Ch-Ua-Mobile", "?1");
+        headers.put("Sec-Ch-Ua-Platform", "\"Android\"");
+        headers.put("Sec-Fetch-Dest", "video");
+        headers.put("Sec-Fetch-Mode", "cors");
+        headers.put("Sec-Fetch-Site", "cross-site");
+        headers.put("Priority", "i");
 
         Map<String, String> unmodifiable = Collections.unmodifiableMap(headers);
         cachedVideoHeadersToken = cacheKey;
