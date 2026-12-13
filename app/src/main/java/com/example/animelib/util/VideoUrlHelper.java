@@ -86,19 +86,23 @@ public class VideoUrlHelper {
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             String relativePath = extractRelativePathFromCdnUrl(trimmed);
             if (relativePath != null) {
-                if (!relativePath.startsWith("/")) {
-                    relativePath = "/" + relativePath;
-                }
-                return baseUrl + relativePath;
+                return appendPathToCdnBase(baseUrl, relativePath);
             }
             return trimmed;
         }
 
-        if (trimmed.startsWith("/")) {
-            return baseUrl + trimmed;
-        } else {
-            return baseUrl + "/" + trimmed;
+        return appendPathToCdnBase(baseUrl, trimmed);
+    }
+
+    private static String appendPathToCdnBase(String baseUrl, String rawPath) {
+        String path = rawPath != null ? rawPath : "";
+        while (path.startsWith("/")) {
+            path = path.substring(1);
         }
+        if (URL_MAIN.equals(baseUrl)) {
+            return baseUrl + "//" + path;
+        }
+        return baseUrl + "/" + path;
     }
 
     /**
@@ -129,6 +133,9 @@ public class VideoUrlHelper {
                     path = path.substring("/.\u0430s".length());
                 } else if (path.startsWith("/.%D0%B0")) {
                     path = path.substring("/.%D0%B0".length());
+                }
+                while (path.startsWith("//")) {
+                    path = path.substring(1);
                 }
                 return path;
             }

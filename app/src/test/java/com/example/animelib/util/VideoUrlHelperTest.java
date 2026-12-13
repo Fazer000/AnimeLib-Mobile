@@ -13,8 +13,20 @@ public class VideoUrlHelperTest {
         assertNull(VideoUrlHelper.toAbsoluteVideoUrl("   ", VideoUrlHelper.DOMAIN_MAIN));
 
         assertEquals(
-                "https://video1.cdnlibs.org/.%D0%B0s/uploads/v/1080.mp4",
+                "https://video1.cdnlibs.org/.%D0%B0s//uploads/v/1080.mp4",
                 VideoUrlHelper.toAbsoluteVideoUrl("/uploads/v/1080.mp4", VideoUrlHelper.DOMAIN_MAIN)
+        );
+        assertEquals(
+                "https://video1.cdnlibs.org/.%D0%B0s//uploads/v/1080.mp4",
+                VideoUrlHelper.toAbsoluteVideoUrl("uploads/v/1080.mp4", VideoUrlHelper.DOMAIN_MAIN)
+        );
+        assertEquals(
+                "https://video1.cdnlibs.org/.%D0%B0s//uploads/v/1080.mp4",
+                VideoUrlHelper.toAbsoluteVideoUrl("https://video2.cdnlibs.org/uploads/v/1080.mp4", VideoUrlHelper.DOMAIN_MAIN)
+        );
+        assertEquals(
+                "https://video1.cdnlibs.org/.%D0%B0s//uploads/v/1080.mp4",
+                VideoUrlHelper.toAbsoluteVideoUrl("https://video1.cdnlibs.org/.%D0%B0s/uploads/v/1080.mp4", VideoUrlHelper.DOMAIN_MAIN)
         );
         assertEquals(
                 "https://video2.cdnlibs.org/uploads/v/1080.mp4",
@@ -30,7 +42,7 @@ public class VideoUrlHelperTest {
         );
         assertEquals(
                 "https://video2.cdnlibs.org/uploads/v/720.mp4",
-                VideoUrlHelper.toAbsoluteVideoUrl("https://video1.cdnlibs.org/.%D0%B0s/uploads/v/720.mp4", VideoUrlHelper.DOMAIN_SECONDARY_1)
+                VideoUrlHelper.toAbsoluteVideoUrl("https://video1.cdnlibs.org/.%D0%B0s//uploads/v/720.mp4", VideoUrlHelper.DOMAIN_SECONDARY_1)
         );
     }
 }
