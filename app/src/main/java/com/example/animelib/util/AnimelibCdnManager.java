@@ -70,7 +70,9 @@ public final class AnimelibCdnManager {
     public static boolean isAnimelibCdnUrl(@Nullable String url) {
         if (url == null || url.isEmpty()) return false;
         String lower = url.toLowerCase(Locale.ROOT);
-        return lower.contains("cdnlibs.org") || lower.contains("imglib.info");
+        return lower.contains("cdnlibs.org")
+                || lower.contains("imglib.info")
+                || VideoUrlHelper.isKnownDynamicCdnUrl(url);
     }
 
     /**
@@ -92,6 +94,10 @@ public final class AnimelibCdnManager {
         }
         if (VideoUrlHelper.DOMAIN_SECONDARY_2.equals(lower) || lower.contains("video1.imglib.info")) {
             return VideoUrlHelper.DOMAIN_SECONDARY_2;
+        }
+        String dynamicKey = VideoUrlHelper.findDynamicDomainKey(trimmed);
+        if (dynamicKey != null) {
+            return dynamicKey;
         }
         return null;
     }
@@ -163,7 +169,7 @@ public final class AnimelibCdnManager {
      * 1. Ручной выбор пользователя из настроек (если задан и не в cooldown).
      * 2. Сервер, рекомендованный API (player.video_domain, если задан и не в cooldown).
      * 3. Последний подтверждённый рабочий сервер в текущей сессии (fallback если API-домен отсутствует или в cooldown).
-     * 4. Первый здоровый сервер из списка main -> secondary_1 -> secondary_2.
+     * 4. Первый здоровый сервер из актуального списка серверов (main -> secondary_1 -> secondary_2 -> ...).
      * 5. Fallback на ручной/API/main, если все серверы временно в cooldown.
      */
     @NonNull
@@ -186,7 +192,8 @@ public final class AnimelibCdnManager {
             return working;
         }
 
-        for (String candidate : ORDERED_DOMAINS) {
+        List<String> knownDomains = VideoUrlHelper.getOrderedDomainKeys();
+        for (String candidate : knownDomains) {
             if (!isDomainInCooldown(candidate)) {
                 return candidate;
             }
@@ -216,12 +223,13 @@ public final class AnimelibCdnManager {
             current = extractDomainKeyFromUrl(currentVideoUrl);
         }
 
-        int startIdx = current != null ? ORDERED_DOMAINS.indexOf(current) : -1;
-        int total = ORDERED_DOMAINS.size();
+        List<String> domains = VideoUrlHelper.getOrderedDomainKeys();
+        int startIdx = current != null ? domains.indexOf(current) : -1;
+        int total = domains.size();
 
         // Проход 1: выбираем непробованный сервер НЕ в cooldown
         for (int offset = 1; offset <= total; offset++) {
-            String candidate = ORDERED_DOMAINS.get((startIdx + offset + total) % total);
+            String candidate = domains.get((startIdx + offset + total) % total);
             if (candidate.equals(current)) continue;
             if (triedDomains != null && triedDomains.contains(candidate)) continue;
             if (!isDomainInCooldown(candidate)) {
@@ -231,7 +239,7 @@ public final class AnimelibCdnManager {
 
         // Проход 2: если все остальные в cooldown, всё равно пробуем непробованные в этой попытке
         for (int offset = 1; offset <= total; offset++) {
-            String candidate = ORDERED_DOMAINS.get((startIdx + offset + total) % total);
+            String candidate = domains.get((startIdx + offset + total) % total);
             if (candidate.equals(current)) continue;
             if (triedDomains != null && triedDomains.contains(candidate)) continue;
             return candidate;

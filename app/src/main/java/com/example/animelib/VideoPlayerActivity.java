@@ -383,6 +383,9 @@ public class VideoPlayerActivity extends AppCompatActivity {
         updateControllerAutoHide();
 
         AnimelibCdnManager.prewarmCdnDnsAsync(null);
+        if (apiService != null) {
+            apiService.fetchVideoServers(false, null);
+        }
         if (playerSubtitlesController != null) {
             playerSubtitlesController.loadSettingsFromApi(apiService);
         }
@@ -3525,6 +3528,15 @@ public class VideoPlayerActivity extends AppCompatActivity {
                 if (playerQualityController != null) {
                     playerQualityController.restartPlayerWithNewQuality();
                 }
+            }
+
+            @Override
+            public void onSeamlessSwitchTimedOutOrFailed(@androidx.annotation.Nullable PlaybackException error, @androidx.annotation.Nullable String failedUrl) {
+                if (playerVideoResolverController != null
+                        && playerVideoResolverController.handleAnimelibSeamlessSwitchFailure(error, failedUrl)) {
+                    return;
+                }
+                onSeamlessSwitchTimedOutOrFailed();
             }
 
             @Override

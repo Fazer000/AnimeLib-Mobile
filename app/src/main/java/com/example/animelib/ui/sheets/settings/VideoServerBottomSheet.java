@@ -33,9 +33,13 @@ public class VideoServerBottomSheet extends FlexibleBottomSheetDialog {
         this.listener = listener;
 
         List<VideoServerAdapter.ServerOption> options = new ArrayList<>();
-        options.add(new VideoServerAdapter.ServerOption(VideoUrlHelper.DOMAIN_MAIN, VideoUrlHelper.getDomainDisplayName(VideoUrlHelper.DOMAIN_MAIN), VideoUrlHelper.URL_MAIN));
-        options.add(new VideoServerAdapter.ServerOption(VideoUrlHelper.DOMAIN_SECONDARY_1, VideoUrlHelper.getDomainDisplayName(VideoUrlHelper.DOMAIN_SECONDARY_1), VideoUrlHelper.URL_SECONDARY_1));
-        options.add(new VideoServerAdapter.ServerOption(VideoUrlHelper.DOMAIN_SECONDARY_2, VideoUrlHelper.getDomainDisplayName(VideoUrlHelper.DOMAIN_SECONDARY_2), VideoUrlHelper.URL_SECONDARY_2));
+        for (VideoUrlHelper.VideoServerInfo server : VideoUrlHelper.getKnownVideoServers()) {
+            options.add(new VideoServerAdapter.ServerOption(
+                    server.id,
+                    VideoUrlHelper.getDomainDisplayName(server.id),
+                    server.url
+            ));
+        }
 
         this.adapter = new VideoServerAdapter(options, currentDomain, domain -> {
             if (listener != null) {

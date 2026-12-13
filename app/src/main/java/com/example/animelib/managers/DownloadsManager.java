@@ -671,7 +671,10 @@ public class DownloadsManager {
                             }
                         }
                     } else {
-                        // AnimeLib player: подбираем точное или ближайшее доступное качество + резервные CDN-домены
+                        // AnimeLib player: подбираем точное или ближайшее доступное качество + резервные CDN-домены и варианты пути
+                        if (apiService != null) {
+                            apiService.fetchVideoServersSync(false);
+                        }
                         if (matched.getVideo() != null && matched.getVideo().getQuality() != null
                                 && !matched.getVideo().getQuality().isEmpty()) {
                             EpisodeResponse.QualityData selectedQ = selectBestAnimelibQuality(
@@ -680,17 +683,8 @@ public class DownloadsManager {
                                 actualQuality = selectedQ.getQuality() > 0
                                         ? (selectedQ.getQuality() + "p")
                                         : actualQuality;
-                                Set<String> uniqueUrls = new LinkedHashSet<>();
-                                String primary = VideoUrlHelper.toAbsoluteVideoUrl(selectedQ.getHref(), videoDomain);
-                                if (primary != null) uniqueUrls.add(primary);
-                                for (String fallbackDomain : new String[]{
-                                        VideoUrlHelper.DOMAIN_MAIN,
-                                        VideoUrlHelper.DOMAIN_SECONDARY_1,
-                                        VideoUrlHelper.DOMAIN_SECONDARY_2}) {
-                                    String alt = VideoUrlHelper.toAbsoluteVideoUrl(selectedQ.getHref(), fallbackDomain);
-                                    if (alt != null) uniqueUrls.add(alt);
-                                }
-                                candidateUrls.addAll(uniqueUrls);
+                                candidateUrls.addAll(VideoUrlHelper.buildAnimelibCandidateUrls(
+                                        selectedQ.getHref(), videoDomain));
                             }
                         }
                     }

@@ -21,6 +21,7 @@ public class AnimelibCdnManagerTest {
     @Before
     public void setUp() {
         fakeClock = new AtomicLong(1_000_000L);
+        VideoUrlHelper.clearDynamicVideoServersForTests();
         AnimelibCdnManager.resetState();
         AnimelibCdnManager.setClockForTests(fakeClock::get);
     }
@@ -29,6 +30,7 @@ public class AnimelibCdnManagerTest {
     public void tearDown() {
         AnimelibCdnManager.setClockForTests(null);
         AnimelibCdnManager.resetState();
+        VideoUrlHelper.clearDynamicVideoServersForTests();
     }
 
     @Test
@@ -134,4 +136,26 @@ public class AnimelibCdnManagerTest {
         assertNull(AnimelibCdnManager.getLastWorkingDomain());
         assertFalse(AnimelibCdnManager.isDomainInCooldown(VideoUrlHelper.DOMAIN_SECONDARY_1));
     }
+
+    @Test
+    public void dynamicVideoServers_areRecognizedInRoutingAndFailover() {
+        VideoUrlHelper.updateDynamicVideoServers(Collections.singletonList(
+                new VideoUrlHelper.VideoServerInfo("secondary_3", "Резервный 3", "https://video3.cdnlibs.org/.%D0%B0s/")
+        ));
+
+        assertTrue(AnimelibCdnManager.isAnimelibCdnUrl("https://video3.cdnlibs.org/.%D0%B0s//uploads/ep.mp4"));
+        assertEquals("secondary_3", AnimelibCdnManager.normalizeDomainKey("secondary_3"));
+        assertEquals("secondary_3", AnimelibCdnManager.normalizeDomainKey("https://video3.cdnlibs.org/uploads/ep.mp4"));
+        assertEquals("secondary_3", AnimelibCdnManager.resolvePreferredDomain("secondary_3", null));
+
+        Set<String> tried = new LinkedHashSet<>();
+        tried.add(VideoUrlHelper.DOMAIN_MAIN);
+        tried.add(VideoUrlHelper.DOMAIN_SECONDARY_1);
+        tried.add(VideoUrlHelper.DOMAIN_SECONDARY_2);
+
+        String fallback = AnimelibCdnManager.findNextFallbackDomain(
+                "https://video1.imglib.info/uploads/ep.mp4", VideoUrlHelper.DOMAIN_SECONDARY_2, tried);
+        assertEquals("secondary_3", fallback);
+    }
 }
+

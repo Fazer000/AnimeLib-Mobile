@@ -92,6 +92,9 @@ public final class SeamlessPlayerSwitcher {
                 boolean livePlayWhenReady
         );
         void onSeamlessSwitchFailed();
+        default void onSeamlessSwitchFailed(@Nullable PlaybackException error, @Nullable String failedUrl) {
+            onSeamlessSwitchFailed();
+        }
     }
 
     private final Host host;
@@ -233,8 +236,9 @@ public final class SeamlessPlayerSwitcher {
             public void onPlayerError(@NonNull PlaybackException error) {
                 if (myGen != generation) return;
                 Log.e(TAG, "Background player error during seamless switch to " + newQuality, error);
+                String failedUrl = pendingVideoUrl;
                 cancelInternal(true);
-                host.onSeamlessSwitchFailed();
+                host.onSeamlessSwitchFailed(error, failedUrl);
             }
         };
         bgPlayer.addListener(bgListener);

@@ -3,6 +3,7 @@ package com.example.animelib.api;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.example.animelib.models.AnimeInfoResponse;
 import com.example.animelib.models.ArticleResponse;
@@ -13,11 +14,19 @@ import com.example.animelib.models.RelatedTitlesResponse;
 import com.example.animelib.models.SearchResponse;
 import com.example.animelib.models.ToastData;
 import com.example.animelib.util.VideoUrlHelper;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -38,6 +47,10 @@ public class AnimeCatalogApi {
     private static final long KODIK_CACHE_TTL_MS = 8 * 60 * 1000L;
     private static final long RELATED_TITLES_TTL_MS = 10 * 60 * 1000L;
     private static final long SEARCH_CACHE_TTL_MS = 2 * 60 * 1000L;
+    private static final long VIDEO_SERVERS_TTL_MS = 30 * 60 * 1000L;
+
+    private static volatile long lastVideoServersLoadedMs = 0L;
+    private static final AtomicBoolean videoServersLoading = new AtomicBoolean(false);
 
     private static final String ANIME_INFO_FIELDS =
             "?fields[]=background&fields[]=eng_name&fields[]=otherNames&fields[]=summary" +
@@ -388,15 +401,23 @@ public class AnimeCatalogApi {
     }
 
     public ApiClientCore.RequestHandle fetchEpisodeData(int episodeId, ApiService.EpisodeDataCallback callback) {
+        return fetchEpisodeData(episodeId, false, callback);
+    }
+
+    public ApiClientCore.RequestHandle fetchEpisodeData(int episodeId, boolean forceRefresh, ApiService.EpisodeDataCallback callback) {
         if (episodeId <= 0) {
             if (callback != null) callback.onError("Неверный ID эпизода");
             return new ApiClientCore.RequestHandle();
         }
 
-        EpisodeResponse cached = ApiCacheManager.EPISODE_DATA.getValid(episodeId, EPISODE_DATA_TTL_MS);
-        if (cached != null) {
-            if (callback != null) callback.onEpisodeDataReceived(cached);
-            return new ApiClientCore.RequestHandle();
+        if (!forceRefresh) {
+            EpisodeResponse cached = ApiCacheManager.EPISODE_DATA.getValid(episodeId, EPISODE_DATA_TTL_MS);
+            if (cached != null) {
+                if (callback != null) callback.onEpisodeDataReceived(cached);
+                return new ApiClientCore.RequestHandle();
+            }
+        } else {
+            ApiCacheManager.EPISODE_DATA.remove(episodeId);
         }
 
         String apiUrl = ApiClientCore.API_BASE_HAPI + "/episodes/" + episodeId;
@@ -406,7 +427,7 @@ public class AnimeCatalogApi {
                 episodeId,
                 apiUrl,
                 true,
-                false,
+                forceRefresh,
                 new ApiCacheManager.CallbackNotifier<EpisodeResponse>() {
                     @Override
                     public void onSuccess(EpisodeResponse data) {
@@ -430,6 +451,193 @@ public class AnimeCatalogApi {
                     return null;
                 }
         );
+    }
+
+    /**
+     * Загружает актуальный список видеосерверов AnimeLib из GET /api/constants?fields[]=videoServers
+     * и обновляет VideoUrlHelper. Безопасен для фонового вызова (имеет TTL-кэш и защиту от дублей).
+     */
+    public void fetchVideoServers(boolean forceRefresh, @Nullable Runnable onComplete) {
+        long now = System.currentTimeMillis();
+        if (!forceRefresh && lastVideoServersLoadedMs > 0L && (now - lastVideoServersLoadedMs) < VIDEO_SERVERS_TTL_MS) {
+            if (onComplete != null) {
+                onComplete.run();
+            }
+            return;
+        }
+        if (!forceRefresh && !videoServersLoading.compareAndSet(false, true)) {
+            if (onComplete != null) {
+                onComplete.run();
+            }
+            return;
+        }
+        if (forceRefresh) {
+            videoServersLoading.set(true);
+        }
+        core.safeExecute(() -> {
+            try {
+                fetchVideoServersSync(forceRefresh);
+            } finally {
+                videoServersLoading.set(false);
+                if (onComplete != null) {
+                    onComplete.run();
+                }
+            }
+        });
+    }
+
+    public boolean fetchVideoServersSync(boolean forceRefresh) {
+        long now = System.currentTimeMillis();
+        if (!forceRefresh && lastVideoServersLoadedMs > 0L && (now - lastVideoServersLoadedMs) < VIDEO_SERVERS_TTL_MS) {
+            return true;
+        }
+        String apiUrl = ApiClientCore.API_BASE_HAPI + "/constants?fields[]=videoServers";
+        try {
+            Request.Builder reqBuilder = core.buildApiRequest(apiUrl, true);
+            if (forceRefresh) {
+                reqBuilder.header("Cache-Control", "no-cache, no-store, max-age=0");
+                reqBuilder.header("Pragma", "no-cache");
+            }
+            try (Response response = core.getHttpClient().newCall(reqBuilder.build()).execute()) {
+                if (response.isSuccessful() && response.body() != null) {
+                    String body = response.body().string();
+                    List<VideoUrlHelper.VideoServerInfo> parsed = parseVideoServersJson(body);
+                    if (!parsed.isEmpty()) {
+                        VideoUrlHelper.updateDynamicVideoServers(parsed);
+                        lastVideoServersLoadedMs = System.currentTimeMillis();
+                        Log.d(TAG, "Updated dynamic AnimeLib videoServers (" + parsed.size() + " servers)");
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "fetchVideoServersSync failed: " + e.getMessage());
+        }
+        return false;
+    }
+
+    @NonNull
+    public static List<VideoUrlHelper.VideoServerInfo> parseVideoServersJson(@Nullable String jsonBody) {
+        List<VideoUrlHelper.VideoServerInfo> result = new ArrayList<>();
+        if (jsonBody == null || jsonBody.trim().isEmpty()) {
+            return result;
+        }
+        try {
+            JsonElement root = JsonParser.parseString(jsonBody);
+            if (!root.isJsonObject()) return result;
+            JsonObject rootObj = root.getAsJsonObject();
+            JsonObject container = rootObj.has("data") && rootObj.get("data").isJsonObject()
+                    ? rootObj.getAsJsonObject("data")
+                    : rootObj;
+            JsonElement serversEl = container.get("videoServers");
+            if (serversEl == null || serversEl.isJsonNull()) {
+                serversEl = container.get("video_servers");
+            }
+            if (serversEl == null || serversEl.isJsonNull()) {
+                return result;
+            }
+            if (serversEl.isJsonArray()) {
+                JsonArray arr = serversEl.getAsJsonArray();
+                for (JsonElement el : arr) {
+                    if (el == null || !el.isJsonObject()) continue;
+                    VideoUrlHelper.VideoServerInfo parsed = parseVideoServerObject(el.getAsJsonObject(), null);
+                    if (parsed != null) {
+                        result.add(parsed);
+                    }
+                }
+            } else if (serversEl.isJsonObject()) {
+                JsonObject mapObj = serversEl.getAsJsonObject();
+                for (Map.Entry<String, JsonElement> entry : mapObj.entrySet()) {
+                    JsonElement val = entry.getValue();
+                    if (val == null || val.isJsonNull()) continue;
+                    if (val.isJsonPrimitive()) {
+                        String url = val.getAsString();
+                        if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                            result.add(new VideoUrlHelper.VideoServerInfo(entry.getKey(), entry.getKey(), url));
+                        }
+                    } else if (val.isJsonObject()) {
+                        VideoUrlHelper.VideoServerInfo parsed = parseVideoServerObject(val.getAsJsonObject(), entry.getKey());
+                        if (parsed != null) {
+                            result.add(parsed);
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            try {
+                Log.w(TAG, "Failed to parse videoServers JSON: " + e.getMessage());
+            } catch (RuntimeException ignored) {}
+        }
+        return result;
+    }
+
+    @Nullable
+    private static VideoUrlHelper.VideoServerInfo parseVideoServerObject(
+            @NonNull JsonObject obj,
+            @Nullable String fallbackId) {
+        if (!matchesAnimeLibSiteIds(obj)) {
+            return null;
+        }
+        String id = getJsonString(obj, "id");
+        if (id == null || id.isEmpty()) {
+            id = getJsonString(obj, "key");
+        }
+        if ((id == null || id.isEmpty()) && fallbackId != null) {
+            id = fallbackId;
+        }
+        String url = getJsonString(obj, "url");
+        if (url == null || url.isEmpty()) {
+            url = getJsonString(obj, "domain");
+        }
+        if (id == null || id.isEmpty() || url == null || url.isEmpty()) {
+            return null;
+        }
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            return null;
+        }
+        String label = getJsonString(obj, "label");
+        if (label == null || label.isEmpty()) {
+            label = getJsonString(obj, "name");
+        }
+        return new VideoUrlHelper.VideoServerInfo(id, label, url);
+    }
+
+    private static boolean matchesAnimeLibSiteIds(@NonNull JsonObject obj) {
+        JsonElement siteIdsEl = obj.get("site_ids");
+        if (siteIdsEl == null || siteIdsEl.isJsonNull()) {
+            return true;
+        }
+        if (!siteIdsEl.isJsonArray()) {
+            return true;
+        }
+        JsonArray arr = siteIdsEl.getAsJsonArray();
+        if (arr.size() == 0) {
+            return true;
+        }
+        for (JsonElement el : arr) {
+            if (el != null && el.isJsonPrimitive()) {
+                try {
+                    if (el.getAsInt() == 5) {
+                        return true;
+                    }
+                } catch (Exception ignored) {
+                    if ("5".equals(el.getAsString())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    @Nullable
+    private static String getJsonString(@NonNull JsonObject obj, @NonNull String key) {
+        JsonElement el = obj.get(key);
+        if (el == null || el.isJsonNull() || !el.isJsonPrimitive()) {
+            return null;
+        }
+        String val = el.getAsString();
+        return val != null ? val.trim() : null;
     }
 
     public EpisodeResponse fetchEpisodeDataSync(int episodeId) {

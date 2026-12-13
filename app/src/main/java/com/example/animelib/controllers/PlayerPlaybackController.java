@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewParent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -104,6 +105,9 @@ public class PlayerPlaybackController {
         default void onPrepareBackgroundPlayer(@NonNull ExoPlayer backgroundPlayer) {}
         default void onBeforeSeamlessSwap() {}
         default void onSeamlessSwitchTimedOutOrFailed() {}
+        default void onSeamlessSwitchTimedOutOrFailed(@Nullable PlaybackException error, @Nullable String failedUrl) {
+            onSeamlessSwitchTimedOutOrFailed();
+        }
         default void onSeamlessSwitchCompleted(String newQuality, String newVideoUrl) {}
         default boolean isActivityFinishingOrDestroyed() { return false; }
     }
@@ -232,6 +236,13 @@ public class PlayerPlaybackController {
             public void onSeamlessSwitchFailed() {
                 if (callback != null) {
                     callback.onSeamlessSwitchTimedOutOrFailed();
+                }
+            }
+
+            @Override
+            public void onSeamlessSwitchFailed(@Nullable PlaybackException error, @Nullable String failedUrl) {
+                if (callback != null) {
+                    callback.onSeamlessSwitchTimedOutOrFailed(error, failedUrl);
                 }
             }
         };
@@ -367,6 +378,9 @@ public class PlayerPlaybackController {
                                 builder.header(entry.getKey(), entry.getValue());
                             }
                         } else if (callback != null && callback.getApiService() != null) {
+                            if (AnimelibCdnManager.isAnimelibCdnUrl(urlStr)) {
+                                builder.removeHeader("Authorization");
+                            }
                             Map<String, String> animeLibHeaders = callback.getApiService().getVideoRequestHeaders();
                             if (animeLibHeaders != null) {
                                 for (Map.Entry<String, String> entry : animeLibHeaders.entrySet()) {

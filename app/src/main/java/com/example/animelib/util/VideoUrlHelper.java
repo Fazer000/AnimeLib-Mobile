@@ -1,13 +1,24 @@
 package com.example.animelib.util;
 
 import android.util.Log;
-import android.webkit.WebView;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Helper class for extracting video URLs from anime pages
+ * Helper class for extracting video URLs from anime pages and building AnimeLib CDN URLs.
  */
 public class VideoUrlHelper {
     private static final String TAG = "VideoUrlHelper";
@@ -20,43 +31,194 @@ public class VideoUrlHelper {
     public static final String URL_SECONDARY_1 = "https://video2.cdnlibs.org";
     public static final String URL_SECONDARY_2 = "https://video1.imglib.info";
 
+    private static final String OBFUSCATED_PATH_PREFIX_ENCODED = "/.%D0%B0s";
+    private static final String OBFUSCATED_PATH_PREFIX_UNICODE = "/.\u0430s";
+
+    /**
+     * Динамическое описание видеосервера из GET /api/constants?fields[]=videoServers.
+     */
+    public static final class VideoServerInfo {
+        public final String id;
+        public final String label;
+        public final String url;
+        public final boolean trailingSlash;
+
+        public VideoServerInfo(@NonNull String id, @Nullable String label, @NonNull String url) {
+            this.id = id.trim();
+            this.label = (label != null && !label.trim().isEmpty()) ? label.trim() : this.id;
+            String trimmedUrl = url.trim();
+            this.trailingSlash = trimmedUrl.endsWith("/");
+            while (trimmedUrl.endsWith("/")) {
+                trimmedUrl = trimmedUrl.substring(0, trimmedUrl.length() - 1);
+            }
+            this.url = trimmedUrl;
+        }
+    }
+
+    private static final Object DYNAMIC_SERVERS_LOCK = new Object();
+    private static volatile Map<String, VideoServerInfo> dynamicServers = Collections.emptyMap();
+
+    /**
+     * Обновляет кэш видеосерверов, полученных из /api/constants?fields[]=videoServers.
+     */
+    public static void updateDynamicVideoServers(@Nullable List<VideoServerInfo> servers) {
+        if (servers == null || servers.isEmpty()) {
+            return;
+        }
+        Map<String, VideoServerInfo> next = new LinkedHashMap<>();
+        for (VideoServerInfo server : servers) {
+            if (server == null || server.id.isEmpty() || server.url.isEmpty()) {
+                continue;
+            }
+            if (!server.url.startsWith("http://") && !server.url.startsWith("https://")) {
+                continue;
+            }
+            next.put(server.id.toLowerCase(Locale.ROOT), server);
+        }
+        if (!next.isEmpty()) {
+            synchronized (DYNAMIC_SERVERS_LOCK) {
+                dynamicServers = Collections.unmodifiableMap(next);
+            }
+        }
+    }
+
+    public static void clearDynamicVideoServersForTests() {
+        synchronized (DYNAMIC_SERVERS_LOCK) {
+            dynamicServers = Collections.emptyMap();
+        }
+    }
+
+    @NonNull
+    public static List<VideoServerInfo> getKnownVideoServers() {
+        Map<String, VideoServerInfo> dyn = dynamicServers;
+        Map<String, VideoServerInfo> merged = new LinkedHashMap<>();
+        merged.put(DOMAIN_MAIN, dyn.containsKey(DOMAIN_MAIN)
+                ? dyn.get(DOMAIN_MAIN)
+                : new VideoServerInfo(DOMAIN_MAIN, "Основной", URL_MAIN + "/"));
+        merged.put(DOMAIN_SECONDARY_1, dyn.containsKey(DOMAIN_SECONDARY_1)
+                ? dyn.get(DOMAIN_SECONDARY_1)
+                : new VideoServerInfo(DOMAIN_SECONDARY_1, "Резервный 1", URL_SECONDARY_1));
+        merged.put(DOMAIN_SECONDARY_2, dyn.containsKey(DOMAIN_SECONDARY_2)
+                ? dyn.get(DOMAIN_SECONDARY_2)
+                : new VideoServerInfo(DOMAIN_SECONDARY_2, "Резервный 2", URL_SECONDARY_2));
+        for (Map.Entry<String, VideoServerInfo> entry : dyn.entrySet()) {
+            if (!merged.containsKey(entry.getKey())) {
+                merged.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return new ArrayList<>(merged.values());
+    }
+
+    @NonNull
+    public static List<String> getOrderedDomainKeys() {
+        List<VideoServerInfo> servers = getKnownVideoServers();
+        List<String> keys = new ArrayList<>(servers.size());
+        for (VideoServerInfo s : servers) {
+            keys.add(s.id.toLowerCase(Locale.ROOT));
+        }
+        return keys;
+    }
+
+    @Nullable
+    public static String findDynamicDomainKey(@Nullable String domainOrUrl) {
+        if (domainOrUrl == null) return null;
+        String lower = domainOrUrl.trim().toLowerCase(Locale.ROOT);
+        if (lower.isEmpty()) return null;
+        Map<String, VideoServerInfo> dyn = dynamicServers;
+        if (dyn.isEmpty()) return null;
+        if (dyn.containsKey(lower)) {
+            return lower;
+        }
+        for (Map.Entry<String, VideoServerInfo> entry : dyn.entrySet()) {
+            VideoServerInfo info = entry.getValue();
+            if (info == null || info.url.isEmpty()) continue;
+            String infoUrlLower = info.url.toLowerCase(Locale.ROOT);
+            if (lower.startsWith(infoUrlLower)) {
+                return entry.getKey();
+            }
+            String host = extractHostLower(info.url);
+            if (host != null && !host.isEmpty() && lower.contains(host)) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    public static boolean isKnownDynamicCdnUrl(@Nullable String url) {
+        return findDynamicDomainKey(url) != null;
+    }
+
+    @Nullable
+    private static String extractHostLower(@Nullable String url) {
+        if (url == null || url.isEmpty()) return null;
+        try {
+            URI uri = URI.create(url);
+            String host = uri.getHost();
+            return host != null ? host.toLowerCase(Locale.ROOT) : null;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private static VideoServerInfo getDynamicServer(@Nullable String domain) {
+        if (domain == null) return null;
+        String key = domain.trim().toLowerCase(Locale.ROOT);
+        if (key.isEmpty()) return null;
+        return dynamicServers.get(key);
+    }
+
     public static String getBaseUrlForDomain(String domain) {
-        if (domain == null) return URL_MAIN;
-        switch (domain) {
+        if (domain == null || domain.trim().isEmpty()) {
+            VideoServerInfo dynMain = getDynamicServer(DOMAIN_MAIN);
+            return dynMain != null ? dynMain.url : URL_MAIN;
+        }
+        String trimmed = domain.trim();
+        VideoServerInfo dyn = getDynamicServer(trimmed);
+        if (dyn != null && !dyn.url.isEmpty()) {
+            return dyn.url;
+        }
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            String clean = trimmed;
+            while (clean.endsWith("/")) {
+                clean = clean.substring(0, clean.length() - 1);
+            }
+            return clean;
+        }
+        switch (trimmed.toLowerCase(Locale.ROOT)) {
             case DOMAIN_SECONDARY_1:
                 return URL_SECONDARY_1;
             case DOMAIN_SECONDARY_2:
                 return URL_SECONDARY_2;
             case DOMAIN_MAIN:
             default:
-                return URL_MAIN;
+                VideoServerInfo dynMain = getDynamicServer(DOMAIN_MAIN);
+                return dynMain != null ? dynMain.url : URL_MAIN;
         }
     }
 
     public static String getDomainDisplayName(String domain) {
         if (domain == null) return "Основной";
-        switch (domain) {
+        VideoServerInfo dyn = getDynamicServer(domain);
+        if (dyn != null && dyn.label != null && !dyn.label.isEmpty() && !dyn.label.equalsIgnoreCase(dyn.id)) {
+            return dyn.label;
+        }
+        switch (domain.trim().toLowerCase(Locale.ROOT)) {
             case DOMAIN_SECONDARY_1:
                 return "Резервный 1";
             case DOMAIN_SECONDARY_2:
                 return "Резервный 2";
             case DOMAIN_MAIN:
-            default:
                 return "Основной";
+            default:
+                return dyn != null ? dyn.label : "Основной";
         }
     }
 
     public static String getDomainFullDescription(String domain) {
-        if (domain == null) return "Основной (video1.cdnlibs.org/.%D0%B0s)";
-        switch (domain) {
-            case DOMAIN_SECONDARY_1:
-                return "Резервный 1 (video2.cdnlibs.org)";
-            case DOMAIN_SECONDARY_2:
-                return "Резервный 2 (video1.imglib.info)";
-            case DOMAIN_MAIN:
-            default:
-                return "Основной (video1.cdnlibs.org/.%D0%B0s)";
-        }
+        String baseUrl = getBaseUrlForDomain(domain);
+        String hostAndPath = baseUrl.replaceFirst("^https?://", "");
+        return getDomainDisplayName(domain) + " (" + hostAndPath + ")";
     }
 
     /**
@@ -78,31 +240,212 @@ public class VideoUrlHelper {
             return null;
         }
         String baseUrl = getBaseUrlForDomain(domain);
+        VideoServerInfo dyn = getDynamicServer(domain != null ? domain : DOMAIN_MAIN);
+        boolean preserveDoubleSlash = shouldUseDoubleSlash(baseUrl, dyn);
 
-        if (trimmed.startsWith("//")) {
+        if (isProtocolRelativeUrl(trimmed)) {
             trimmed = "https:" + trimmed;
         }
 
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             String relativePath = extractRelativePathFromCdnUrl(trimmed);
             if (relativePath != null) {
-                return appendPathToCdnBase(baseUrl, relativePath);
+                return appendPathToCdnBase(baseUrl, relativePath, preserveDoubleSlash);
             }
             return trimmed;
         }
 
-        return appendPathToCdnBase(baseUrl, trimmed);
+        return appendPathToCdnBase(baseUrl, trimmed, preserveDoubleSlash);
     }
 
-    private static String appendPathToCdnBase(String baseUrl, String rawPath) {
+    /**
+     * Отличает protocol-relative URL (//video2.cdnlibs.org/path.mp4) от относительного пути
+     * с двойным слэшем в начале (//uploads/converted_videos/... или //anime/...).
+     */
+    static boolean isProtocolRelativeUrl(@Nullable String value) {
+        if (value == null || !value.startsWith("//") || value.length() <= 2) {
+            return false;
+        }
+        String rest = value.substring(2);
+        int end = rest.length();
+        int slash = rest.indexOf('/');
+        if (slash >= 0 && slash < end) end = slash;
+        int query = rest.indexOf('?');
+        if (query >= 0 && query < end) end = query;
+        int hash = rest.indexOf('#');
+        if (hash >= 0 && hash < end) end = hash;
+        String authority = rest.substring(0, end).trim();
+        if (authority.isEmpty()) {
+            return false;
+        }
+        String host = authority;
+        int atIdx = host.lastIndexOf('@');
+        if (atIdx >= 0) host = host.substring(atIdx + 1);
+        int colonIdx = host.indexOf(':');
+        if (colonIdx >= 0) host = host.substring(0, colonIdx);
+        return host.contains(".") || "localhost".equalsIgnoreCase(host);
+    }
+
+    private static boolean shouldUseDoubleSlash(@NonNull String baseUrl, @Nullable VideoServerInfo dyn) {
+        if (dyn != null) {
+            return dyn.trailingSlash
+                    || baseUrl.contains(OBFUSCATED_PATH_PREFIX_ENCODED)
+                    || baseUrl.contains(OBFUSCATED_PATH_PREFIX_UNICODE);
+        }
+        return URL_MAIN.equals(baseUrl)
+                || baseUrl.contains(OBFUSCATED_PATH_PREFIX_ENCODED)
+                || baseUrl.contains(OBFUSCATED_PATH_PREFIX_UNICODE);
+    }
+
+    private static String appendPathToCdnBase(String baseUrl, String rawPath, boolean doubleSlash) {
         String path = rawPath != null ? rawPath : "";
         while (path.startsWith("/")) {
             path = path.substring(1);
         }
-        if (URL_MAIN.equals(baseUrl)) {
+        if (doubleSlash) {
             return baseUrl + "//" + path;
         }
         return baseUrl + "/" + path;
+    }
+
+    /**
+     * Формирует упорядоченный дедуплицированный список кандидат-URL для AnimeLib CDN
+     * (основной формат выбранного сервера -> альтернативные варианты пути на том же сервере ->
+     * резервные CDN-серверы и их варианты пути).
+     *
+     * Нужен для автоматического восстановления при HTTP 404/403 на отдельных эпизодах и озвучках,
+     * когда файл лежит на сервере с/без префикса /.аs или с одинарным/двойным слэшем, либо на другом зеркале.
+     */
+    @NonNull
+    public static List<String> buildAnimelibCandidateUrls(@Nullable String rawHref, @Nullable String preferredDomain) {
+        List<String> result = new ArrayList<>();
+        if (rawHref == null) return result;
+        String trimmed = rawHref.trim();
+        if (trimmed.isEmpty()) return result;
+
+        // Внешний не-CDN абсолютный URL — возвращаем как есть без переписывания домена
+        String normalizedHref = isProtocolRelativeUrl(trimmed) ? ("https:" + trimmed) : trimmed;
+        if (normalizedHref.startsWith("http://") || normalizedHref.startsWith("https://")) {
+            String rel = extractRelativePathFromCdnUrl(normalizedHref);
+            if (rel == null) {
+                result.add(normalizedHref);
+                return result;
+            }
+        }
+
+        Set<String> orderedDomains = new LinkedHashSet<>();
+        String prefKey = AnimelibCdnManager.normalizeDomainKey(preferredDomain);
+        if (prefKey != null) {
+            orderedDomains.add(prefKey);
+        } else if (preferredDomain != null && !preferredDomain.trim().isEmpty()) {
+            orderedDomains.add(preferredDomain.trim());
+        }
+        for (String domain : getOrderedDomainKeys()) {
+            orderedDomains.add(domain);
+        }
+
+        Set<String> uniqueUrls = new LinkedHashSet<>();
+
+        // 1. Сначала основной URL выбранного домена
+        String firstDomain = orderedDomains.iterator().hasNext() ? orderedDomains.iterator().next() : DOMAIN_MAIN;
+        String primaryUrl = toAbsoluteVideoUrl(trimmed, firstDomain);
+        if (primaryUrl != null) {
+            uniqueUrls.add(primaryUrl);
+        }
+
+        // 2. Альтернативные варианты пути на выбранном домене (одинарный/двойной слэш, с/без /.%D0%B0s)
+        addPathVariantsForDomain(uniqueUrls, trimmed, firstDomain);
+
+        // 3. Основные URL всех остальных доменов (предпочитая здоровые серверы вне cooldown)
+        List<String> healthyFallbacks = new ArrayList<>();
+        List<String> cooldownFallbacks = new ArrayList<>();
+        for (String domain : orderedDomains) {
+            if (domain.equals(firstDomain)) continue;
+            if (AnimelibCdnManager.isDomainInCooldown(domain)) {
+                cooldownFallbacks.add(domain);
+            } else {
+                healthyFallbacks.add(domain);
+            }
+        }
+
+        List<String> fallbackDomains = new ArrayList<>(healthyFallbacks.size() + cooldownFallbacks.size());
+        fallbackDomains.addAll(healthyFallbacks);
+        fallbackDomains.addAll(cooldownFallbacks);
+
+        for (String domain : fallbackDomains) {
+            String fallbackPrimary = toAbsoluteVideoUrl(trimmed, domain);
+            if (fallbackPrimary != null) {
+                uniqueUrls.add(fallbackPrimary);
+            }
+            addPathVariantsForDomain(uniqueUrls, trimmed, domain);
+        }
+
+        result.addAll(uniqueUrls);
+        return result;
+    }
+
+    private static void addPathVariantsForDomain(
+            @NonNull Set<String> target,
+            @NonNull String rawHref,
+            @NonNull String domain) {
+        String relativePath = extractNormalizedRelativePath(rawHref);
+        if (relativePath == null || relativePath.isEmpty()) {
+            return;
+        }
+        String baseUrl = getBaseUrlForDomain(domain);
+        String origin = extractOrigin(baseUrl);
+        if (origin == null || origin.isEmpty()) {
+            return;
+        }
+
+        boolean baseHasPrefix = baseUrl.length() > origin.length();
+        if (baseHasPrefix) {
+            // 1) baseUrl + "//" + rel (например https://video1.cdnlibs.org/.%D0%B0s//uploads/...)
+            target.add(baseUrl + "//" + relativePath);
+            // 2) baseUrl + "/" + rel (одинарный слэш: https://video1.cdnlibs.org/.%D0%B0s/uploads/...)
+            target.add(baseUrl + "/" + relativePath);
+            // 3) origin + "/" + rel (без префикса: https://video1.cdnlibs.org/uploads/...)
+            target.add(origin + "/" + relativePath);
+        } else {
+            // 1) origin + "/" + rel (например https://video2.cdnlibs.org/uploads/...)
+            target.add(origin + "/" + relativePath);
+            // 2) origin + "/.%D0%B0s//" + rel (если резервный сервер тоже использует префикс /.аs)
+            target.add(origin + OBFUSCATED_PATH_PREFIX_ENCODED + "//" + relativePath);
+            // 3) origin + "/.%D0%B0s/" + rel
+            target.add(origin + OBFUSCATED_PATH_PREFIX_ENCODED + "/" + relativePath);
+        }
+    }
+
+    @Nullable
+    private static String extractNormalizedRelativePath(@NonNull String rawHref) {
+        String trimmed = rawHref.trim();
+        if (isProtocolRelativeUrl(trimmed)) {
+            trimmed = "https:" + trimmed;
+        }
+        String path;
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            path = extractRelativePathFromCdnUrl(trimmed);
+            if (path == null) return null;
+        } else {
+            path = trimmed;
+        }
+        while (path.startsWith("/")) {
+            path = path.substring(1);
+        }
+        return path;
+    }
+
+    @Nullable
+    private static String extractOrigin(@Nullable String url) {
+        if (url == null || url.isEmpty()) return null;
+        try {
+            URI uri = URI.create(url);
+            if (uri.getScheme() == null || uri.getHost() == null) return null;
+            int port = uri.getPort();
+            return uri.getScheme() + "://" + uri.getHost() + (port > 0 ? (":" + port) : "");
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     /**
@@ -111,26 +454,48 @@ public class VideoUrlHelper {
     public static String extractRelativePathFromCdnUrl(String fullUrl) {
         if (fullUrl == null) return null;
 
-        String[] prefixes = new String[] {
-            "https://video1.cdnlibs.org/.%D0%B0s",
-            "https://video1.cdnlibs.org/.\u0430s",
-            "http://video1.cdnlibs.org/.%D0%B0s",
-            "http://video1.cdnlibs.org/.\u0430s",
-            "https://video1.cdnlibs.org",
-            "http://video1.cdnlibs.org",
-            "https://video2.cdnlibs.org",
-            "http://video2.cdnlibs.org",
-            "https://video1.imglib.info",
-            "http://video1.imglib.info"
-        };
+        List<String> prefixes = new ArrayList<>();
+        // Динамические серверы (с полным путём и origin) имеют наивысший приоритет
+        for (VideoServerInfo info : dynamicServers.values()) {
+            if (info == null || info.url.isEmpty()) continue;
+            prefixes.add(info.url);
+            String origin = extractOrigin(info.url);
+            if (origin != null && !origin.equals(info.url)) {
+                prefixes.add(origin);
+            }
+        }
+
+        Collections.addAll(prefixes,
+                "https://video1.cdnlibs.org/.%D0%B0s",
+                "https://video1.cdnlibs.org/.\u0430s",
+                "http://video1.cdnlibs.org/.%D0%B0s",
+                "http://video1.cdnlibs.org/.\u0430s",
+                "https://video2.cdnlibs.org/.%D0%B0s",
+                "https://video2.cdnlibs.org/.\u0430s",
+                "http://video2.cdnlibs.org/.%D0%B0s",
+                "http://video2.cdnlibs.org/.\u0430s",
+                "https://video1.imglib.info/.%D0%B0s",
+                "https://video1.imglib.info/.\u0430s",
+                "http://video1.imglib.info/.%D0%B0s",
+                "http://video1.imglib.info/.\u0430s",
+                "https://video1.cdnlibs.org",
+                "http://video1.cdnlibs.org",
+                "https://video2.cdnlibs.org",
+                "http://video2.cdnlibs.org",
+                "https://video1.imglib.info",
+                "http://video1.imglib.info"
+        );
+
+        // Проверяем более длинные префиксы раньше более коротких (origin)
+        prefixes.sort((a, b) -> Integer.compare(b.length(), a.length()));
 
         for (String prefix : prefixes) {
             if (fullUrl.startsWith(prefix)) {
                 String path = fullUrl.substring(prefix.length());
-                if (path.startsWith("/.%D0%B0s")) {
-                    path = path.substring("/.%D0%B0s".length());
-                } else if (path.startsWith("/.\u0430s")) {
-                    path = path.substring("/.\u0430s".length());
+                if (path.startsWith(OBFUSCATED_PATH_PREFIX_ENCODED)) {
+                    path = path.substring(OBFUSCATED_PATH_PREFIX_ENCODED.length());
+                } else if (path.startsWith(OBFUSCATED_PATH_PREFIX_UNICODE)) {
+                    path = path.substring(OBFUSCATED_PATH_PREFIX_UNICODE.length());
                 } else if (path.startsWith("/.%D0%B0")) {
                     path = path.substring("/.%D0%B0".length());
                 }
@@ -158,7 +523,7 @@ public class VideoUrlHelper {
 
         if (matcher.find()) {
             String animeIdentifier = matcher.group(1);
-            Log.d(TAG, "Found anime identifier: " + animeIdentifier);
+            safeLogDebug("Found anime identifier: " + animeIdentifier);
             return animeIdentifier;
         }
 
@@ -173,7 +538,7 @@ public class VideoUrlHelper {
             }
         }
 
-        Log.w(TAG, "Could not extract anime identifier from href: " + href);
+        safeLogWarn("Could not extract anime identifier from href: " + href);
         return null;
     }
 
@@ -192,7 +557,7 @@ public class VideoUrlHelper {
 
         if (matcher.find()) {
             String animeId = matcher.group(1);
-            Log.d(TAG, "Extracted numeric anime ID: " + animeId);
+            safeLogDebug("Extracted numeric anime ID: " + animeId);
             return animeId;
         }
 
@@ -289,7 +654,7 @@ public class VideoUrlHelper {
         String animeIdentifier = extractAnimeIdentifier(href);
         if (animeIdentifier != null) {
             String animeId = extractAnimeId(animeIdentifier);
-            Log.d(TAG, "Anime identifier: " + animeIdentifier + ", Numeric ID: " + animeId);
+            safeLogDebug("Anime identifier: " + animeIdentifier + ", Numeric ID: " + animeId);
             // Return null for now - actual video URL will be fetched via API
             return null;
         }
@@ -339,5 +704,17 @@ public class VideoUrlHelper {
                lowerUrl.endsWith(".mpd") ||
                lowerUrl.contains(".m3u8") ||
                lowerUrl.contains(".mpd");
+    }
+
+    private static void safeLogDebug(String msg) {
+        try {
+            Log.d(TAG, msg);
+        } catch (RuntimeException ignored) {}
+    }
+
+    private static void safeLogWarn(String msg) {
+        try {
+            Log.w(TAG, msg);
+        } catch (RuntimeException ignored) {}
     }
 }
