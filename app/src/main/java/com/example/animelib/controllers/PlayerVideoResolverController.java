@@ -8,11 +8,15 @@ import android.util.Log;
 import android.view.View;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.OptIn;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.FileDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException;
+import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 
 import com.example.animelib.api.ApiCacheManager;
@@ -29,6 +33,7 @@ import com.example.animelib.models.EpisodesListResponse;
 import com.example.animelib.models.KodikResponse;
 import com.example.animelib.models.OfflineEpisodeMetadata;
 import com.example.animelib.util.AnimelibCdnManager;
+import com.example.animelib.util.CustomToast;
 import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.AutoQualityHelper;
 
@@ -132,6 +137,10 @@ public class PlayerVideoResolverController {
     private boolean sawHttpForbiddenAnimelibError = false;
     private boolean hasRefreshedEpisodeOn404 = false;
 
+    // Состояние авто-восстановления при ошибке декодирования (4K / неподдерживаемый аппаратный профиль)
+    private boolean hasTriedSoftwareDecoderFallback = false;
+    private boolean hasDowngradedFrom4KOnDecoderError = false;
+
     public PlayerVideoResolverController(ApiService apiService, TimecodeManager timecodeManager, PlayersManager playersManager, ResolverProvider provider) {
         this.apiService = apiService;
         this.timecodeManager = timecodeManager;
@@ -183,6 +192,11 @@ public class PlayerVideoResolverController {
         currentKodikCandidates = Collections.emptyList();
     }
 
+    public void resetDecoderRecoveryState() {
+        hasTriedSoftwareDecoderFallback = false;
+        hasDowngradedFrom4KOnDecoderError = false;
+    }
+
     public void setActiveKodikContext(String kodikSrc, KodikResponse response, String effectiveQuality) {
         if (kodikSrc != null && !kodikSrc.isEmpty()) {
             this.activeKodikSrc = kodikSrc.startsWith("http") ? kodikSrc : ("https:" + kodikSrc);
@@ -205,6 +219,10 @@ public class PlayerVideoResolverController {
         PlayerPortraitController portraitCtrl = host.getPortraitController();
 
         resetAnimelibRecoveryState();
+        resetDecoderRecoveryState();
+        if (playbackCtrl != null && playbackCtrl.isPreferSoftwareVideoDecoder()) {
+            playbackCtrl.recreatePlayerForDecoderMode(false);
+        }
         if (playerData != null && "animelib".equalsIgnoreCase(playerData.getPlayer()) && qualityCtrl != null) {
             String resolvedDomain = AnimelibCdnManager.resolvePreferredDomain(
                     playerData.getVideoDomain(),
@@ -282,11 +300,14 @@ public class PlayerVideoResolverController {
                             host.onAnimeInfoHeaderFull();
                             return;
                         }
-                        qualityCtrl.setActivePlayingQuality(AutoQualityHelper.normalizeResolutionLabel(downloadedEp.getQuality()));
+                        String downloadedQuality = AutoQualityHelper.normalizeResolutionLabel(downloadedEp.getQuality());
+                        boolean allowSeamlessLocal = PlayerQualityController.shouldUseSeamlessSwitch(
+                                downloadedQuality, qualityCtrl.getActivePlayingQuality(), localUrl, currentVideoUrl);
+                        qualityCtrl.setActivePlayingQuality(downloadedQuality);
                         qualityCtrl.refreshQualityUiState();
                         if (timecodeManager != null) timecodeManager.setTimecodes(playerData);
                         host.onAnimeInfoHeaderFull();
-                        if (canSwitchSeamlessly) {
+                        if (canSwitchSeamlessly && allowSeamlessLocal) {
                             qualityCtrl.switchQualitySeamlesslyInternal(downloadedLabel, prefQuality, localUrl);
                         } else {
                             qualityCtrl.setCurrentVideoUrl(localUrl);
@@ -299,6 +320,7 @@ public class PlayerVideoResolverController {
 
             if (!isNew && !provider.shouldPlayDownloadedFile() && qualityCtrl != null) {
                 if ("animelib".equalsIgnoreCase(playerData.getPlayer())) {
+                    String prevActiveQuality = qualityCtrl.getActivePlayingQuality();
                     String newVideoUrl = qualityCtrl.resolveAnimelibUrl(playerData, prefQuality);
                     if (newVideoUrl != null) {
                         if (newVideoUrl.equals(currentVideoUrl) && sameVoiceoverSelection && canSwitchSeamlessly) {
@@ -314,7 +336,9 @@ public class PlayerVideoResolverController {
                         host.onAnimeInfoHeaderFull();
                         String resolvedLabel = (qualityCtrl.getActivePlayingQuality() != null && !qualityCtrl.getActivePlayingQuality().isEmpty())
                                 ? qualityCtrl.getActivePlayingQuality() : prefQuality;
-                        if (canSwitchSeamlessly) {
+                        boolean allowSeamlessAnimelib = PlayerQualityController.shouldUseSeamlessSwitch(
+                                resolvedLabel, prevActiveQuality, newVideoUrl, currentVideoUrl);
+                        if (canSwitchSeamlessly && allowSeamlessAnimelib) {
                             qualityCtrl.switchQualitySeamlesslyInternal(resolvedLabel, prefQuality, newVideoUrl);
                         } else {
                             qualityCtrl.setCurrentVideoUrl(newVideoUrl);
@@ -362,7 +386,9 @@ public class PlayerVideoResolverController {
                                         }
                                         String resolvedLabel = (qualityCtrl.getActivePlayingQuality() != null && !qualityCtrl.getActivePlayingQuality().isEmpty())
                                                 ? qualityCtrl.getActivePlayingQuality() : prefQuality;
-                                        if (shouldBeSeamless && liveReady) {
+                                        boolean allowSeamlessKodik = PlayerQualityController.shouldUseSeamlessSwitch(
+                                                resolvedLabel, null, newVideoUrl, latestUrl);
+                                        if (allowSeamlessKodik && shouldBeSeamless && liveReady) {
                                             qualityCtrl.switchQualitySeamlesslyInternal(resolvedLabel, prefQuality, newVideoUrl);
                                         } else {
                                             qualityCtrl.setCurrentVideoUrl(newVideoUrl);
@@ -561,8 +587,22 @@ public class PlayerVideoResolverController {
         EpisodesManager em = host.getEpisodesManager();
 
         ExoPlayer player = playback != null ? playback.getPlayer() : null;
-        long resumePos = player != null ? Math.max(0L, player.getCurrentPosition()) : 0L;
+        long livePos = player != null ? Math.max(0L, player.getCurrentPosition()) : 0L;
+        final long resumePos = (livePos > 0L || playback == null)
+                ? livePos
+                : Math.max(0L, playback.getLastKnownValidPositionMs());
         String currentVideoUrl = qualityCtrl != null ? qualityCtrl.getCurrentVideoUrl() : null;
+
+        if (isVideoDecoderOrFormatError(error)) {
+            if (tryRecoverFromVideoDecoderError(error, qualityCtrl, playback, currentVideoUrl, resumePos)) {
+                return;
+            }
+            if (playback != null && playback.isPreferSoftwareVideoDecoder()) {
+                playback.recreatePlayerForDecoderMode(false);
+            }
+            showPlaybackFailureDialog(error, resumePos, currentVideoUrl, buildErrorLog(error));
+            return;
+        }
 
         boolean isKodikActive = (playersManager != null
                 && playersManager.getCurrentPlayerData() != null
@@ -701,15 +741,26 @@ public class PlayerVideoResolverController {
         EpisodesManager em = host != null ? host.getEpisodesManager() : null;
 
         boolean is404 = isHttpNotFoundError(error) || sawHttp404AnimelibError;
-        String errorMsg = is404
-                ? "Видеофайл не найден на сервере (HTTP 404). Попробуйте выбрать другую озвучку."
-                : ("Ошибка воспроизведения: " + (error != null ? error.getMessage() : "неизвестная ошибка"));
+        boolean isDecoderError = isVideoDecoderOrFormatError(error);
+        String errorMsg;
+        if (is404) {
+            errorMsg = "Видеофайл не найден на сервере (HTTP 404). Попробуйте выбрать другую озвучку.";
+        } else if (isDecoderError) {
+            errorMsg = "Устройство не поддерживает аппаратное или программное декодирование этого видео (кодек/4K-профиль). Попробуйте снизить качество до 1080p или выбрать другую озвучку.";
+        } else {
+            errorMsg = "Ошибка воспроизведения: " + (error != null ? error.getMessage() : "неизвестная ошибка");
+        }
 
         if (dialogsCtrl != null) {
             Runnable retryAction = () -> {
                 resetKodikRecoveryState();
                 resetAnimelibRecoveryState();
+                resetDecoderRecoveryState();
                 AnimelibCdnManager.resetPreferDirectOverVpn();
+                PlayerPlaybackController playbackCtrl = host != null ? host.getPlaybackController() : null;
+                if (playbackCtrl != null && playbackCtrl.isPreferSoftwareVideoDecoder()) {
+                    playbackCtrl.recreatePlayerForDecoderMode(false);
+                }
                 EpisodesListResponse.EpisodeItem ep = em != null ? em.getCurrentEpisode() : null;
                 if (ep != null && ep.getId() > 0) {
                     ApiCacheManager.EPISODE_DATA.remove(ep.getId());
@@ -740,6 +791,118 @@ public class PlayerVideoResolverController {
 
             dialogsCtrl.showVideoErrorDialog("Ошибка воспроизведения", errorMsg, logDetails, retryAction, false);
         }
+    }
+
+    private boolean tryRecoverFromVideoDecoderError(
+            @Nullable PlaybackException error,
+            @Nullable PlayerQualityController qualityCtrl,
+            @Nullable PlayerPlaybackController playback,
+            @Nullable String currentVideoUrl,
+            long resumePos
+    ) {
+        if (provider == null || playback == null || currentVideoUrl == null || currentVideoUrl.isEmpty()) {
+            return false;
+        }
+
+        // Этап 1: Переключаемся на программный декодер (c2.android.* / OMX.google.*), сохраняя 4K
+        if (!hasTriedSoftwareDecoderFallback && !playback.isPreferSoftwareVideoDecoder()) {
+            hasTriedSoftwareDecoderFallback = true;
+            Log.w(TAG, "Hardware video decoder failed ("
+                    + (error != null ? error.getErrorCodeName() : "unknown")
+                    + "), retrying same stream with software video decoder fallback: " + currentVideoUrl);
+            provider.setVideoLoading(true);
+            provider.setHasRenderedFirstFrame(false);
+            provider.updatePlayPauseAndLoadingState(true);
+            playback.recreatePlayerForDecoderMode(true);
+            if (PlayerPlaybackController.isHlsStreamUrl(currentVideoUrl)) {
+                provider.initializeHlsPlayer(currentVideoUrl, Math.max(0L, resumePos));
+            } else {
+                provider.initializePlayer(Math.max(0L, resumePos));
+            }
+            return true;
+        }
+
+        // Этап 2: Если 4K не воспроизводится даже программным декодером — мягко понижаем до 1440p/1080p с HW-декодером
+        if (!hasDowngradedFrom4KOnDecoderError
+                && qualityCtrl != null
+                && !provider.shouldPlayDownloadedFile()
+                && is4KQualityOrUrl(qualityCtrl.getActivePlayingQuality(), qualityCtrl.getPreferredQuality(), currentVideoUrl)) {
+            EpisodeResponse.PlayerData activePd = playersManager != null ? playersManager.getCurrentPlayerData() : null;
+            List<String> available = playersManager != null ? playersManager.getAvailableQualities() : null;
+            String fallbackQuality = PlayerMetadataHelper.findLowerQualityForStall(available, "2160p");
+            if (activePd != null && fallbackQuality != null && !fallbackQuality.isEmpty()) {
+                String fallbackUrl = qualityCtrl.resolveUrlForQuality(activePd, fallbackQuality);
+                if (fallbackUrl != null && !fallbackUrl.isEmpty() && !fallbackUrl.equals(currentVideoUrl)) {
+                    hasDowngradedFrom4KOnDecoderError = true;
+                    hasTriedSoftwareDecoderFallback = false;
+                    Log.w(TAG, "4K decoding failed even with software fallback; downgrading gracefully to " + fallbackQuality);
+                    if (playback.isPreferSoftwareVideoDecoder()) {
+                        playback.recreatePlayerForDecoderMode(false);
+                    }
+                    qualityCtrl.setActivePlayingQuality(fallbackQuality);
+                    qualityCtrl.setCurrentVideoUrl(fallbackUrl);
+                    qualityCtrl.refreshQualityUiState();
+                    provider.setVideoLoading(true);
+                    provider.setHasRenderedFirstFrame(false);
+                    provider.updatePlayPauseAndLoadingState(true);
+                    if (provider.getContext() != null) {
+                        CustomToast.showWarning(
+                                provider.getContext(),
+                                "Устройство не поддерживает декодирование 4K — переключено на " + fallbackQuality
+                        );
+                    }
+                    if (PlayerPlaybackController.isHlsStreamUrl(fallbackUrl)) {
+                        provider.initializeHlsPlayer(fallbackUrl, Math.max(0L, resumePos));
+                    } else {
+                        provider.initializePlayer(Math.max(0L, resumePos));
+                    }
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    @OptIn(markerClass = UnstableApi.class)
+    public static boolean isVideoDecoderOrFormatError(@Nullable PlaybackException error) {
+        if (error == null) return false;
+        return isVideoDecoderOrFormatError(error.errorCode, error.getCause());
+    }
+
+    @OptIn(markerClass = UnstableApi.class)
+    public static boolean isVideoDecoderOrFormatError(int errorCode, @Nullable Throwable initialCause) {
+        if (errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
+                || errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
+                || errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED) {
+            return true;
+        }
+        Throwable cause = initialCause;
+        int depth = 0;
+        while (cause != null && depth < 6) {
+            if (cause instanceof MediaCodecRenderer.DecoderInitializationException
+                    || cause instanceof MediaCodecDecoderException
+                    || cause instanceof android.media.MediaCodec.CodecException) {
+                return true;
+            }
+            cause = cause.getCause();
+            depth++;
+        }
+        return false;
+    }
+
+    static boolean is4KQualityOrUrl(
+            @Nullable String activeQuality,
+            @Nullable String preferredQuality,
+            @Nullable String videoUrl
+    ) {
+        if (AutoQualityHelper.extractResolution(activeQuality) >= 2160) return true;
+        if (PlayerPlaybackController.isHighResStreamUrl(videoUrl)) return true;
+        return activeQuality == null && AutoQualityHelper.extractResolution(preferredQuality) >= 2160;
     }
 
     public static boolean isHttpNotFoundError(@Nullable PlaybackException error) {

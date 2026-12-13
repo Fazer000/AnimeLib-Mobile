@@ -1,6 +1,7 @@
 package com.example.animelib.controllers;
 
 import android.animation.ValueAnimator;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Handler;
@@ -36,11 +37,15 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.source.SingleSampleMediaSource;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
@@ -87,9 +92,14 @@ public class PlayerPlaybackController {
     private static final String TAG = "PlayerPlaybackController";
     private static final long BUFFERING_TIMEOUT_MS = 18_000L;
     private static final long INITIAL_ANIMELIB_BUFFERING_TIMEOUT_MS = 14_000L;
+    private static final long INITIAL_4K_BUFFERING_TIMEOUT_MS = 24_000L;
+    private static final long HIGH_RES_BUFFERING_TIMEOUT_MS = 26_000L;
     private static final long BUFFERING_WATCHDOG_POLL_MS = 1_500L;
     private static final long BUFFERING_PROGRESS_STEP_MS = 500L;
     private static final int PROGRESSIVE_CONTINUE_LOADING_INTERVAL_BYTES = 256 * 1024;
+    private static final int MIN_TARGET_BUFFER_BYTES = 48 * 1024 * 1024;
+    private static final int DEFAULT_TARGET_BUFFER_BYTES = 64 * 1024 * 1024;
+    private static final int MAX_TARGET_BUFFER_BYTES = 128 * 1024 * 1024;
     private static final String STREAM_USER_AGENT = ApiClientCore.USER_AGENT_MOBILE;
 
     private static final ConnectionPool SHARED_STREAM_POOL = new ConnectionPool(12, 3, TimeUnit.MINUTES);
@@ -142,6 +152,7 @@ public class PlayerPlaybackController {
     private boolean isFirstFrameRendered = false;
     private long lastKnownValidPositionMs = 0L;
     private String currentStreamUrl = null;
+    private boolean preferSoftwareVideoDecoder = false;
 
     public PlayerPlaybackController(Context context, PlayerView playerView, HttpDataSource.Factory httpDataSourceFactory) {
         this.context = context;
@@ -263,22 +274,168 @@ public class PlayerPlaybackController {
         return null;
     }
 
-    private ExoPlayer buildConfiguredExoPlayer(@NonNull Context playerContext, Surround51AudioProcessor audioProcessor) {
-        SurroundRenderersFactory rf = new SurroundRenderersFactory(playerContext, audioProcessor);
+    static int computeAdaptiveTargetBufferBytes(@Nullable Context ctx) {
+        if (ctx != null) {
+            try {
+                ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+                if (am != null) {
+                    int memClassMb = am.getMemoryClass();
+                    if (memClassMb > 0) {
+                        return computeTargetBufferBytesForMemoryClassMb(memClassMb);
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        return DEFAULT_TARGET_BUFFER_BYTES;
+    }
 
-        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(15_000, 50_000, 500, 1_000)
-                .setBackBuffer(25_000, true)
-                .setPrioritizeTimeOverSizeThresholds(true)
+    static int computeTargetBufferBytesForMemoryClassMb(int memoryClassMb) {
+        if (memoryClassMb <= 0) {
+            return DEFAULT_TARGET_BUFFER_BYTES;
+        }
+        long quarterHeapBytes = ((long) memoryClassMb * 1024L * 1024L) / 4L;
+        long clamped = Math.max(MIN_TARGET_BUFFER_BYTES, Math.min(MAX_TARGET_BUFFER_BYTES, quarterHeapBytes));
+        return (int) clamped;
+    }
+
+    static boolean isHighResStreamUrl(@Nullable String streamUrl) {
+        String detected = PlayerMetadataHelper.extractResolutionFromUrl(streamUrl);
+        return detected != null && AutoQualityHelper.extractResolution(detected) >= 2160;
+    }
+
+    static boolean isSoftwareDecoderName(@Nullable String codecName) {
+        if (codecName == null || codecName.isEmpty()) {
+            return false;
+        }
+        String lower = codecName.toLowerCase(Locale.ROOT);
+        return lower.startsWith("c2.android.")
+                || lower.startsWith("omx.google.")
+                || lower.startsWith("omx.ffmpeg.")
+                || lower.contains(".sw.")
+                || lower.contains(".software.");
+    }
+
+    static boolean isSoftwareDecoder(@Nullable MediaCodecInfo info) {
+        if (info == null) {
+            return false;
+        }
+        return info.softwareOnly || !info.hardwareAccelerated || isSoftwareDecoderName(info.name);
+    }
+
+    static List<MediaCodecInfo> prioritizeDecoders(
+            @Nullable List<MediaCodecInfo> decoders,
+            boolean preferSoftware
+    ) {
+        if (decoders == null || decoders.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (!preferSoftware) {
+            return new ArrayList<>(decoders);
+        }
+        List<MediaCodecInfo> software = new ArrayList<>();
+        List<MediaCodecInfo> hardware = new ArrayList<>();
+        for (MediaCodecInfo info : decoders) {
+            if (isSoftwareDecoder(info)) {
+                software.add(info);
+            } else {
+                hardware.add(info);
+            }
+        }
+        List<MediaCodecInfo> ordered = new ArrayList<>(decoders.size());
+        ordered.addAll(software);
+        ordered.addAll(hardware);
+        return ordered;
+    }
+
+    static MediaCodecSelector buildResilientMediaCodecSelector(boolean preferSoftwareVideoDecoder) {
+        return (mimeType, requiresSecureDecoder, requiresTunnelingDecoder) -> {
+            List<MediaCodecInfo> decoders = MediaCodecUtil.getDecoderInfos(
+                    mimeType, requiresSecureDecoder, requiresTunnelingDecoder);
+            if ((decoders == null || decoders.isEmpty())
+                    && (requiresSecureDecoder || requiresTunnelingDecoder)) {
+                decoders = MediaCodecUtil.getDecoderInfos(mimeType, false, false);
+            }
+            if (MimeTypes.isVideo(mimeType)) {
+                return prioritizeDecoders(decoders, preferSoftwareVideoDecoder);
+            }
+            return decoders != null ? decoders : Collections.emptyList();
+        };
+    }
+
+    private static DefaultTrackSelector build4KCapableTrackSelector(@NonNull Context playerContext) {
+        DefaultTrackSelector trackSelector = new DefaultTrackSelector(playerContext);
+        trackSelector.setParameters(
+                trackSelector.buildUponParameters()
+                        .clearViewportSizeConstraints()
+                        .clearVideoSizeConstraints()
+                        .setExceedVideoConstraintsIfNecessary(true)
+                        .setExceedRendererCapabilitiesIfNecessary(true)
+                        .setAllowVideoMixedMimeTypeAdaptiveness(true)
+                        .setAllowVideoMixedDecoderSupportAdaptiveness(true)
+                        .setAllowVideoNonSeamlessAdaptiveness(true)
+                        .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
+        );
+        return trackSelector;
+    }
+
+    private static DefaultLoadControl buildAdaptiveLoadControl(@NonNull Context playerContext, boolean isOffline) {
+        int targetBufferBytes = computeAdaptiveTargetBufferBytes(playerContext);
+        return new DefaultLoadControl.Builder()
+                .setTargetBufferBytes(targetBufferBytes)
+                .setBufferDurationsMs(
+                        12_000,
+                        35_000,
+                        isOffline ? 1_200 : 1_000,
+                        isOffline ? 2_500 : 2_000
+                )
+                .setBackBuffer(10_000, true)
+                .setPrioritizeTimeOverSizeThresholds(false)
                 .build();
+    }
+
+    private ExoPlayer buildConfiguredExoPlayer(@NonNull Context playerContext, Surround51AudioProcessor audioProcessor) {
+        SurroundRenderersFactory rf = new SurroundRenderersFactory(
+                playerContext, audioProcessor, preferSoftwareVideoDecoder);
+        DefaultTrackSelector trackSelector = build4KCapableTrackSelector(playerContext);
+        DefaultLoadControl loadControl = buildAdaptiveLoadControl(playerContext, false);
 
         return new ExoPlayer.Builder(playerContext, rf)
+                .setTrackSelector(trackSelector)
                 .setLoadControl(loadControl)
                 .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(playerContext))
                 .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
+    }
+
+    public boolean isPreferSoftwareVideoDecoder() {
+        return preferSoftwareVideoDecoder;
+    }
+
+    /**
+     * Пересоздаёт экземпляр ExoPlayer с выбранным режимом декодирования (аппаратный / программный fallback)
+     * и гарантированно освобождает предыдущий MediaCodec до создания нового.
+     */
+    public void recreatePlayerForDecoderMode(boolean preferSoftware) {
+        cancelBufferingWatchdog();
+        cancelAudioFadeAnimator();
+        cleanupBackgroundPlayer();
+        flushPendingReleasedPlayers();
+        this.preferSoftwareVideoDecoder = preferSoftware;
+        if (this.player != null) {
+            try {
+                if (playerListener != null) {
+                    this.player.removeListener(playerListener);
+                }
+                if (playerView != null) {
+                    playerView.setPlayer(null);
+                }
+                this.player.stop();
+                this.player.release();
+            } catch (Exception ignored) {}
+            this.player = null;
+        }
     }
 
     public void setCallback(PlaybackCallback callback) {
@@ -793,12 +950,10 @@ public class PlayerPlaybackController {
         if (player == null) {
             SurroundRenderersFactory rf = new SurroundRenderersFactory(
                     playerContext,
-                    audioController != null ? audioController.getSurroundAudioProcessor() : null);
-            DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(15_000, 50_000, 1_500, 2_500)
-                    .setBackBuffer(10_000, true)
-                    .setPrioritizeTimeOverSizeThresholds(true)
-                    .build();
+                    audioController != null ? audioController.getSurroundAudioProcessor() : null,
+                    preferSoftwareVideoDecoder);
+            DefaultTrackSelector trackSelector = build4KCapableTrackSelector(playerContext);
+            DefaultLoadControl loadControl = buildAdaptiveLoadControl(playerContext, true);
             DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
                     .setUserAgent(STREAM_USER_AGENT)
                     .setConnectTimeoutMs(10000)
@@ -809,6 +964,7 @@ public class PlayerPlaybackController {
             }
             DataSource.Factory dsFactory = new DefaultDataSource.Factory(playerContext, httpFactory);
             player = new ExoPlayer.Builder(playerContext, rf)
+                    .setTrackSelector(trackSelector)
                     .setMediaSourceFactory(new DefaultMediaSourceFactory(dsFactory))
                     .setLoadControl(loadControl)
                     .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
@@ -880,6 +1036,7 @@ public class PlayerPlaybackController {
         Context playerContext = callback != null ? callback.getPlayerContext() : context;
         if (playerContext == null) playerContext = context;
 
+        boolean switchingHighRes = isHighResStreamUrl(videoUrl) || isHighResStreamUrl(currentStreamUrl);
         isFirstFrameRendered = false;
         currentStreamUrl = videoUrl;
 
@@ -894,6 +1051,10 @@ public class PlayerPlaybackController {
         long safeStart = Math.max(0L, startPosition);
         if (safeStart > 0) {
             lastKnownValidPositionMs = safeStart;
+        }
+        if (switchingHighRes) {
+            // Полностью освобождаем аппаратный декодер перед инициализацией 4K-потока
+            player.stop();
         }
         player.setMediaSource(mediaSource, safeStart);
 
@@ -1097,10 +1258,11 @@ public class PlayerPlaybackController {
     }
 
     static long computeBufferingTimeoutMs(boolean isFirstFrameRendered, String streamUrl) {
+        boolean isHighRes = isHighResStreamUrl(streamUrl);
         if (!isFirstFrameRendered && AnimelibCdnManager.isAnimelibCdnUrl(streamUrl)) {
-            return INITIAL_ANIMELIB_BUFFERING_TIMEOUT_MS;
+            return isHighRes ? INITIAL_4K_BUFFERING_TIMEOUT_MS : INITIAL_ANIMELIB_BUFFERING_TIMEOUT_MS;
         }
-        return BUFFERING_TIMEOUT_MS;
+        return isHighRes ? HIGH_RES_BUFFERING_TIMEOUT_MS : BUFFERING_TIMEOUT_MS;
     }
 
     static boolean shouldResetBufferingWatchdogOnProgress(long currentBufferedMs, long lastBufferedMs) {
@@ -1286,9 +1448,13 @@ public class PlayerPlaybackController {
 
         private final AudioProcessor surroundAudioProcessor;
 
-        SurroundRenderersFactory(Context context, AudioProcessor surroundAudioProcessor) {
+        SurroundRenderersFactory(Context context, AudioProcessor surroundAudioProcessor, boolean preferSoftwareVideoDecoder) {
             super(context);
             this.surroundAudioProcessor = surroundAudioProcessor;
+            setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON);
+            setEnableDecoderFallback(true);
+            forceEnableMediaCodecAsynchronousQueueing();
+            setMediaCodecSelector(buildResilientMediaCodecSelector(preferSoftwareVideoDecoder));
         }
 
         @Override

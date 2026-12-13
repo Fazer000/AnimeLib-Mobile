@@ -286,6 +286,16 @@ public class PlayerQualityController {
         bufferingStartTimeMs = 0;
         lastObservedBufferedPosMs = -1L;
         isAutoQualityDowngrading = false;
+        if (host != null) {
+            PlayerPlaybackController playback = host.getPlaybackController();
+            if (playback != null && playback.isPreferSoftwareVideoDecoder()) {
+                playback.recreatePlayerForDecoderMode(false);
+            }
+            PlayerVideoResolverController resolver = host.getVideoResolverController();
+            if (resolver != null) {
+                resolver.resetDecoderRecoveryState();
+            }
+        }
     }
 
     public void resetForNewAnime() {
@@ -711,6 +721,15 @@ public class PlayerQualityController {
             return;
         }
 
+        PlayerPlaybackController playback = host.getPlaybackController();
+        if (playback != null && playback.isPreferSoftwareVideoDecoder()) {
+            playback.recreatePlayerForDecoderMode(false);
+        }
+        PlayerVideoResolverController resolver = host.getVideoResolverController();
+        if (resolver != null) {
+            resolver.resetDecoderRecoveryState();
+        }
+
         switchToOnlineQualityStream(newOnlineQuality, oldOnlineQuality);
     }
 
@@ -796,7 +815,9 @@ public class PlayerQualityController {
                             if (newVideoUrl != null) {
                                 String resolvedLabel = (activePlayingQuality != null && !activePlayingQuality.isEmpty())
                                         ? activePlayingQuality : preferredQuality;
-                                if (shouldBeSeamless && livePlayer != null && (livePlayer.isPlaying() || livePlayer.getPlaybackState() == Player.STATE_READY)) {
+                                boolean allowSeamless = shouldUseSeamlessSwitch(resolvedLabel, oldQuality, newVideoUrl, currentVideoUrl);
+                                if (allowSeamless && shouldBeSeamless && livePlayer != null
+                                        && (livePlayer.isPlaying() || livePlayer.getPlaybackState() == Player.STATE_READY)) {
                                     switchQualitySeamlesslyInternal(resolvedLabel, oldQuality, newVideoUrl);
                                 } else {
                                     currentVideoUrl = newVideoUrl;
@@ -848,6 +869,23 @@ public class PlayerQualityController {
         }
     }
 
+    /**
+     * Запрещает параллельный прогрев второго MediaCodec при переключении на/с 4K (2160p):
+     * многие аппаратные VPU на Android не поддерживают 2 одновременных декодера, если один из них 4K.
+     */
+    static boolean shouldUseSeamlessSwitch(
+            @Nullable String targetQuality,
+            @Nullable String currentActiveQuality,
+            @Nullable String newVideoUrl,
+            @Nullable String currentUrl
+    ) {
+        if (AutoQualityHelper.extractResolution(targetQuality) >= 2160) return false;
+        if (AutoQualityHelper.extractResolution(currentActiveQuality) >= 2160) return false;
+        if (PlayerPlaybackController.isHighResStreamUrl(newVideoUrl)) return false;
+        if (PlayerPlaybackController.isHighResStreamUrl(currentUrl)) return false;
+        return true;
+    }
+
     public void applyStreamUrlSwitch(String targetLabel, String newVideoUrl) {
         if (newVideoUrl == null) {
             restartPlayerWithNewQuality();
@@ -863,10 +901,12 @@ public class PlayerQualityController {
             refreshQualityUiState();
             return;
         }
-        boolean canSwitchSeamlessly = player != null && (player.isPlaying() || player.getPlaybackState() == Player.STATE_READY);
+        String effectiveLabel = (AutoQualityHelper.isDownloadedQuality(targetLabel) || activePlayingQuality == null || activePlayingQuality.isEmpty())
+                ? targetLabel : activePlayingQuality;
+        boolean canSwitchSeamlessly = player != null
+                && (player.isPlaying() || player.getPlaybackState() == Player.STATE_READY)
+                && shouldUseSeamlessSwitch(effectiveLabel, activePlayingQuality, newVideoUrl, currentVideoUrl);
         if (canSwitchSeamlessly) {
-            String effectiveLabel = (AutoQualityHelper.isDownloadedQuality(targetLabel) || activePlayingQuality == null || activePlayingQuality.isEmpty())
-                    ? targetLabel : activePlayingQuality;
             switchQualitySeamlesslyInternal(effectiveLabel, preferredQuality, newVideoUrl);
         } else {
             long currentPos = resolvePositionForSwitch();

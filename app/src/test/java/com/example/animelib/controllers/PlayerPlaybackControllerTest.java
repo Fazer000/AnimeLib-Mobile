@@ -157,6 +157,51 @@ public class PlayerPlaybackControllerTest {
         ds.close();
     }
 
+    @Test
+    public void computeBufferingTimeoutMs_gives4KStreamsExtraInitialAndMidPlaybackHeadroom() {
+        String animelib4K = "https://video1.cdnlibs.org/test/2160.mp4";
+        String kodik4K = "https://cloud.kodik-storage.com/useruploads/test/2160.mp4:hls:manifest.m3u8";
+
+        assertTrue(PlayerPlaybackController.isHighResStreamUrl(animelib4K));
+        assertTrue(PlayerPlaybackController.isHighResStreamUrl(kodik4K));
+        assertFalse(PlayerPlaybackController.isHighResStreamUrl("https://video1.cdnlibs.org/test/1080.mp4"));
+
+        assertEquals(24_000L, PlayerPlaybackController.computeBufferingTimeoutMs(false, animelib4K));
+        assertEquals(26_000L, PlayerPlaybackController.computeBufferingTimeoutMs(true, animelib4K));
+        assertEquals(26_000L, PlayerPlaybackController.computeBufferingTimeoutMs(false, kodik4K));
+    }
+
+    @Test
+    public void computeTargetBufferBytesForMemoryClassMb_clampsBetween48MbAnd128Mb() {
+        assertEquals(48 * 1024 * 1024, PlayerPlaybackController.computeTargetBufferBytesForMemoryClassMb(128));
+        assertEquals(64 * 1024 * 1024, PlayerPlaybackController.computeTargetBufferBytesForMemoryClassMb(256));
+        assertEquals(128 * 1024 * 1024, PlayerPlaybackController.computeTargetBufferBytesForMemoryClassMb(512));
+        assertEquals(128 * 1024 * 1024, PlayerPlaybackController.computeTargetBufferBytesForMemoryClassMb(1024));
+    }
+
+    @Test
+    public void isSoftwareDecoderName_identifiesGoogleAndAndroidSoftwareCodecs() {
+        assertTrue(PlayerPlaybackController.isSoftwareDecoderName("c2.android.hevc.decoder"));
+        assertTrue(PlayerPlaybackController.isSoftwareDecoderName("c2.android.avc.decoder"));
+        assertTrue(PlayerPlaybackController.isSoftwareDecoderName("OMX.google.h264.decoder"));
+        assertTrue(PlayerPlaybackController.isSoftwareDecoderName("c2.vendor.sw.av1"));
+        assertFalse(PlayerPlaybackController.isSoftwareDecoderName("c2.qti.hevc.decoder"));
+        assertFalse(PlayerPlaybackController.isSoftwareDecoderName("OMX.qcom.video.decoder.avc"));
+        assertFalse(PlayerPlaybackController.isSoftwareDecoderName(null));
+    }
+
+    @Test
+    public void shouldUseSeamlessSwitch_disablesDualDecoderWhenInvolving4K() {
+        assertFalse(PlayerQualityController.shouldUseSeamlessSwitch(
+                "2160p", "1080p", "https://video1.cdnlibs.org/ep/2160.mp4", "https://video1.cdnlibs.org/ep/1080.mp4"));
+        assertFalse(PlayerQualityController.shouldUseSeamlessSwitch(
+                "1080p", "2160p", "https://video1.cdnlibs.org/ep/1080.mp4", "https://video1.cdnlibs.org/ep/2160.mp4"));
+        assertFalse(PlayerQualityController.shouldUseSeamlessSwitch(
+                "Авто", null, "https://video1.cdnlibs.org/ep/4k.mp4", "https://video1.cdnlibs.org/ep/720.mp4"));
+        assertTrue(PlayerQualityController.shouldUseSeamlessSwitch(
+                "1080p", "720p", "https://video1.cdnlibs.org/ep/1080.mp4", "https://video1.cdnlibs.org/ep/720.mp4"));
+    }
+
     private static final class FailingDataSource implements DataSource {
         @Override
         public void addTransferListener(@NonNull TransferListener transferListener) {}

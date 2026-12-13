@@ -464,7 +464,7 @@ public class AmbientLightManager {
                     AmbilightGlowGenerator.GLOW_WIDTH,
                     AmbilightGlowGenerator.GLOW_HEIGHT
             );
-        } catch (Exception e) {
+        } catch (Throwable e) {
             Log.e(TAG, "Error sampling frame from TextureView", e);
         }
     }

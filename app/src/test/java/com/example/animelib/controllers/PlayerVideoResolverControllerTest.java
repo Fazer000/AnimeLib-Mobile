@@ -75,4 +75,32 @@ public class PlayerVideoResolverControllerTest {
         assertFalse(PlayerVideoResolverController.isHttpForbiddenError((Throwable) null));
         assertFalse(PlayerVideoResolverController.isHttpForbiddenError((PlaybackException) null));
     }
+
+    @Test
+    public void isVideoDecoderOrFormatError_detectsMediaCodecAndCapabilityErrors() {
+        assertTrue(PlayerVideoResolverController.isVideoDecoderOrFormatError(
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, null));
+        assertTrue(PlayerVideoResolverController.isVideoDecoderOrFormatError(
+                PlaybackException.ERROR_CODE_DECODING_FAILED, null));
+        assertTrue(PlayerVideoResolverController.isVideoDecoderOrFormatError(
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES, null));
+        assertTrue(PlayerVideoResolverController.isVideoDecoderOrFormatError(
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, null));
+        assertTrue(PlayerVideoResolverController.isVideoDecoderOrFormatError(
+                PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED, null));
+
+        assertFalse(PlayerVideoResolverController.isVideoDecoderOrFormatError(
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, new IOException("timeout")));
+        assertFalse(PlayerVideoResolverController.isVideoDecoderOrFormatError(
+                PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, null));
+        assertFalse(PlayerVideoResolverController.isVideoDecoderOrFormatError((PlaybackException) null));
+    }
+
+    @Test
+    public void is4KQualityOrUrl_detectsActivePreferredAndUrlResolutions() {
+        assertTrue(PlayerVideoResolverController.is4KQualityOrUrl("2160p", "1080p", "https://cdn/ep.mp4"));
+        assertTrue(PlayerVideoResolverController.is4KQualityOrUrl("1080p", "1080p", "https://cdn/2160.mp4"));
+        assertTrue(PlayerVideoResolverController.is4KQualityOrUrl(null, "4K", "https://cdn/ep.mp4"));
+        assertFalse(PlayerVideoResolverController.is4KQualityOrUrl("1080p", "2160p", "https://cdn/1080.mp4"));
+    }
 }
