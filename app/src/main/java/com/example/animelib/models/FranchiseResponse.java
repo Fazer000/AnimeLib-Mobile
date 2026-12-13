@@ -108,7 +108,7 @@ public class FranchiseResponse {
                 return "https:" + imageUrl;
             }
             if (imageUrl.startsWith("/")) {
-                return "https://shikimori.rip" + imageUrl;
+                return com.example.animelib.api.ShikimoriApi.SHIKIMORI_PRIMARY_ORIGIN + imageUrl;
             }
             return imageUrl;
         }

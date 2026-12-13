@@ -577,12 +577,18 @@ public class ImageLoader {
         Set<String> candidates = new LinkedHashSet<>();
         String lower = urlStr != null ? urlStr.toLowerCase(Locale.ROOT) : "";
 
-        if (lower.contains("shikimori.rip")) {
-            candidates.add("https://shikimori.rip/");
+        if (lower.contains("sakura.shikimori.site")) {
+            candidates.add("https://sakura.shikimori.site/");
             candidates.add("https://shikimori.io/");
+            candidates.add("https://shikimori.rip/");
         } else if (lower.contains("shikimori.io")) {
             candidates.add("https://shikimori.io/");
+            candidates.add("https://sakura.shikimori.site/");
             candidates.add("https://shikimori.rip/");
+        } else if (lower.contains("shikimori.rip")) {
+            candidates.add("https://shikimori.rip/");
+            candidates.add("https://sakura.shikimori.site/");
+            candidates.add("https://shikimori.io/");
         } else {
             String primary = isOtherRegion ? DEFAULT_REFERER_OTHER : DEFAULT_REFERER_CIS;
             String alternate = isOtherRegion ? DEFAULT_REFERER_CIS : DEFAULT_REFERER_OTHER;
@@ -600,28 +606,27 @@ public class ImageLoader {
     }
 
     static String resolveUserAgentForUrl(String urlStr) {
-        if (urlStr != null) {
-            String lower = urlStr.toLowerCase(Locale.ROOT);
-            if (lower.contains("shikimori.rip") || lower.contains("shikimori.io")) {
-                return ShikimoriApi.SHIKIMORI_USER_AGENT;
-            }
+        if (ShikimoriApi.isShikimoriUrl(urlStr)) {
+            return ShikimoriApi.SHIKIMORI_USER_AGENT;
         }
         return IMAGE_USER_AGENT;
     }
 
     static List<String> buildShikimoriTargetUrls(String primaryUrl) {
-        List<String> targetUrls = new ArrayList<>(2);
+        List<String> targetUrls = new ArrayList<>(ShikimoriApi.SHIKIMORI_ORIGINS.length);
         if (primaryUrl == null || primaryUrl.isEmpty()) {
             return targetUrls;
         }
-        String lower = primaryUrl.toLowerCase(Locale.ROOT);
-        int shikiHostIdx = lower.indexOf("://shikimori.");
-        if (shikiHostIdx >= 0) {
-            int pathStart = primaryUrl.indexOf('/', shikiHostIdx + "://shikimori.".length());
-            String path = pathStart >= 0 ? primaryUrl.substring(pathStart) : "/";
-            targetUrls.add(ShikimoriApi.SHIKIMORI_PRIMARY_ORIGIN + path);
-            targetUrls.add(ShikimoriApi.SHIKIMORI_FALLBACK_ORIGIN + path);
-            return targetUrls;
+        if (ShikimoriApi.isShikimoriUrl(primaryUrl)) {
+            int schemeEnd = primaryUrl.indexOf("://");
+            if (schemeEnd >= 0) {
+                int pathStart = primaryUrl.indexOf('/', schemeEnd + 3);
+                String path = pathStart >= 0 ? primaryUrl.substring(pathStart) : "/";
+                for (String origin : ShikimoriApi.SHIKIMORI_ORIGINS) {
+                    targetUrls.add(origin + path);
+                }
+                return targetUrls;
+            }
         }
         targetUrls.add(primaryUrl);
         return targetUrls;

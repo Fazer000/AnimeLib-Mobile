@@ -21,11 +21,13 @@ import okhttp3.Response;
  */
 public class ShikimoriApi {
     private static final String TAG = "ShikimoriApi";
-    public static final String SHIKIMORI_PRIMARY_ORIGIN = "https://shikimori.rip";
-    public static final String SHIKIMORI_FALLBACK_ORIGIN = "https://shikimori.io";
-    private static final String[] SHIKIMORI_ORIGINS = new String[]{
+    public static final String SHIKIMORI_PRIMARY_ORIGIN = "https://sakura.shikimori.site";
+    public static final String SHIKIMORI_SECONDARY_ORIGIN = "https://shikimori.io";
+    public static final String SHIKIMORI_TERTIARY_ORIGIN = "https://shikimori.rip";
+    public static final String[] SHIKIMORI_ORIGINS = new String[]{
             SHIKIMORI_PRIMARY_ORIGIN,
-            SHIKIMORI_FALLBACK_ORIGIN
+            SHIKIMORI_SECONDARY_ORIGIN,
+            SHIKIMORI_TERTIARY_ORIGIN
     };
     public static final String SHIKIMORI_USER_AGENT = "AnimeLibMod/" + BuildConfig.VERSION_NAME;
 
@@ -49,6 +51,24 @@ public class ShikimoriApi {
         }
     }
 
+    public static boolean isShikimoriUrl(String url) {
+        if (url == null || url.isEmpty()) return false;
+        String lower = url.toLowerCase(java.util.Locale.ROOT);
+        int schemeEnd = lower.indexOf("://");
+        String hostAndRest = schemeEnd >= 0 ? lower.substring(schemeEnd + 3) : lower;
+        int slashIdx = hostAndRest.indexOf('/');
+        String host = slashIdx >= 0 ? hostAndRest.substring(0, slashIdx) : hostAndRest;
+        int portIdx = host.indexOf(':');
+        if (portIdx >= 0) {
+            host = host.substring(0, portIdx);
+        }
+        return host.equals("sakura.shikimori.site")
+                || host.equals("shikimori.io")
+                || host.equals("shikimori.rip")
+                || host.startsWith("shikimori.")
+                || host.contains(".shikimori.");
+    }
+
     static String[] buildAnimeEndpoints(long animeId, String suffix) {
         String safeSuffix = suffix != null ? suffix : "";
         String[] endpoints = new String[SHIKIMORI_ORIGINS.length];
@@ -59,8 +79,14 @@ public class ShikimoriApi {
     }
 
     private static String resolveRefererForUrl(String url) {
-        if (url != null && url.toLowerCase(java.util.Locale.ROOT).contains("shikimori.io")) {
-            return SHIKIMORI_FALLBACK_ORIGIN + "/";
+        if (url != null) {
+            String lower = url.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("shikimori.io")) {
+                return SHIKIMORI_SECONDARY_ORIGIN + "/";
+            }
+            if (lower.contains("shikimori.rip")) {
+                return SHIKIMORI_TERTIARY_ORIGIN + "/";
+            }
         }
         return SHIKIMORI_PRIMARY_ORIGIN + "/";
     }
@@ -235,7 +261,7 @@ public class ShikimoriApi {
         String franchiseSlug = null;
         String fallbackRussianTitle = null;
 
-        // 1. Запрашиваем /api/animes/{id} для получения официального slug-а "franchise" (shikimori.rip -> shikimori.io)
+        // 1. Запрашиваем /api/animes/{id} для получения официального slug-а "franchise" (sakura.shikimori.site -> shikimori.io -> shikimori.rip)
         for (String detailsUrl : buildAnimeEndpoints(shikimoriId, "")) {
             try {
                 Request detailsReq = buildShikimoriRequest(detailsUrl);
@@ -265,7 +291,7 @@ public class ShikimoriApi {
             }
         }
 
-        // 2. Получаем граф /api/animes/{id}/franchise (сначала из in-memory кэша, затем shikimori.rip -> shikimori.io)
+        // 2. Получаем граф /api/animes/{id}/franchise (сначала из in-memory кэша, затем sakura.shikimori.site -> shikimori.io -> shikimori.rip)
         FranchiseResponse franchiseGraph = getCachedFranchise(shikimoriId);
         if (franchiseGraph != null && franchiseGraph.getNodes() != null && !franchiseGraph.getNodes().isEmpty()) {
             anyNetworkSuccess = true;
