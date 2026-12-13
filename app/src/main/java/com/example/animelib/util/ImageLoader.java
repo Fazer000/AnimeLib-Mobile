@@ -577,18 +577,8 @@ public class ImageLoader {
         Set<String> candidates = new LinkedHashSet<>();
         String lower = urlStr != null ? urlStr.toLowerCase(Locale.ROOT) : "";
 
-        if (lower.contains("sakura.shikimori.site")) {
-            candidates.add("https://sakura.shikimori.site/");
-            candidates.add("https://shikimori.io/");
-            candidates.add("https://shikimori.rip/");
-        } else if (lower.contains("shikimori.io")) {
-            candidates.add("https://shikimori.io/");
-            candidates.add("https://sakura.shikimori.site/");
-            candidates.add("https://shikimori.rip/");
-        } else if (lower.contains("shikimori.rip")) {
-            candidates.add("https://shikimori.rip/");
-            candidates.add("https://sakura.shikimori.site/");
-            candidates.add("https://shikimori.io/");
+        if (ShikimoriApi.isShikimoriUrl(urlStr)) {
+            candidates.add("");
         } else {
             String primary = isOtherRegion ? DEFAULT_REFERER_OTHER : DEFAULT_REFERER_CIS;
             String alternate = isOtherRegion ? DEFAULT_REFERER_CIS : DEFAULT_REFERER_OTHER;
@@ -651,6 +641,9 @@ public class ImageLoader {
     }
 
     public static String resolveDefaultReferer(Context context, String urlStr) {
+        if (ShikimoriApi.isShikimoriUrl(urlStr)) {
+            return "";
+        }
         List<String> candidates = resolveCandidateReferers(context, urlStr);
         for (int i = 0; i < candidates.size(); i++) {
             String candidate = candidates.get(i);

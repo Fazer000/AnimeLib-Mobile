@@ -146,15 +146,15 @@ public class ApiModularArchitectureUnitTest {
         );
 
         okhttp3.Request primaryReq = ShikimoriApi.buildShikimoriRequest(franchiseEndpoints[0]);
-        assertEquals("https://sakura.shikimori.site/", primaryReq.header("Referer"));
+        assertNull(primaryReq.header("Referer"));
         assertEquals(ShikimoriApi.SHIKIMORI_USER_AGENT, primaryReq.header("User-Agent"));
 
         okhttp3.Request secondaryReq = ShikimoriApi.buildShikimoriRequest(franchiseEndpoints[1]);
-        assertEquals("https://shikimori.io/", secondaryReq.header("Referer"));
+        assertNull(secondaryReq.header("Referer"));
         assertEquals(ShikimoriApi.SHIKIMORI_USER_AGENT, secondaryReq.header("User-Agent"));
 
         okhttp3.Request tertiaryReq = ShikimoriApi.buildShikimoriRequest(franchiseEndpoints[2]);
-        assertEquals("https://shikimori.rip/", tertiaryReq.header("Referer"));
+        assertNull(tertiaryReq.header("Referer"));
         assertEquals(ShikimoriApi.SHIKIMORI_USER_AGENT, tertiaryReq.header("User-Agent"));
     }
 }

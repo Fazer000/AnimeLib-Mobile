@@ -92,19 +92,22 @@ public class ImageLoaderUrlUnitTest {
     }
 
     @Test
-    public void buildCandidateReferers_usesShikimoriReferersForShikimoriHosts() {
+    public void buildCandidateReferers_omitsRefererForShikimoriHosts() {
         assertEquals(
-                Arrays.asList("https://sakura.shikimori.site/", "https://shikimori.io/", "https://shikimori.rip/"),
+                Arrays.asList(""),
                 ImageLoader.buildCandidateReferers("https://sakura.shikimori.site/system/animes/original/1.jpg", null, false)
         );
         assertEquals(
-                Arrays.asList("https://shikimori.io/", "https://sakura.shikimori.site/", "https://shikimori.rip/"),
+                Arrays.asList(""),
                 ImageLoader.buildCandidateReferers("https://shikimori.io/system/animes/original/1.jpg", null, false)
         );
         assertEquals(
-                Arrays.asList("https://shikimori.rip/", "https://sakura.shikimori.site/", "https://shikimori.io/"),
+                Arrays.asList(""),
                 ImageLoader.buildCandidateReferers("https://shikimori.rip/system/animes/original/1.jpg", null, false)
         );
+        assertEquals("", ImageLoader.resolveDefaultReferer(null, "https://sakura.shikimori.site/system/animes/original/1.jpg"));
+        assertEquals("", ImageLoader.resolveDefaultReferer(null, "https://shikimori.io/system/animes/original/1.jpg"));
+        assertEquals("", ImageLoader.resolveDefaultReferer(null, "https://shikimori.rip/system/animes/original/1.jpg"));
     }
 
     @Test

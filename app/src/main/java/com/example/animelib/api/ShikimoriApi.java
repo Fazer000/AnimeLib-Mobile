@@ -78,26 +78,12 @@ public class ShikimoriApi {
         return endpoints;
     }
 
-    private static String resolveRefererForUrl(String url) {
-        if (url != null) {
-            String lower = url.toLowerCase(java.util.Locale.ROOT);
-            if (lower.contains("shikimori.io")) {
-                return SHIKIMORI_SECONDARY_ORIGIN + "/";
-            }
-            if (lower.contains("shikimori.rip")) {
-                return SHIKIMORI_TERTIARY_ORIGIN + "/";
-            }
-        }
-        return SHIKIMORI_PRIMARY_ORIGIN + "/";
-    }
-
     static Request buildShikimoriRequest(String url) {
         return new Request.Builder()
                 .url(url)
                 .header("User-Agent", SHIKIMORI_USER_AGENT)
                 .header("Accept", "application/json, text/plain, */*")
                 .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
-                .header("Referer", resolveRefererForUrl(url))
                 .get()
                 .build();
     }
