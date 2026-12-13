@@ -127,8 +127,6 @@ public class PlayerVideoResolverController {
     // Состояние авто-восстановления для текущего выбранного источника AnimeLib CDN
     private final Set<String> triedAnimelibDomains = new LinkedHashSet<>();
     private final Set<Boolean> triedAnimelibDirectRoutes = new LinkedHashSet<>();
-    private final Set<String> triedAnimelibQualities = new LinkedHashSet<>();
-    private String qualityOverrideForAnimelibRecovery = null;
     private boolean sawNon404AnimelibError = false;
     private boolean sawHttp404AnimelibError = false;
     private boolean sawHttpForbiddenAnimelibError = false;
@@ -173,8 +171,6 @@ public class PlayerVideoResolverController {
     public void resetAnimelibRecoveryState() {
         triedAnimelibDomains.clear();
         triedAnimelibDirectRoutes.clear();
-        triedAnimelibQualities.clear();
-        qualityOverrideForAnimelibRecovery = null;
         sawNon404AnimelibError = false;
         sawHttp404AnimelibError = false;
         sawHttpForbiddenAnimelibError = false;
@@ -661,8 +657,6 @@ public class PlayerVideoResolverController {
                                     playersManager.setCurrentPlayerData(refreshedPd);
                                     triedAnimelibDomains.clear();
                                     triedAnimelibDirectRoutes.clear();
-                                    triedAnimelibQualities.clear();
-                                    qualityOverrideForAnimelibRecovery = null;
                                     sawNon404AnimelibError = false;
                                     sawHttp404AnimelibError = false;
                                     sawHttpForbiddenAnimelibError = false;
@@ -674,7 +668,7 @@ public class PlayerVideoResolverController {
                                     handleAnimelibPlayer(refreshedPd, resumePos);
                                     return;
                                 }
-                                continueAfterAnimelib404Refresh(error, activePd, resumePos, logDetailsSnapshot);
+                                showPlaybackFailureDialog(error, resumePos, currentVideoUrl, logDetailsSnapshot);
                             });
                         }
 
@@ -685,61 +679,16 @@ public class PlayerVideoResolverController {
                                     return;
                                 }
                                 provider.hideLoading();
-                                continueAfterAnimelib404Refresh(error, activePd, resumePos, logDetailsSnapshot);
+                                showPlaybackFailureDialog(error, resumePos, currentVideoUrl, logDetailsSnapshot);
                             });
                         }
                     });
-                    return;
-                }
-
-                if ((is404Error || sawHttp404AnimelibError)
-                        && tryFallbackAnimelibQualityOn404(activePd, qualityCtrl, resumePos)) {
                     return;
                 }
             }
         }
 
         showPlaybackFailureDialog(error, resumePos, currentVideoUrl, buildErrorLog(error));
-    }
-
-    private void continueAfterAnimelib404Refresh(
-            @Nullable PlaybackException error,
-            @Nullable EpisodeResponse.PlayerData activePd,
-            long resumePos,
-            String logDetails) {
-        PlayerQualityController qualityCtrl = host != null ? host.getQualityController() : null;
-        if (tryFallbackAnimelibQualityOn404(activePd, qualityCtrl, resumePos)) {
-            return;
-        }
-        String currentVideoUrl = qualityCtrl != null ? qualityCtrl.getCurrentVideoUrl() : null;
-        showPlaybackFailureDialog(error, resumePos, currentVideoUrl, logDetails);
-    }
-
-    private boolean tryFallbackAnimelibQualityOn404(
-            @Nullable EpisodeResponse.PlayerData activePd,
-            @Nullable PlayerQualityController qualityCtrl,
-            long resumePos) {
-        if (activePd == null || qualityCtrl == null || provider == null) {
-            return false;
-        }
-        String currentPlayingQuality = qualityCtrl.getEffectiveActiveQuality();
-        String fallbackQuality = findFallbackQualityOn404(
-                activePd, triedAnimelibQualities, currentPlayingQuality, provider.isEnable4K());
-        if (fallbackQuality == null) {
-            return false;
-        }
-        Log.w(TAG, "Quality " + currentPlayingQuality + " returned 404 across CDNs; falling back to " + fallbackQuality);
-        triedAnimelibDomains.clear();
-        triedAnimelibDirectRoutes.clear();
-        sawNon404AnimelibError = false;
-        qualityOverrideForAnimelibRecovery = fallbackQuality;
-        String freshDomain = AnimelibCdnManager.resolvePreferredDomain(
-                activePd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
-        triedAnimelibDomains.add(freshDomain);
-        qualityCtrl.setCurrentVideoDomain(freshDomain);
-        AnimelibCdnManager.prewarmCdnDnsAsync(freshDomain);
-        handleAnimelibPlayer(activePd, resumePos);
-        return true;
     }
 
     private void showPlaybackFailureDialog(
@@ -753,7 +702,7 @@ public class PlayerVideoResolverController {
 
         boolean is404 = isHttpNotFoundError(error) || sawHttp404AnimelibError;
         String errorMsg = is404
-                ? "Видеофайл не найден на сервере (HTTP 404). Попробуйте выбрать другую озвучку или качество."
+                ? "Видеофайл не найден на сервере (HTTP 404). Попробуйте выбрать другую озвучку."
                 : ("Ошибка воспроизведения: " + (error != null ? error.getMessage() : "неизвестная ошибка"));
 
         if (dialogsCtrl != null) {
@@ -827,54 +776,6 @@ public class PlayerVideoResolverController {
             depth++;
         }
         return false;
-    }
-
-    @Nullable
-    public static String findFallbackQualityOn404(
-            @Nullable EpisodeResponse.PlayerData playerData,
-            @Nullable Set<String> triedQualities,
-            @Nullable String currentQuality,
-            boolean enable4K) {
-        if (playerData == null || playerData.getVideo() == null || playerData.getVideo().getQuality() == null) {
-            return null;
-        }
-        int currentRes = AutoQualityHelper.extractResolution(currentQuality);
-        List<Integer> candidates = new ArrayList<>();
-        for (EpisodeResponse.QualityData qd : playerData.getVideo().getQuality()) {
-            if (qd == null || qd.getHref() == null || qd.getHref().trim().isEmpty()) continue;
-            int res = qd.getQuality();
-            if (res <= 0 || (res == 2160 && !enable4K)) continue;
-            String label = res + "p";
-            if (triedQualities != null && triedQualities.contains(label)) continue;
-            if (!candidates.contains(res)) {
-                candidates.add(res);
-            }
-        }
-        if (candidates.isEmpty()) {
-            return null;
-        }
-
-        // Предпочитаем ближайшее более низкое качество (например 720p -> 480p -> 360p)
-        int bestLower = -1;
-        for (int res : candidates) {
-            if (currentRes <= 0 || res < currentRes) {
-                if (res > bestLower) {
-                    bestLower = res;
-                }
-            }
-        }
-        if (bestLower > 0) {
-            return bestLower + "p";
-        }
-
-        // Если более низкого нет, берём ближайшее более высокое (например 720p -> 1080p)
-        int bestHigher = Integer.MAX_VALUE;
-        for (int res : candidates) {
-            if (res < bestHigher) {
-                bestHigher = res;
-            }
-        }
-        return bestHigher != Integer.MAX_VALUE ? (bestHigher + "p") : null;
     }
 
     @Nullable
@@ -1085,9 +986,7 @@ public class PlayerVideoResolverController {
         if (playerData.getVideo() != null && playerData.getVideo().getQuality() != null && !playerData.getVideo().getQuality().isEmpty()) {
             EpisodeResponse.QualityData selectedQuality = null;
 
-            String preferredQuality = (qualityOverrideForAnimelibRecovery != null && !qualityOverrideForAnimelibRecovery.isEmpty())
-                    ? qualityOverrideForAnimelibRecovery
-                    : provider.getPreferredQuality();
+            String preferredQuality = provider.getPreferredQuality();
 
             List<String> available = new ArrayList<>();
             List<EpisodeResponse.QualityData> qList = new ArrayList<>(playerData.getVideo().getQuality());
@@ -1125,7 +1024,6 @@ public class PlayerVideoResolverController {
             }
 
             String selectedQualityLabel = selectedQuality.getQuality() + "p";
-            triedAnimelibQualities.add(selectedQualityLabel);
 
             String videoUrl = VideoUrlHelper.toAbsoluteVideoUrl(selectedQuality.getHref(), provider.getCurrentVideoDomain());
             provider.setCurrentVideoUrl(videoUrl);

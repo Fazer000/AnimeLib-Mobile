@@ -99,7 +99,6 @@ public class PlayerQualityController {
     private boolean isAutoQualityDowngrading = false;
 
     private static final long MID_PLAYBACK_STALL_THRESHOLD_MS = 5_500L;
-    private static final long INITIAL_LOAD_STALL_THRESHOLD_MS = 10_500L;
     private static final long BUFFER_PROGRESS_STEP_MS = 1_000L;
 
     private final Runnable bufferingMonitorRunnable = new Runnable() {
@@ -125,9 +124,8 @@ public class PlayerQualityController {
             }
 
             boolean isBuffering = player.getPlayWhenReady() && player.getPlaybackState() == Player.STATE_BUFFERING;
-            if (isBuffering) {
+            if (isBuffering && playback.isFirstFrameRendered()) {
                 long now = System.currentTimeMillis();
-                boolean isInitialLoad = !playback.isFirstFrameRendered();
                 long bufferedPos = Math.max(0L, player.getBufferedPosition());
                 if (bufferingStartTimeMs == 0) {
                     bufferingStartTimeMs = now;
@@ -135,19 +133,20 @@ public class PlayerQualityController {
                 } else {
                     if (lastObservedBufferedPosMs >= 0L
                             && (bufferedPos - lastObservedBufferedPosMs) >= BUFFER_PROGRESS_STEP_MS) {
-                        // Буферизация активно продвигается — не обрываем и не понижаем качество раньше времени
+                        // Буферизация активно продвигается — не понижаем качество раньше времени
                         lastObservedBufferedPosMs = bufferedPos;
                         bufferingStartTimeMs = now;
                     }
-                    long thresholdMs = isInitialLoad ? INITIAL_LOAD_STALL_THRESHOLD_MS : MID_PLAYBACK_STALL_THRESHOLD_MS;
-                    if (now - bufferingStartTimeMs > thresholdMs) {
+                    if (now - bufferingStartTimeMs > MID_PLAYBACK_STALL_THRESHOLD_MS) {
                         checkAutoQualityDowngradeOnStalling();
                     }
                 }
             } else {
                 bufferingStartTimeMs = 0;
                 lastObservedBufferedPosMs = -1L;
-                isAutoQualityDowngrading = false;
+                if (!isBuffering) {
+                    isAutoQualityDowngrading = false;
+                }
             }
 
             if (player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED) {
