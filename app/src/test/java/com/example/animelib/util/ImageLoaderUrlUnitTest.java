@@ -94,22 +94,22 @@ public class ImageLoaderUrlUnitTest {
     @Test
     public void buildCandidateReferers_usesShikimoriReferersForShikimoriHosts() {
         assertEquals(
-                Arrays.asList("https://shikimori.top/", "https://shikimori.io/"),
-                ImageLoader.buildCandidateReferers("https://shikimori.top/system/animes/original/1.jpg", null, false)
+                Arrays.asList("https://shikimori.rip/", "https://shikimori.io/"),
+                ImageLoader.buildCandidateReferers("https://shikimori.rip/system/animes/original/1.jpg", null, false)
         );
         assertEquals(
-                Arrays.asList("https://shikimori.io/", "https://shikimori.top/"),
+                Arrays.asList("https://shikimori.io/", "https://shikimori.rip/"),
                 ImageLoader.buildCandidateReferers("https://shikimori.io/system/animes/original/1.jpg", null, false)
         );
     }
 
     @Test
-    public void buildShikimoriTargetUrls_prioritizesTopThenIo() {
+    public void buildShikimoriTargetUrls_prioritizesRipThenIo() {
         List<String> expected = Arrays.asList(
-                "https://shikimori.top/system/animes/original/1.jpg",
+                "https://shikimori.rip/system/animes/original/1.jpg",
                 "https://shikimori.io/system/animes/original/1.jpg"
         );
-        assertEquals(expected, ImageLoader.buildShikimoriTargetUrls("https://shikimori.top/system/animes/original/1.jpg"));
+        assertEquals(expected, ImageLoader.buildShikimoriTargetUrls("https://shikimori.rip/system/animes/original/1.jpg"));
         assertEquals(expected, ImageLoader.buildShikimoriTargetUrls("https://shikimori.io/system/animes/original/1.jpg"));
         assertEquals(
                 Arrays.asList("https://cover.imglib.info/uploads/cover/1.jpg"),
@@ -139,7 +139,7 @@ public class ImageLoaderUrlUnitTest {
     public void resolveUserAgentForUrl_usesAnimeLibModVersionForShikimoriHosts() {
         String expected = "AnimeLibMod/" + com.example.animelib.BuildConfig.VERSION_NAME;
         assertEquals(expected, com.example.animelib.api.ShikimoriApi.SHIKIMORI_USER_AGENT);
-        assertEquals(expected, ImageLoader.resolveUserAgentForUrl("https://shikimori.top/system/animes/original/1.jpg"));
+        assertEquals(expected, ImageLoader.resolveUserAgentForUrl("https://shikimori.rip/system/animes/original/1.jpg"));
         assertEquals(expected, ImageLoader.resolveUserAgentForUrl("https://shikimori.io/system/animes/original/1.jpg"));
         assertFalse(expected.equals(ImageLoader.resolveUserAgentForUrl("https://cover.imglib.info/uploads/cover/1.jpg")));
     }

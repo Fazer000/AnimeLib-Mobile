@@ -21,7 +21,7 @@ import okhttp3.Response;
  */
 public class ShikimoriApi {
     private static final String TAG = "ShikimoriApi";
-    public static final String SHIKIMORI_PRIMARY_ORIGIN = "https://shikimori.top";
+    public static final String SHIKIMORI_PRIMARY_ORIGIN = "https://shikimori.rip";
     public static final String SHIKIMORI_FALLBACK_ORIGIN = "https://shikimori.io";
     private static final String[] SHIKIMORI_ORIGINS = new String[]{
             SHIKIMORI_PRIMARY_ORIGIN,
@@ -235,7 +235,7 @@ public class ShikimoriApi {
         String franchiseSlug = null;
         String fallbackRussianTitle = null;
 
-        // 1. Запрашиваем /api/animes/{id} для получения официального slug-а "franchise" (shikimori.top -> shikimori.io)
+        // 1. Запрашиваем /api/animes/{id} для получения официального slug-а "franchise" (shikimori.rip -> shikimori.io)
         for (String detailsUrl : buildAnimeEndpoints(shikimoriId, "")) {
             try {
                 Request detailsReq = buildShikimoriRequest(detailsUrl);
@@ -265,7 +265,7 @@ public class ShikimoriApi {
             }
         }
 
-        // 2. Получаем граф /api/animes/{id}/franchise (сначала из in-memory кэша, затем shikimori.top -> shikimori.io)
+        // 2. Получаем граф /api/animes/{id}/franchise (сначала из in-memory кэша, затем shikimori.rip -> shikimori.io)
         FranchiseResponse franchiseGraph = getCachedFranchise(shikimoriId);
         if (franchiseGraph != null && franchiseGraph.getNodes() != null && !franchiseGraph.getNodes().isEmpty()) {
             anyNetworkSuccess = true;

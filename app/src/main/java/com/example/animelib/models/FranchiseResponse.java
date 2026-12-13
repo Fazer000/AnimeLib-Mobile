@@ -108,7 +108,7 @@ public class FranchiseResponse {
                 return "https:" + imageUrl;
             }
             if (imageUrl.startsWith("/")) {
-                return "https://shikimori.top" + imageUrl;
+                return "https://shikimori.rip" + imageUrl;
             }
             return imageUrl;
         }

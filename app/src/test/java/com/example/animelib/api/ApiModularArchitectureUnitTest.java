@@ -124,11 +124,11 @@ public class ApiModularArchitectureUnitTest {
     }
 
     @Test
-    public void shikimoriApi_prioritizesTopThenIoWithExpectedHeaders() {
+    public void shikimoriApi_prioritizesRipThenIoWithExpectedHeaders() {
         String[] franchiseEndpoints = ShikimoriApi.buildAnimeEndpoints(52991L, "/franchise");
         assertArrayEquals(
                 new String[]{
-                        "https://shikimori.top/api/animes/52991/franchise",
+                        "https://shikimori.rip/api/animes/52991/franchise",
                         "https://shikimori.io/api/animes/52991/franchise"
                 },
                 franchiseEndpoints
@@ -137,14 +137,14 @@ public class ApiModularArchitectureUnitTest {
         String[] detailsEndpoints = ShikimoriApi.buildAnimeEndpoints(52991L, "");
         assertArrayEquals(
                 new String[]{
-                        "https://shikimori.top/api/animes/52991",
+                        "https://shikimori.rip/api/animes/52991",
                         "https://shikimori.io/api/animes/52991"
                 },
                 detailsEndpoints
         );
 
         okhttp3.Request primaryReq = ShikimoriApi.buildShikimoriRequest(franchiseEndpoints[0]);
-        assertEquals("https://shikimori.top/", primaryReq.header("Referer"));
+        assertEquals("https://shikimori.rip/", primaryReq.header("Referer"));
         assertEquals(ShikimoriApi.SHIKIMORI_USER_AGENT, primaryReq.header("User-Agent"));
 
         okhttp3.Request fallbackReq = ShikimoriApi.buildShikimoriRequest(franchiseEndpoints[1]);

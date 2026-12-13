@@ -577,12 +577,12 @@ public class ImageLoader {
         Set<String> candidates = new LinkedHashSet<>();
         String lower = urlStr != null ? urlStr.toLowerCase(Locale.ROOT) : "";
 
-        if (lower.contains("shikimori.top")) {
-            candidates.add("https://shikimori.top/");
+        if (lower.contains("shikimori.rip")) {
+            candidates.add("https://shikimori.rip/");
             candidates.add("https://shikimori.io/");
         } else if (lower.contains("shikimori.io")) {
             candidates.add("https://shikimori.io/");
-            candidates.add("https://shikimori.top/");
+            candidates.add("https://shikimori.rip/");
         } else {
             String primary = isOtherRegion ? DEFAULT_REFERER_OTHER : DEFAULT_REFERER_CIS;
             String alternate = isOtherRegion ? DEFAULT_REFERER_CIS : DEFAULT_REFERER_OTHER;
@@ -602,7 +602,7 @@ public class ImageLoader {
     static String resolveUserAgentForUrl(String urlStr) {
         if (urlStr != null) {
             String lower = urlStr.toLowerCase(Locale.ROOT);
-            if (lower.contains("shikimori.top") || lower.contains("shikimori.io")) {
+            if (lower.contains("shikimori.rip") || lower.contains("shikimori.io")) {
                 return ShikimoriApi.SHIKIMORI_USER_AGENT;
             }
         }
