@@ -349,7 +349,7 @@ public class PlayerPlaybackController {
             streamingOkHttpClient = new OkHttpClient.Builder()
                     .connectionPool(SHARED_STREAM_POOL)
                     .dispatcher(FastDns.createDispatcher(64, 16))
-                    .dns(FastDns.INSTANCE)
+                    .dns(okhttp3.Dns.SYSTEM)
                     .connectTimeout(10, TimeUnit.SECONDS)
                     .readTimeout(20, TimeUnit.SECONDS)
                     .writeTimeout(12, TimeUnit.SECONDS)
@@ -387,7 +387,7 @@ public class PlayerPlaybackController {
         if (directNonVpnStreamingClient == null) {
             directNonVpnStreamingClient = getOrCreateStreamingOkHttpClient().newBuilder()
                     .socketFactory(VpnNetworkHelper.createPhysicalNetworkSocketFactory())
-                    .dns(VpnNetworkHelper.createPhysicalNetworkDns(FastDns.INSTANCE))
+                    .dns(VpnNetworkHelper.createPhysicalNetworkDns(okhttp3.Dns.SYSTEM))
                     .build();
         }
         return directNonVpnStreamingClient;
