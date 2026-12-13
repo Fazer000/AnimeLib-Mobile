@@ -126,11 +126,7 @@ public class PlayerVideoResolverController {
 
     // Состояние авто-восстановления для текущего выбранного источника AnimeLib CDN
     private final Set<String> triedAnimelibDomains = new LinkedHashSet<>();
-    private final Set<String> triedAnimelibUrls = new LinkedHashSet<>();
-    private final Set<Integer> triedAnimelibQualityResolutions = new LinkedHashSet<>();
     private final Set<Boolean> triedAnimelibDirectRoutes = new LinkedHashSet<>();
-    private String activeAnimelibQualityHref = null;
-    private int activeAnimelibQualityResolution = 0;
     private boolean sawNon404AnimelibError = false;
     private boolean sawHttp404AnimelibError = false;
     private boolean sawHttpForbiddenAnimelibError = false;
@@ -174,11 +170,7 @@ public class PlayerVideoResolverController {
 
     public void resetAnimelibRecoveryState() {
         triedAnimelibDomains.clear();
-        triedAnimelibUrls.clear();
-        triedAnimelibQualityResolutions.clear();
         triedAnimelibDirectRoutes.clear();
-        activeAnimelibQualityHref = null;
-        activeAnimelibQualityResolution = 0;
         sawNon404AnimelibError = false;
         sawHttp404AnimelibError = false;
         sawHttpForbiddenAnimelibError = false;
@@ -322,7 +314,6 @@ public class PlayerVideoResolverController {
                         host.onAnimeInfoHeaderFull();
                         String resolvedLabel = (qualityCtrl.getActivePlayingQuality() != null && !qualityCtrl.getActivePlayingQuality().isEmpty())
                                 ? qualityCtrl.getActivePlayingQuality() : prefQuality;
-                        recordActiveAnimelibSelection(playerData, resolvedLabel, newVideoUrl);
                         if (canSwitchSeamlessly) {
                             qualityCtrl.switchQualitySeamlesslyInternal(resolvedLabel, prefQuality, newVideoUrl);
                         } else {
@@ -561,52 +552,6 @@ public class PlayerVideoResolverController {
         });
     }
 
-    /**
-     * Перехватывает HTTP 404/403 при бесшовном переключении озвучки/качества на AnimeLib,
-     * чтобы сразу перейти к следующему CDN-варианту/качеству без повторного запроса битой ссылки.
-     * Для Kodik и таймаутов всегда возвращает false.
-     */
-    public boolean handleAnimelibSeamlessSwitchFailure(
-            @Nullable PlaybackException error,
-            @Nullable String failedUrl) {
-        if (host == null || provider == null || error == null || failedUrl == null || failedUrl.isEmpty()) {
-            return false;
-        }
-        if (!AnimelibCdnManager.isAnimelibCdnUrl(failedUrl)) {
-            return false;
-        }
-        if (!isHttpNotFoundError(error) && !isHttpForbiddenError(error)) {
-            return false;
-        }
-        EpisodeResponse.PlayerData activePd = playersManager != null ? playersManager.getCurrentPlayerData() : null;
-        if (activePd == null || !"animelib".equalsIgnoreCase(activePd.getPlayer())) {
-            return false;
-        }
-
-        PlayerQualityController qualityCtrl = host.getQualityController();
-        PlayerPlaybackController playback = host.getPlaybackController();
-        PlayerEpisodesController epCtrl = host.getEpisodesController();
-        PlayerProgressController progressCtrl = host.getProgressController();
-
-        ExoPlayer player = playback != null ? playback.getPlayer() : null;
-        long livePos = resolvePositionForVoiceoverSwitch(player, playback, epCtrl, progressCtrl);
-        if (livePos > 0 && epCtrl != null) {
-            epCtrl.setSavedPlayerPosition(livePos);
-        }
-        if (livePos > 0 && playback != null) {
-            playback.recordValidPositionMs(livePos);
-        }
-        if (qualityCtrl != null) {
-            qualityCtrl.setCurrentVideoUrl(failedUrl);
-            if (activeAnimelibQualityHref == null) {
-                recordActiveAnimelibSelection(activePd, qualityCtrl.getActivePlayingQuality(), failedUrl);
-            }
-        }
-        Log.w(TAG, "Seamless AnimeLib switch failed with HTTP 404/403; running immediate CDN/quality recovery for: " + failedUrl);
-        handlePlaybackError(error);
-        return true;
-    }
-
     public void handlePlaybackError(PlaybackException error) {
         if (host == null || provider == null) return;
         Log.e(TAG, "Playback error: " + (error != null ? error.getMessage() : "unknown"), error);
@@ -617,9 +562,6 @@ public class PlayerVideoResolverController {
 
         ExoPlayer player = playback != null ? playback.getPlayer() : null;
         long resumePos = player != null ? Math.max(0L, player.getCurrentPosition()) : 0L;
-        if (resumePos <= 0L && playback != null) {
-            resumePos = Math.max(0L, playback.resolveCurrentPlaybackPositionMs());
-        }
         String currentVideoUrl = qualityCtrl != null ? qualityCtrl.getCurrentVideoUrl() : null;
 
         boolean isKodikActive = (playersManager != null
@@ -633,19 +575,16 @@ public class PlayerVideoResolverController {
         boolean is404Error = isHttpNotFoundError(error);
         boolean isForbiddenError = isHttpForbiddenError(error);
         if (qualityCtrl != null && AnimelibCdnManager.isAnimelibCdnUrl(currentVideoUrl)) {
-            if (currentVideoUrl != null && !currentVideoUrl.isEmpty()) {
-                triedAnimelibUrls.add(currentVideoUrl);
-            }
             String failedDomain = AnimelibCdnManager.extractDomainKeyFromUrl(currentVideoUrl);
             if (failedDomain == null) {
                 failedDomain = AnimelibCdnManager.normalizeDomainKey(qualityCtrl.getCurrentVideoDomain());
             }
             if (failedDomain != null) {
+                triedAnimelibDomains.add(failedDomain);
                 if (is404Error) {
                     sawHttp404AnimelibError = true;
                     AnimelibCdnManager.clearLastWorkingDomainIfMatches(failedDomain);
                 } else {
-                    triedAnimelibDomains.add(failedDomain);
                     if (isForbiddenError) {
                         sawHttpForbiddenAnimelibError = true;
                     }
@@ -662,343 +601,94 @@ public class PlayerVideoResolverController {
             }
 
             EpisodeResponse.PlayerData activePd = playersManager != null ? playersManager.getCurrentPlayerData() : null;
-            if (activePd != null && "animelib".equalsIgnoreCase(activePd.getPlayer())) {
-                if (is404Error || isForbiddenError) {
-                    String preferredDomain = AnimelibCdnManager.resolvePreferredDomain(
-                            activePd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
-                    EpisodeResponse.QualityData currentQualityData = resolveActiveAnimelibQualityData(activePd, qualityCtrl);
-                    String activeHref = currentQualityData != null && currentQualityData.getHref() != null
-                            ? currentQualityData.getHref()
-                            : (activeAnimelibQualityHref != null ? activeAnimelibQualityHref : currentVideoUrl);
-                    int activeRes = currentQualityData != null && currentQualityData.getQuality() > 0
-                            ? currentQualityData.getQuality()
-                            : activeAnimelibQualityResolution;
+            String nextDomain = AnimelibCdnManager.findNextFallbackDomain(
+                    currentVideoUrl, failedDomain, triedAnimelibDomains);
+            if (nextDomain != null && activePd != null && "animelib".equalsIgnoreCase(activePd.getPlayer())) {
+                Log.w(TAG, "CDN server " + failedDomain + " failed/stalled. Trying fallback CDN server: " + nextDomain);
+                triedAnimelibDomains.add(nextDomain);
+                qualityCtrl.setCurrentVideoDomain(nextDomain);
+                AnimelibCdnManager.prewarmCdnDnsAsync(nextDomain);
+                handleAnimelibPlayer(activePd, resumePos);
+                return;
+            }
 
-                    String nextCandidateUrl = findNextUntriedAnimelibCandidateUrl(
-                            activeHref, preferredDomain, triedAnimelibUrls);
-                    if (nextCandidateUrl != null) {
-                        Log.w(TAG, "AnimeLib HTTP " + (is404Error ? "404" : "403")
-                                + " on " + currentVideoUrl + ". Trying next CDN/path candidate: " + nextCandidateUrl);
-                        playAnimelibCandidateUrl(activePd, activeHref, activeRes, nextCandidateUrl, resumePos);
-                        return;
-                    }
+            if (sawNon404AnimelibError
+                    && activePd != null
+                    && "animelib".equalsIgnoreCase(activePd.getPlayer())
+                    && AnimelibCdnManager.tryToggleVpnRoute(provider.getContext(), triedAnimelibDirectRoutes)) {
+                triedAnimelibDomains.clear();
+                String freshDomain = AnimelibCdnManager.resolvePreferredDomain(
+                        activePd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
+                Log.w(TAG, "All AnimeLib CDN servers failed on current VPN route. Retrying via alternate route on: " + freshDomain);
+                triedAnimelibDomains.add(freshDomain);
+                qualityCtrl.setCurrentVideoDomain(freshDomain);
+                AnimelibCdnManager.prewarmCdnDnsAsync(freshDomain);
+                handleAnimelibPlayer(activePd, resumePos);
+                return;
+            }
 
-                    // Все CDN-варианты текущего качества исчерпаны -> обновляем videoServers + данные эпизода (forceRefresh)
-                    EpisodesListResponse.EpisodeItem currentEp = em != null ? em.getCurrentEpisode() : null;
-                    int epId = currentEp != null ? currentEp.getId() : 0;
-                    if (!hasRefreshedEpisodeOn404 && epId > 0 && apiService != null) {
-                        hasRefreshedEpisodeOn404 = true;
-                        final int requestToken = activeRequestToken.incrementAndGet();
-                        final int restartGen = playbackRestartGeneration;
-                        final long savedResumePos = resumePos;
-                        final int failedResSnapshot = activeRes;
-                        final String logDetailsSnapshot = buildErrorLog(error);
-                        ApiCacheManager.EPISODE_DATA.remove(epId);
-                        provider.showLoading("Обновление ссылок серии...");
+            if (triedAnimelibDirectRoutes.size() > 1) {
+                AnimelibCdnManager.resetPreferDirectOverVpn();
+            }
 
-                        apiService.fetchVideoServers(true, () -> apiService.fetchEpisodeData(epId, true, new ApiService.EpisodeDataCallback() {
-                            @Override
-                            public void onEpisodeDataReceived(EpisodeResponse response) {
-                                provider.safeRunOnUiThread(() -> {
-                                    if (requestToken != activeRequestToken.get() || restartGen != playbackRestartGeneration) {
-                                        return;
-                                    }
-                                    provider.hideLoading();
-                                    EpisodeResponse.PlayerData refreshedPd = findMatchingRefreshedPlayer(response, activePd);
-                                    EpisodeResponse.PlayerData effectivePd = refreshedPd != null ? refreshedPd : activePd;
-                                    if (refreshedPd != null) {
-                                        playersManager.setCurrentPlayerData(refreshedPd);
-                                    }
-
-                                    boolean sourcesChanged = refreshedPd != null && hasDifferentAnimelibVideoSources(activePd, refreshedPd);
-                                    if (sourcesChanged) {
-                                        triedAnimelibDomains.clear();
-                                        triedAnimelibDirectRoutes.clear();
-                                        triedAnimelibQualityResolutions.clear();
-                                        sawNon404AnimelibError = false;
-                                        sawHttpForbiddenAnimelibError = false;
-                                    }
-
+            if ((is404Error || sawHttp404AnimelibError || isForbiddenError || sawHttpForbiddenAnimelibError)
+                    && activePd != null
+                    && "animelib".equalsIgnoreCase(activePd.getPlayer())) {
+                EpisodesListResponse.EpisodeItem currentEp = em != null ? em.getCurrentEpisode() : null;
+                int epId = currentEp != null ? currentEp.getId() : 0;
+                if (!hasRefreshedEpisodeOn404 && epId > 0 && apiService != null) {
+                    hasRefreshedEpisodeOn404 = true;
+                    final int requestToken = activeRequestToken.incrementAndGet();
+                    final int restartGen = playbackRestartGeneration;
+                    final String logDetailsSnapshot = buildErrorLog(error);
+                    ApiCacheManager.EPISODE_DATA.remove(epId);
+                    provider.showLoading("Обновление ссылок серии...");
+                    apiService.fetchEpisodeData(epId, new ApiService.EpisodeDataCallback() {
+                        @Override
+                        public void onEpisodeDataReceived(EpisodeResponse response) {
+                            provider.safeRunOnUiThread(() -> {
+                                if (requestToken != activeRequestToken.get() || restartGen != playbackRestartGeneration) {
+                                    return;
+                                }
+                                provider.hideLoading();
+                                EpisodeResponse.PlayerData refreshedPd = findMatchingRefreshedPlayer(response, activePd);
+                                if (refreshedPd != null && hasDifferentAnimelibVideoSources(activePd, refreshedPd)) {
+                                    Log.w(TAG, "Episode data refreshed after 404/403; retrying with updated video URLs");
+                                    playersManager.setCurrentPlayerData(refreshedPd);
+                                    triedAnimelibDomains.clear();
+                                    triedAnimelibDirectRoutes.clear();
+                                    sawNon404AnimelibError = false;
+                                    sawHttp404AnimelibError = false;
+                                    sawHttpForbiddenAnimelibError = false;
                                     String freshDomain = AnimelibCdnManager.resolvePreferredDomain(
-                                            effectivePd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
-                                    EpisodeResponse.QualityData refreshedQ = findQualityByResolution(effectivePd, failedResSnapshot);
-                                    if (refreshedQ == null) {
-                                        refreshedQ = resolveActiveAnimelibQualityData(effectivePd, qualityCtrl);
-                                    }
-                                    String refreshedHref = refreshedQ != null && refreshedQ.getHref() != null
-                                            ? refreshedQ.getHref()
-                                            : activeHref;
-                                    int refreshedRes = refreshedQ != null && refreshedQ.getQuality() > 0
-                                            ? refreshedQ.getQuality()
-                                            : failedResSnapshot;
+                                            refreshedPd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
+                                    triedAnimelibDomains.add(freshDomain);
+                                    qualityCtrl.setCurrentVideoDomain(freshDomain);
+                                    AnimelibCdnManager.prewarmCdnDnsAsync(freshDomain);
+                                    handleAnimelibPlayer(refreshedPd, resumePos);
+                                    return;
+                                }
+                                showPlaybackFailureDialog(error, resumePos, currentVideoUrl, logDetailsSnapshot);
+                            });
+                        }
 
-                                    String freshCandidate = findNextUntriedAnimelibCandidateUrl(
-                                            refreshedHref, freshDomain, triedAnimelibUrls);
-                                    if (freshCandidate != null) {
-                                        Log.w(TAG, "Refreshed AnimeLib videoServers/episode after 404/403; retrying: " + freshCandidate);
-                                        playAnimelibCandidateUrl(effectivePd, refreshedHref, refreshedRes, freshCandidate, savedResumePos);
-                                        return;
-                                    }
-
-                                    if (tryFallbackAnimelibQualityOn404(effectivePd, failedResSnapshot, savedResumePos)) {
-                                        return;
-                                    }
-                                    showPlaybackFailureDialog(error, savedResumePos, currentVideoUrl, logDetailsSnapshot);
-                                });
-                            }
-
-                            @Override
-                            public void onError(String err) {
-                                provider.safeRunOnUiThread(() -> {
-                                    if (requestToken != activeRequestToken.get() || restartGen != playbackRestartGeneration) {
-                                        return;
-                                    }
-                                    provider.hideLoading();
-                                    // Даже если обновление эпизода не удалось, videoServers могли обновиться — проверим кандидатов и запасные качества
-                                    String freshDomain = AnimelibCdnManager.resolvePreferredDomain(
-                                            activePd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
-                                    String freshCandidate = findNextUntriedAnimelibCandidateUrl(
-                                            activeHref, freshDomain, triedAnimelibUrls);
-                                    if (freshCandidate != null) {
-                                        playAnimelibCandidateUrl(activePd, activeHref, failedResSnapshot, freshCandidate, savedResumePos);
-                                        return;
-                                    }
-                                    if (tryFallbackAnimelibQualityOn404(activePd, failedResSnapshot, savedResumePos)) {
-                                        return;
-                                    }
-                                    showPlaybackFailureDialog(error, savedResumePos, currentVideoUrl, logDetailsSnapshot);
-                                });
-                            }
-                        }));
-                        return;
-                    }
-
-                    // После обновления или без epId пробуем другое доступное качество этой же озвучки
-                    if ((is404Error || sawHttp404AnimelibError)
-                            && tryFallbackAnimelibQualityOn404(activePd, activeRes, resumePos)) {
-                        return;
-                    }
-                } else {
-                    String nextDomain = AnimelibCdnManager.findNextFallbackDomain(
-                            currentVideoUrl, failedDomain, triedAnimelibDomains);
-                    if (nextDomain != null) {
-                        Log.w(TAG, "CDN server " + failedDomain + " failed/stalled. Trying fallback CDN server: " + nextDomain);
-                        triedAnimelibDomains.add(nextDomain);
-                        qualityCtrl.setCurrentVideoDomain(nextDomain);
-                        AnimelibCdnManager.prewarmCdnDnsAsync(nextDomain);
-                        handleAnimelibPlayer(activePd, resumePos);
-                        return;
-                    }
-
-                    if (sawNon404AnimelibError
-                            && AnimelibCdnManager.tryToggleVpnRoute(provider.getContext(), triedAnimelibDirectRoutes)) {
-                        triedAnimelibDomains.clear();
-                        triedAnimelibUrls.clear();
-                        String freshDomain = AnimelibCdnManager.resolvePreferredDomain(
-                                activePd.getVideoDomain(), qualityCtrl.getUserSelectedVideoDomain());
-                        Log.w(TAG, "All AnimeLib CDN servers failed on current VPN route. Retrying via alternate route on: " + freshDomain);
-                        triedAnimelibDomains.add(freshDomain);
-                        qualityCtrl.setCurrentVideoDomain(freshDomain);
-                        AnimelibCdnManager.prewarmCdnDnsAsync(freshDomain);
-                        handleAnimelibPlayer(activePd, resumePos);
-                        return;
-                    }
-
-                    if (triedAnimelibDirectRoutes.size() > 1) {
-                        AnimelibCdnManager.resetPreferDirectOverVpn();
-                    }
+                        @Override
+                        public void onError(String err) {
+                            provider.safeRunOnUiThread(() -> {
+                                if (requestToken != activeRequestToken.get() || restartGen != playbackRestartGeneration) {
+                                    return;
+                                }
+                                provider.hideLoading();
+                                showPlaybackFailureDialog(error, resumePos, currentVideoUrl, logDetailsSnapshot);
+                            });
+                        }
+                    });
+                    return;
                 }
             }
         }
 
         showPlaybackFailureDialog(error, resumePos, currentVideoUrl, buildErrorLog(error));
-    }
-
-    private void recordActiveAnimelibSelection(
-            @Nullable EpisodeResponse.PlayerData playerData,
-            @Nullable String resolvedQualityLabel,
-            @Nullable String videoUrl) {
-        if (videoUrl != null && !videoUrl.isEmpty()) {
-            triedAnimelibUrls.add(videoUrl);
-        }
-        int targetRes = AutoQualityHelper.extractResolution(resolvedQualityLabel);
-        EpisodeResponse.QualityData match = findQualityByResolution(playerData, targetRes);
-        if (match != null) {
-            activeAnimelibQualityHref = match.getHref();
-            activeAnimelibQualityResolution = match.getQuality();
-        } else if (targetRes > 0) {
-            activeAnimelibQualityResolution = targetRes;
-        }
-    }
-
-    @Nullable
-    private EpisodeResponse.QualityData resolveActiveAnimelibQualityData(
-            @Nullable EpisodeResponse.PlayerData playerData,
-            @Nullable PlayerQualityController qualityCtrl) {
-        if (playerData == null || playerData.getVideo() == null || playerData.getVideo().getQuality() == null) {
-            return null;
-        }
-        if (activeAnimelibQualityResolution > 0) {
-            EpisodeResponse.QualityData byRes = findQualityByResolution(playerData, activeAnimelibQualityResolution);
-            if (byRes != null) return byRes;
-        }
-        if (qualityCtrl != null) {
-            int activeRes = AutoQualityHelper.extractResolution(qualityCtrl.getActivePlayingQuality());
-            if (activeRes > 0) {
-                EpisodeResponse.QualityData byActive = findQualityByResolution(playerData, activeRes);
-                if (byActive != null) return byActive;
-            }
-        }
-        if (activeAnimelibQualityHref != null && !activeAnimelibQualityHref.isEmpty()) {
-            for (EpisodeResponse.QualityData q : playerData.getVideo().getQuality()) {
-                if (q != null && activeAnimelibQualityHref.equals(q.getHref())) {
-                    return q;
-                }
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static EpisodeResponse.QualityData findQualityByResolution(
-            @Nullable EpisodeResponse.PlayerData playerData,
-            int resolution) {
-        if (playerData == null || resolution <= 0 || playerData.getVideo() == null || playerData.getVideo().getQuality() == null) {
-            return null;
-        }
-        for (EpisodeResponse.QualityData q : playerData.getVideo().getQuality()) {
-            if (q != null && q.getQuality() == resolution && q.getHref() != null && !q.getHref().trim().isEmpty()) {
-                return q;
-            }
-        }
-        return null;
-    }
-
-    private boolean tryFallbackAnimelibQualityOn404(
-            @Nullable EpisodeResponse.PlayerData playerData,
-            int failedResolution,
-            long resumePos) {
-        if (host == null || provider == null || playerData == null || !"animelib".equalsIgnoreCase(playerData.getPlayer())) {
-            return false;
-        }
-        if (failedResolution > 0) {
-            triedAnimelibQualityResolutions.add(failedResolution);
-        }
-        PlayerQualityController qualityCtrl = host.getQualityController();
-        String preferredDomain = AnimelibCdnManager.resolvePreferredDomain(
-                playerData.getVideoDomain(),
-                qualityCtrl != null ? qualityCtrl.getUserSelectedVideoDomain() : null
-        );
-        EpisodeResponse.QualityData fallbackQ = selectNextFallbackAnimelibQuality(
-                playerData,
-                failedResolution,
-                provider.isEnable4K(),
-                triedAnimelibQualityResolutions,
-                triedAnimelibUrls,
-                preferredDomain
-        );
-        if (fallbackQ == null || fallbackQ.getHref() == null) {
-            return false;
-        }
-        String candidateUrl = findNextUntriedAnimelibCandidateUrl(
-                fallbackQ.getHref(), preferredDomain, triedAnimelibUrls);
-        if (candidateUrl == null) {
-            return false;
-        }
-        Log.w(TAG, "Quality " + failedResolution + "p returned 404 across all CDN variants; falling back to "
-                + fallbackQ.getQuality() + "p: " + candidateUrl);
-        playAnimelibCandidateUrl(playerData, fallbackQ.getHref(), fallbackQ.getQuality(), candidateUrl, resumePos);
-        return true;
-    }
-
-    private void playAnimelibCandidateUrl(
-            @Nullable EpisodeResponse.PlayerData playerData,
-            @Nullable String rawHref,
-            int qualityResolution,
-            @androidx.annotation.NonNull String candidateUrl,
-            long resumePos) {
-        if (provider == null) return;
-        cancelPendingResolutions();
-        resetKodikRecoveryState();
-        activeKodikSrc = null;
-
-        triedAnimelibUrls.add(candidateUrl);
-        activeAnimelibQualityHref = rawHref;
-        if (qualityResolution > 0) {
-            activeAnimelibQualityResolution = qualityResolution;
-        }
-
-        PlayerQualityController qualityCtrl = host != null ? host.getQualityController() : null;
-        String candidateDomain = AnimelibCdnManager.extractDomainKeyFromUrl(candidateUrl);
-        if (candidateDomain != null && qualityCtrl != null) {
-            qualityCtrl.setCurrentVideoDomain(candidateDomain);
-            AnimelibCdnManager.prewarmCdnDnsAsync(candidateDomain);
-        }
-
-        provider.setVideoLoading(true);
-        provider.setHasRenderedFirstFrame(false);
-        provider.updatePlayPauseAndLoadingState(true);
-        provider.setCurrentVideoUrl(candidateUrl);
-        if (qualityResolution > 0) {
-            provider.onActiveQualityResolved(qualityResolution + "p");
-        }
-        if (timecodeManager != null && playerData != null) {
-            timecodeManager.setTimecodes(playerData);
-        }
-        provider.initializePlayer(Math.max(0L, resumePos));
-    }
-
-    @Nullable
-    static String findNextUntriedAnimelibCandidateUrl(
-            @Nullable String rawHref,
-            @Nullable String preferredDomain,
-            @Nullable Set<String> triedUrls) {
-        List<String> candidates = VideoUrlHelper.buildAnimelibCandidateUrls(rawHref, preferredDomain);
-        for (String url : candidates) {
-            if (url != null && !url.isEmpty() && (triedUrls == null || !triedUrls.contains(url))) {
-                return url;
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    static EpisodeResponse.QualityData selectNextFallbackAnimelibQuality(
-            @Nullable EpisodeResponse.PlayerData playerData,
-            int failedResolution,
-            boolean enable4K,
-            @Nullable Set<Integer> triedResolutions,
-            @Nullable Set<String> triedUrls,
-            @Nullable String preferredDomain) {
-        if (playerData == null || playerData.getVideo() == null || playerData.getVideo().getQuality() == null) {
-            return null;
-        }
-        List<EpisodeResponse.QualityData> candidates = new ArrayList<>();
-        for (EpisodeResponse.QualityData q : playerData.getVideo().getQuality()) {
-            if (q == null || q.getHref() == null || q.getHref().trim().isEmpty()) continue;
-            int res = q.getQuality();
-            if (res == 2160 && !enable4K) continue;
-            if (res == failedResolution) continue;
-            if (triedResolutions != null && triedResolutions.contains(res)) continue;
-            if (findNextUntriedAnimelibCandidateUrl(q.getHref(), preferredDomain, triedUrls) == null) {
-                continue;
-            }
-            candidates.add(q);
-        }
-        if (candidates.isEmpty()) {
-            return null;
-        }
-        // Сначала предпочитаем максимальное качество ниже сбойного (например 1080p -> 720p -> 480p),
-        // а если ниже нет — ближайшее доступное выше.
-        candidates.sort((a, b) -> Integer.compare(b.getQuality(), a.getQuality()));
-        if (failedResolution > 0) {
-            for (EpisodeResponse.QualityData q : candidates) {
-                if (q.getQuality() < failedResolution) {
-                    return q;
-                }
-            }
-        }
-        return candidates.get(0);
     }
 
     private void showPlaybackFailureDialog(
@@ -1336,11 +1026,6 @@ public class PlayerVideoResolverController {
             String selectedQualityLabel = selectedQuality.getQuality() + "p";
 
             String videoUrl = VideoUrlHelper.toAbsoluteVideoUrl(selectedQuality.getHref(), provider.getCurrentVideoDomain());
-            activeAnimelibQualityHref = selectedQuality.getHref();
-            activeAnimelibQualityResolution = selectedQuality.getQuality();
-            if (videoUrl != null && !videoUrl.isEmpty()) {
-                triedAnimelibUrls.add(videoUrl);
-            }
             provider.setCurrentVideoUrl(videoUrl);
             provider.onActiveQualityResolved(selectedQualityLabel);
 

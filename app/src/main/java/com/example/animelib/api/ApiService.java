@@ -339,18 +339,6 @@ public class ApiService {
         return catalogApi.fetchEpisodeData(episodeId, callback);
     }
 
-    public ApiClientCore.RequestHandle fetchEpisodeData(int episodeId, boolean forceRefresh, EpisodeDataCallback callback) {
-        return catalogApi.fetchEpisodeData(episodeId, forceRefresh, callback);
-    }
-
-    public void fetchVideoServers(boolean forceRefresh, Runnable onComplete) {
-        catalogApi.fetchVideoServers(forceRefresh, onComplete);
-    }
-
-    public boolean fetchVideoServersSync(boolean forceRefresh) {
-        return catalogApi.fetchVideoServersSync(forceRefresh);
-    }
-
     public EpisodeResponse fetchEpisodeDataSync(int episodeId) {
         return catalogApi.fetchEpisodeDataSync(episodeId);
     }
