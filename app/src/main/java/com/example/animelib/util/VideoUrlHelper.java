@@ -303,15 +303,9 @@ public class VideoUrlHelper {
      */
     public static java.util.Map<String, String> getVideoHeaders(String referer) {
         java.util.Map<String, String> headers = new java.util.HashMap<>();
-        headers.put("Accept", "video/webm,video/ogg,video/*;q=0.9,application/ogg;q=0.7,audio/*;q=0.6,*/*;q=0.5");
-        headers.put("Accept-Language", "en-US,en;q=0.5");
-        headers.put("Connection", "keep-alive");
         if (referer != null) {
             headers.put("Referer", referer);
         }
-        headers.put("Sec-Fetch-Dest", "video");
-        headers.put("Sec-Fetch-Mode", "no-cors");
-        headers.put("Sec-Fetch-Site", "cross-site");
         headers.put("User-Agent", getRandomUserAgent());
         return headers;
     }

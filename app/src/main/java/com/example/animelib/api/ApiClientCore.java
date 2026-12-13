@@ -70,12 +70,7 @@ public class ApiClientCore {
         Map<String, String> h = new HashMap<>();
         h.put("Referer", "https://kodik.info/");
         h.put("Origin", "https://kodik.info");
-        h.put("User-Agent", "Mozilla/5.0 (Linux; Android 14; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36");
-        h.put("Accept", "*/*");
-        h.put("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
-        h.put("Sec-Fetch-Dest", "empty");
-        h.put("Sec-Fetch-Mode", "cors");
-        h.put("Sec-Fetch-Site", "cross-site");
+        h.put("User-Agent", USER_AGENT_MOBILE);
         KODIK_STREAM_HEADERS_IMMUTABLE = Collections.unmodifiableMap(h);
     }
 
@@ -414,38 +409,18 @@ public class ApiClientCore {
     }
 
     public Map<String, String> getVideoRequestHeaders() {
-        String token = getBearerToken();
-        String normalizedToken = token != null ? token.trim() : "";
         String siteUrl = resolveSiteUrl();
-        String cacheKey = normalizedToken + "|" + siteUrl;
         Map<String, String> snapshot = cachedVideoHeadersMap;
-        if (snapshot != null && cacheKey.equals(cachedVideoHeadersToken)) {
+        if (snapshot != null && siteUrl.equals(cachedVideoHeadersToken)) {
             return snapshot;
         }
 
         Map<String, String> headers = new HashMap<>();
-        if (!normalizedToken.isEmpty()) {
-            headers.put("Authorization", "Bearer " + stripBearerPrefix(normalizedToken));
-        }
-
         headers.put("Referer", siteUrl + "/");
-        headers.put("Origin", siteUrl);
-        headers.put("Site-Id", "5");
-        headers.put("Client-Time-Zone", "Europe/Moscow");
         headers.put("User-Agent", USER_AGENT_MOBILE);
-        headers.put("Accept", "*/*");
-        headers.put("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
-        headers.put("Accept-Encoding", "identity;q=1, *;q=0");
-        headers.put("Sec-Ch-Ua", SEC_CH_UA_MOBILE);
-        headers.put("Sec-Ch-Ua-Mobile", "?1");
-        headers.put("Sec-Ch-Ua-Platform", "\"Android\"");
-        headers.put("Sec-Fetch-Dest", "video");
-        headers.put("Sec-Fetch-Mode", "cors");
-        headers.put("Sec-Fetch-Site", "cross-site");
-        headers.put("Priority", "i");
 
         Map<String, String> unmodifiable = Collections.unmodifiableMap(headers);
-        cachedVideoHeadersToken = cacheKey;
+        cachedVideoHeadersToken = siteUrl;
         cachedVideoHeadersMap = unmodifiable;
         return unmodifiable;
     }
