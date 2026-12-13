@@ -22,6 +22,7 @@ import android.view.View;
 import android.widget.ImageView;
 
 import com.example.animelib.api.ApiClientCore;
+import com.example.animelib.api.ShikimoriApi;
 import com.example.animelib.data.DatabaseManager;
 
 import java.io.File;
@@ -576,12 +577,12 @@ public class ImageLoader {
         Set<String> candidates = new LinkedHashSet<>();
         String lower = urlStr != null ? urlStr.toLowerCase(Locale.ROOT) : "";
 
-        if (lower.contains("shikimori.one")) {
-            candidates.add("https://shikimori.one/");
+        if (lower.contains("shikimori.top")) {
+            candidates.add("https://shikimori.top/");
             candidates.add("https://shikimori.io/");
         } else if (lower.contains("shikimori.io")) {
             candidates.add("https://shikimori.io/");
-            candidates.add("https://shikimori.one/");
+            candidates.add("https://shikimori.top/");
         } else {
             String primary = isOtherRegion ? DEFAULT_REFERER_OTHER : DEFAULT_REFERER_CIS;
             String alternate = isOtherRegion ? DEFAULT_REFERER_CIS : DEFAULT_REFERER_OTHER;
@@ -596,6 +597,34 @@ public class ImageLoader {
             }
         }
         return new ArrayList<>(candidates);
+    }
+
+    static String resolveUserAgentForUrl(String urlStr) {
+        if (urlStr != null) {
+            String lower = urlStr.toLowerCase(Locale.ROOT);
+            if (lower.contains("shikimori.top") || lower.contains("shikimori.io")) {
+                return ShikimoriApi.SHIKIMORI_USER_AGENT;
+            }
+        }
+        return IMAGE_USER_AGENT;
+    }
+
+    static List<String> buildShikimoriTargetUrls(String primaryUrl) {
+        List<String> targetUrls = new ArrayList<>(2);
+        if (primaryUrl == null || primaryUrl.isEmpty()) {
+            return targetUrls;
+        }
+        String lower = primaryUrl.toLowerCase(Locale.ROOT);
+        int shikiHostIdx = lower.indexOf("://shikimori.");
+        if (shikiHostIdx >= 0) {
+            int pathStart = primaryUrl.indexOf('/', shikiHostIdx + "://shikimori.".length());
+            String path = pathStart >= 0 ? primaryUrl.substring(pathStart) : "/";
+            targetUrls.add(ShikimoriApi.SHIKIMORI_PRIMARY_ORIGIN + path);
+            targetUrls.add(ShikimoriApi.SHIKIMORI_FALLBACK_ORIGIN + path);
+            return targetUrls;
+        }
+        targetUrls.add(primaryUrl);
+        return targetUrls;
     }
 
     private static List<String> resolveCandidateReferers(Context context, String urlStr) {
@@ -711,11 +740,7 @@ public class ImageLoader {
         String primaryUrl = normalizeImageUrl(cleanSrc);
         if (primaryUrl == null) return null;
 
-        List<String> targetUrls = new ArrayList<>(2);
-        targetUrls.add(primaryUrl);
-        if (primaryUrl.contains("://shikimori.io/")) {
-            targetUrls.add(primaryUrl.replace("://shikimori.io/", "://shikimori.one/"));
-        }
+        List<String> targetUrls = buildShikimoriTargetUrls(primaryUrl);
 
         for (int u = 0; u < targetUrls.size(); u++) {
             if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
@@ -730,8 +755,14 @@ public class ImageLoader {
 
         if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
         // Final fallback via HttpURLConnection if OkHttp fails unexpectedly
-        String fallbackReferer = resolveDefaultReferer(context, primaryUrl);
-        return fetchViaHttpUrlConnection(primaryUrl, fallbackReferer, diskCacheFile, reqSizePx);
+        for (int u = 0; u < targetUrls.size(); u++) {
+            if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
+            String targetUrl = targetUrls.get(u);
+            String fallbackReferer = resolveDefaultReferer(context, targetUrl);
+            Bitmap downloaded = fetchViaHttpUrlConnection(targetUrl, fallbackReferer, diskCacheFile, reqSizePx);
+            if (downloaded != null) return downloaded;
+        }
+        return null;
     }
 
     private Bitmap fetchViaOkHttp(String urlStr, String referer, File diskCacheFile, int reqSizePx) {
@@ -739,7 +770,7 @@ public class ImageLoader {
             OkHttpClient client = ApiClientCore.getSharedHttpClient();
             Request.Builder reqBuilder = new Request.Builder()
                     .url(urlStr)
-                    .header("User-Agent", IMAGE_USER_AGENT)
+                    .header("User-Agent", resolveUserAgentForUrl(urlStr))
                     .header("Accept", IMAGE_ACCEPT_HEADER)
                     .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
                     .header("Sec-Fetch-Dest", "image")
@@ -772,7 +803,7 @@ public class ImageLoader {
             connection.setConnectTimeout(7000);
             connection.setReadTimeout(10000);
             connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("User-Agent", IMAGE_USER_AGENT);
+            connection.setRequestProperty("User-Agent", resolveUserAgentForUrl(urlStr));
             connection.setRequestProperty("Accept", IMAGE_ACCEPT_HEADER);
             connection.setRequestProperty("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
             if (referer != null && !referer.isEmpty()) {

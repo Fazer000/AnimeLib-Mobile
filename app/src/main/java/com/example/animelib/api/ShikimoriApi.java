@@ -4,6 +4,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.example.animelib.BuildConfig;
 import com.example.animelib.models.FranchiseResponse;
 
 import org.json.JSONObject;
@@ -20,9 +21,13 @@ import okhttp3.Response;
  */
 public class ShikimoriApi {
     private static final String TAG = "ShikimoriApi";
-    private static final String SHIKIMORI_BASE_URL = "https://shikimori.io/api/animes/";
-    private static final String SHIKIMORI_USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+    public static final String SHIKIMORI_PRIMARY_ORIGIN = "https://shikimori.top";
+    public static final String SHIKIMORI_FALLBACK_ORIGIN = "https://shikimori.io";
+    private static final String[] SHIKIMORI_ORIGINS = new String[]{
+            SHIKIMORI_PRIMARY_ORIGIN,
+            SHIKIMORI_FALLBACK_ORIGIN
+    };
+    public static final String SHIKIMORI_USER_AGENT = "AnimeLibMod/" + BuildConfig.VERSION_NAME;
 
     public static final String ERROR_NOT_FOUND = "Тайтл не найден в API Shikimori";
     public static final String ERROR_EMPTY_FRANCHISE = "В API Shikimori нет данных о хронологии этого тайтла";
@@ -44,13 +49,29 @@ public class ShikimoriApi {
         }
     }
 
-    private static Request buildShikimoriRequest(String url) {
+    static String[] buildAnimeEndpoints(long animeId, String suffix) {
+        String safeSuffix = suffix != null ? suffix : "";
+        String[] endpoints = new String[SHIKIMORI_ORIGINS.length];
+        for (int i = 0; i < SHIKIMORI_ORIGINS.length; i++) {
+            endpoints[i] = SHIKIMORI_ORIGINS[i] + "/api/animes/" + animeId + safeSuffix;
+        }
+        return endpoints;
+    }
+
+    private static String resolveRefererForUrl(String url) {
+        if (url != null && url.toLowerCase(java.util.Locale.ROOT).contains("shikimori.io")) {
+            return SHIKIMORI_FALLBACK_ORIGIN + "/";
+        }
+        return SHIKIMORI_PRIMARY_ORIGIN + "/";
+    }
+
+    static Request buildShikimoriRequest(String url) {
         return new Request.Builder()
                 .url(url)
                 .header("User-Agent", SHIKIMORI_USER_AGENT)
                 .header("Accept", "application/json, text/plain, */*")
                 .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
-                .header("Referer", "https://shikimori.io/")
+                .header("Referer", resolveRefererForUrl(url))
                 .get()
                 .build();
     }
@@ -69,9 +90,7 @@ public class ShikimoriApi {
 
         core.safeExecute(() -> {
             try {
-                String[] endpoints = new String[]{
-                        SHIKIMORI_BASE_URL + shikimoriId + "/franchise"
-                };
+                String[] endpoints = buildAnimeEndpoints(shikimoriId, "/franchise");
                 fetchFranchiseWithFallback(endpoints, 0, shikimoriId, callback);
             } catch (Exception e) {
                 Log.w(TAG, "Error in getFranchise: " + e.getMessage());
@@ -139,9 +158,7 @@ public class ShikimoriApi {
 
         core.safeExecute(() -> {
             try {
-                String[] endpoints = new String[]{
-                        SHIKIMORI_BASE_URL + animeId
-                };
+                String[] endpoints = buildAnimeEndpoints(animeId, "");
                 fetchShikimoriAnimeDetailsWithFallback(endpoints, 0, animeId, callback);
             } catch (Exception e) {
                 Log.w(TAG, "Error in fetchShikimoriAnimeDetails: " + e.getMessage());
@@ -218,53 +235,59 @@ public class ShikimoriApi {
         String franchiseSlug = null;
         String fallbackRussianTitle = null;
 
-        // 1. Запрашиваем /api/animes/{id} для получения официального slug-а "franchise"
-        try {
-            Request detailsReq = buildShikimoriRequest(SHIKIMORI_BASE_URL + shikimoriId);
-            try (Response resp = core.getShikimoriHttpClient().newCall(detailsReq).execute()) {
-                if (resp.isSuccessful() && resp.body() != null) {
-                    anyNetworkSuccess = true;
-                    String body = resp.body().string();
-                    JSONObject json = new JSONObject(body);
-                    if (!json.isNull("franchise")) {
-                        String rawSlug = json.optString("franchise", "").trim();
-                        if (!rawSlug.isEmpty() && !"null".equalsIgnoreCase(rawSlug)) {
-                            franchiseSlug = rawSlug;
+        // 1. Запрашиваем /api/animes/{id} для получения официального slug-а "franchise" (shikimori.top -> shikimori.io)
+        for (String detailsUrl : buildAnimeEndpoints(shikimoriId, "")) {
+            try {
+                Request detailsReq = buildShikimoriRequest(detailsUrl);
+                try (Response resp = core.getShikimoriHttpClient().newCall(detailsReq).execute()) {
+                    if (resp.isSuccessful() && resp.body() != null) {
+                        anyNetworkSuccess = true;
+                        String body = resp.body().string();
+                        JSONObject json = new JSONObject(body);
+                        if (!json.isNull("franchise")) {
+                            String rawSlug = json.optString("franchise", "").trim();
+                            if (!rawSlug.isEmpty() && !"null".equalsIgnoreCase(rawSlug)) {
+                                franchiseSlug = rawSlug;
+                            }
                         }
-                    }
-                    String rus = json.optString("russian", "").trim();
-                    String eng = json.optString("name", "").trim();
-                    if (!rus.isEmpty() && !"null".equalsIgnoreCase(rus)) {
-                        fallbackRussianTitle = rus;
-                    } else if (!eng.isEmpty() && !"null".equalsIgnoreCase(eng)) {
-                        fallbackRussianTitle = eng;
+                        String rus = json.optString("russian", "").trim();
+                        String eng = json.optString("name", "").trim();
+                        if (!rus.isEmpty() && !"null".equalsIgnoreCase(rus)) {
+                            fallbackRussianTitle = rus;
+                        } else if (!eng.isEmpty() && !"null".equalsIgnoreCase(eng)) {
+                            fallbackRussianTitle = eng;
+                        }
+                        break;
                     }
                 }
+            } catch (Exception e) {
+                Log.w(TAG, "fetchFranchiseMetadataSync details failed for " + detailsUrl + ": " + e.getMessage());
             }
-        } catch (Exception e) {
-            Log.w(TAG, "fetchFranchiseMetadataSync details failed for " + shikimoriId + ": " + e.getMessage());
         }
 
-        // 2. Получаем граф /api/animes/{id}/franchise (сначала из in-memory кэша)
+        // 2. Получаем граф /api/animes/{id}/franchise (сначала из in-memory кэша, затем shikimori.top -> shikimori.io)
         FranchiseResponse franchiseGraph = getCachedFranchise(shikimoriId);
         if (franchiseGraph != null && franchiseGraph.getNodes() != null && !franchiseGraph.getNodes().isEmpty()) {
             anyNetworkSuccess = true;
         } else {
-            try {
-                Request graphReq = buildShikimoriRequest(SHIKIMORI_BASE_URL + shikimoriId + "/franchise");
-                try (Response resp = core.getShikimoriHttpClient().newCall(graphReq).execute()) {
-                    if (resp.isSuccessful() && resp.body() != null) {
-                        anyNetworkSuccess = true;
-                        String body = resp.body().string();
-                        FranchiseResponse parsed = core.getGson().fromJson(body, FranchiseResponse.class);
-                        if (parsed != null && parsed.getNodes() != null && !parsed.getNodes().isEmpty()) {
-                            cacheFranchise(shikimoriId, parsed);
-                            franchiseGraph = parsed;
+            for (String graphUrl : buildAnimeEndpoints(shikimoriId, "/franchise")) {
+                try {
+                    Request graphReq = buildShikimoriRequest(graphUrl);
+                    try (Response resp = core.getShikimoriHttpClient().newCall(graphReq).execute()) {
+                        if (resp.isSuccessful() && resp.body() != null) {
+                            anyNetworkSuccess = true;
+                            String body = resp.body().string();
+                            FranchiseResponse parsed = core.getGson().fromJson(body, FranchiseResponse.class);
+                            if (parsed != null && parsed.getNodes() != null && !parsed.getNodes().isEmpty()) {
+                                cacheFranchise(shikimoriId, parsed);
+                                franchiseGraph = parsed;
+                                break;
+                            }
                         }
                     }
+                } catch (Exception e) {
+                    Log.w(TAG, "fetchFranchiseMetadataSync graph failed for " + graphUrl + ": " + e.getMessage());
                 }
-            } catch (Exception e) {
-                Log.w(TAG, "fetchFranchiseMetadataSync graph failed for " + shikimoriId + ": " + e.getMessage());
             }
         }
 
