@@ -1,16 +1,28 @@
 package com.example.animelib.controllers;
 
+import android.net.Uri;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.TransferListener;
 import androidx.media3.exoplayer.source.LoadEventInfo;
 import androidx.media3.exoplayer.source.MediaLoadData;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 
 import org.junit.Test;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -115,5 +127,63 @@ public class PlayerPlaybackControllerTest {
         );
         assertEquals(200L, subPolicy.getRetryDelayMsFor(firstErr));
         assertEquals(C.TIME_UNSET, subPolicy.getRetryDelayMsFor(secondErr));
+    }
+
+    @Test
+    public void shouldUseFastDnsForUrl_enabledForAnimelibAndDisabledForKodik() {
+        assertTrue(PlayerPlaybackController.shouldUseFastDnsForUrl("https://video1.cdnlibs.org/.%D0%B0s/test/1080.mp4"));
+        assertTrue(PlayerPlaybackController.shouldUseFastDnsForUrl("https://video2.cdnlibs.org/test/720.mp4"));
+        assertTrue(PlayerPlaybackController.shouldUseFastDnsForUrl("https://video1.imglib.info/test/480.mp4"));
+        assertFalse(PlayerPlaybackController.shouldUseFastDnsForUrl("https://cloud.kodik-storage.com/useruploads/test/720.mp4:hls:manifest.m3u8"));
+        assertFalse(PlayerPlaybackController.shouldUseFastDnsForUrl("https://aniqit.com/video/123/index.m3u8"));
+    }
+
+    @Test
+    public void supportsSubtitleExtraction_handlesSsaVttAndSrtWithoutLegacyDecoding() {
+        assertTrue(PlayerPlaybackController.supportsSubtitleExtraction(MimeTypes.TEXT_SSA));
+        assertTrue(PlayerPlaybackController.supportsSubtitleExtraction(MimeTypes.TEXT_VTT));
+        assertTrue(PlayerPlaybackController.supportsSubtitleExtraction(MimeTypes.APPLICATION_SUBRIP));
+        assertFalse(PlayerPlaybackController.supportsSubtitleExtraction(null));
+        assertFalse(PlayerPlaybackController.supportsSubtitleExtraction("application/octet-stream"));
+    }
+
+    @Test
+    public void faultTolerantSubtitleDataSource_convertsOpenAndReadFailuresToEmptyStream() throws IOException {
+        PlayerPlaybackController.FaultTolerantSubtitleDataSource ds =
+                new PlayerPlaybackController.FaultTolerantSubtitleDataSource(new FailingDataSource());
+        long length = ds.open(null);
+        assertEquals(0L, length);
+        assertEquals(C.RESULT_END_OF_INPUT, ds.read(new byte[16], 0, 16));
+        ds.close();
+    }
+
+    private static final class FailingDataSource implements DataSource {
+        @Override
+        public void addTransferListener(@NonNull TransferListener transferListener) {}
+
+        @Override
+        public long open(@NonNull DataSpec dataSpec) throws IOException {
+            throw new IOException("HTTP 404");
+        }
+
+        @Override
+        public int read(@NonNull byte[] buffer, int offset, int length) throws IOException {
+            throw new IOException("read failed");
+        }
+
+        @Nullable
+        @Override
+        public Uri getUri() {
+            return null;
+        }
+
+        @NonNull
+        @Override
+        public Map<String, List<String>> getResponseHeaders() {
+            return Collections.emptyMap();
+        }
+
+        @Override
+        public void close() {}
     }
 }

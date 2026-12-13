@@ -2,6 +2,7 @@ package com.example.animelib.controllers;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -11,8 +12,10 @@ import android.view.View;
 import android.view.ViewParent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
@@ -21,9 +24,11 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.TransferListener;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -40,6 +45,11 @@ import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.Extractor;
+import androidx.media3.extractor.ExtractorsFactory;
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory;
+import androidx.media3.extractor.text.SubtitleExtractor;
+import androidx.media3.extractor.text.SubtitleParser;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
@@ -57,6 +67,7 @@ import com.example.animelib.util.Surround51AudioProcessor;
 import com.example.animelib.util.VpnNetworkHelper;
 import com.google.android.material.button.MaterialButton;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -82,6 +93,7 @@ public class PlayerPlaybackController {
     private static final String STREAM_USER_AGENT = ApiClientCore.USER_AGENT_MOBILE;
 
     private static final ConnectionPool SHARED_STREAM_POOL = new ConnectionPool(12, 3, TimeUnit.MINUTES);
+    private static final SubtitleParser.Factory SUBTITLE_PARSER_FACTORY = new DefaultSubtitleParserFactory();
 
     public interface PlaybackCallback {
         Context getPlayerContext();
@@ -121,6 +133,8 @@ public class PlayerPlaybackController {
     private ValueAnimator audioFadeAnimator = null;
     private OkHttpClient streamingOkHttpClient;
     private OkHttpClient directNonVpnStreamingClient;
+    private OkHttpClient animelibStreamingOkHttpClient;
+    private OkHttpClient animelibDirectNonVpnStreamingClient;
     private ExoPlayer player;
     private int currentResizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT;
     private float lastValidAspectRatio = 16f / 9f;
@@ -393,16 +407,41 @@ public class PlayerPlaybackController {
         return directNonVpnStreamingClient;
     }
 
+    private synchronized OkHttpClient getOrCreateAnimelibStreamingOkHttpClient() {
+        if (animelibStreamingOkHttpClient == null) {
+            animelibStreamingOkHttpClient = getOrCreateStreamingOkHttpClient().newBuilder()
+                    .dns(FastDns.INSTANCE)
+                    .build();
+        }
+        return animelibStreamingOkHttpClient;
+    }
+
+    private synchronized OkHttpClient getOrCreateAnimelibDirectNonVpnStreamingClient() {
+        if (animelibDirectNonVpnStreamingClient == null) {
+            animelibDirectNonVpnStreamingClient = getOrCreateStreamingOkHttpClient().newBuilder()
+                    .socketFactory(VpnNetworkHelper.createPhysicalNetworkSocketFactory())
+                    .dns(VpnNetworkHelper.createPhysicalNetworkDns(FastDns.INSTANCE))
+                    .build();
+        }
+        return animelibDirectNonVpnStreamingClient;
+    }
+
+    static boolean shouldUseFastDnsForUrl(String targetUrl) {
+        return !ApiService.isKodikStreamUrl(targetUrl);
+    }
+
     public OkHttpClient getStreamingOkHttpClientForUrl(String targetUrl) {
-        boolean isKodik = ApiService.isKodikStreamUrl(targetUrl);
-        if (isKodik && KodikLinksExtractor.didLastExtractionUseDirectNetwork()) {
-            return getOrCreateDirectNonVpnStreamingClient();
+        if (!shouldUseFastDnsForUrl(targetUrl)) {
+            if (KodikLinksExtractor.didLastExtractionUseDirectNetwork()) {
+                return getOrCreateDirectNonVpnStreamingClient();
+            }
+            return getOrCreateStreamingOkHttpClient();
         }
-        if (!isKodik && AnimelibCdnManager.isAnimelibCdnUrl(targetUrl)
+        if (AnimelibCdnManager.isAnimelibCdnUrl(targetUrl)
                 && AnimelibCdnManager.shouldUseDirectNetworkForAnimelib(context)) {
-            return getOrCreateDirectNonVpnStreamingClient();
+            return getOrCreateAnimelibDirectNonVpnStreamingClient();
         }
-        return getOrCreateStreamingOkHttpClient();
+        return getOrCreateAnimelibStreamingOkHttpClient();
     }
 
     public HttpDataSource.Factory buildStreamHttpDataSourceFactory(String targetUrl) {
@@ -539,15 +578,133 @@ public class PlayerPlaybackController {
 
         List<MediaSource> merged = new ArrayList<>(1 + subtitleConfigs.size());
         merged.add(videoSource);
-        SingleSampleMediaSource.Factory subFactory = new SingleSampleMediaSource.Factory(baseDsFactory)
-                .setTreatLoadErrorsAsEndOfStream(true)
-                .setLoadErrorHandlingPolicy(subtitleErrorPolicy);
         for (MediaItem.SubtitleConfiguration subConfig : subtitleConfigs) {
             if (subConfig != null) {
-                merged.add(subFactory.createMediaSource(subConfig, C.TIME_UNSET));
+                merged.add(buildExternalSubtitleMediaSource(baseDsFactory, subConfig, subtitleErrorPolicy));
             }
         }
         return new MergingMediaSource(merged.toArray(new MediaSource[0]));
+    }
+
+    static boolean supportsSubtitleExtraction(@Nullable String mimeType) {
+        if (mimeType == null || mimeType.isEmpty()) {
+            return false;
+        }
+        Format format = new Format.Builder()
+                .setSampleMimeType(mimeType)
+                .build();
+        return SUBTITLE_PARSER_FACTORY.supportsFormat(format);
+    }
+
+    static MediaSource buildExternalSubtitleMediaSource(
+            @NonNull DataSource.Factory baseDsFactory,
+            @NonNull MediaItem.SubtitleConfiguration subConfig,
+            @NonNull LoadErrorHandlingPolicy subtitleErrorPolicy
+    ) {
+        Format format = new Format.Builder()
+                .setSampleMimeType(subConfig.mimeType)
+                .setLanguage(subConfig.language)
+                .setSelectionFlags(subConfig.selectionFlags)
+                .setRoleFlags(subConfig.roleFlags)
+                .setLabel(subConfig.label)
+                .setId(subConfig.id)
+                .build();
+        if (SUBTITLE_PARSER_FACTORY.supportsFormat(format)) {
+            DataSource.Factory safeSubtitleDsFactory =
+                    () -> new FaultTolerantSubtitleDataSource(baseDsFactory.createDataSource());
+            ExtractorsFactory subtitleExtractorsFactory = () -> new Extractor[] {
+                    new SubtitleExtractor(SUBTITLE_PARSER_FACTORY.create(format), format)
+            };
+            return new ProgressiveMediaSource.Factory(safeSubtitleDsFactory, subtitleExtractorsFactory)
+                    .setLoadErrorHandlingPolicy(subtitleErrorPolicy)
+                    .createMediaSource(MediaItem.fromUri(subConfig.uri));
+        }
+        return new SingleSampleMediaSource.Factory(baseDsFactory)
+                .setTreatLoadErrorsAsEndOfStream(true)
+                .setLoadErrorHandlingPolicy(subtitleErrorPolicy)
+                .createMediaSource(subConfig, C.TIME_UNSET);
+    }
+
+    static final class FaultTolerantSubtitleDataSource implements DataSource {
+        private final DataSource upstream;
+        private boolean failed = false;
+        private boolean upstreamOpened = false;
+        @Nullable
+        private Uri lastUri = null;
+
+        FaultTolerantSubtitleDataSource(@NonNull DataSource upstream) {
+            this.upstream = upstream;
+        }
+
+        @Override
+        public void addTransferListener(@NonNull TransferListener transferListener) {
+            upstream.addTransferListener(transferListener);
+        }
+
+        @Override
+        public long open(@NonNull DataSpec dataSpec) {
+            failed = false;
+            upstreamOpened = false;
+            lastUri = dataSpec != null ? dataSpec.uri : null;
+            try {
+                long length = upstream.open(dataSpec);
+                upstreamOpened = true;
+                return length;
+            } catch (IOException | RuntimeException e) {
+                failed = true;
+                try {
+                    upstream.close();
+                } catch (IOException | RuntimeException ignored) {}
+                try {
+                    Log.w(TAG, "External subtitle load failed, continuing without track: " + lastUri, e);
+                } catch (RuntimeException ignored) {}
+                return 0L;
+            }
+        }
+
+        @Override
+        public int read(@NonNull byte[] buffer, int offset, int length) {
+            if (failed) {
+                return C.RESULT_END_OF_INPUT;
+            }
+            try {
+                return upstream.read(buffer, offset, length);
+            } catch (IOException | RuntimeException e) {
+                failed = true;
+                try {
+                    Log.w(TAG, "External subtitle read failed, ending track gracefully: " + lastUri, e);
+                } catch (RuntimeException ignored) {}
+                return C.RESULT_END_OF_INPUT;
+            }
+        }
+
+        @Nullable
+        @Override
+        public Uri getUri() {
+            if (failed) {
+                return lastUri;
+            }
+            Uri uri = upstream.getUri();
+            return uri != null ? uri : lastUri;
+        }
+
+        @NonNull
+        @Override
+        public Map<String, List<String>> getResponseHeaders() {
+            return failed ? Collections.emptyMap() : upstream.getResponseHeaders();
+        }
+
+        @Override
+        public void close() throws IOException {
+            boolean shouldClose = upstreamOpened;
+            upstreamOpened = false;
+            failed = false;
+            if (shouldClose) {
+                try {
+                    upstream.close();
+                } catch (IOException | RuntimeException ignored) {}
+            }
+        }
     }
 
     public ExoPlayer initializePlayer(String videoUrl, MediaItem mediaItem, int resizeMode, boolean playWhenReady) {

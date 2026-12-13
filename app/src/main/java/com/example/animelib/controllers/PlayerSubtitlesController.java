@@ -824,11 +824,13 @@ public class PlayerSubtitlesController {
                 for (int i = 0; i < group.length; i++) {
                     Format format = group.getTrackFormat(i);
                     String mime = format.sampleMimeType;
-                    if ("ass".equalsIgnoreCase(subtitleFormat) && MimeTypes.TEXT_SSA.equals(mime)) {
+                    String codecs = format.codecs;
+                    if ("ass".equalsIgnoreCase(subtitleFormat)
+                            && (MimeTypes.TEXT_SSA.equals(mime) || MimeTypes.TEXT_SSA.equals(codecs))) {
                         preferredTextGroup = group;
                         break;
                     } else if (("vtt".equalsIgnoreCase(subtitleFormat) || "webvtt".equalsIgnoreCase(subtitleFormat))
-                            && MimeTypes.TEXT_VTT.equals(mime)) {
+                            && (MimeTypes.TEXT_VTT.equals(mime) || MimeTypes.TEXT_VTT.equals(codecs))) {
                         preferredTextGroup = group;
                         break;
                     }
