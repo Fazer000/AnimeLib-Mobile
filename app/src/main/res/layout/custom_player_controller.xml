@@ -553,8 +553,8 @@
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:layout_marginBottom="8dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
+            android:clipChildren="true"
+            android:clipToPadding="true"
             android:visibility="gone">
 
             <com.example.animelib.ui.views.RightFadingRecyclerView
