@@ -53,6 +53,7 @@ public final class FastDns implements Dns {
     }
 
     private final SystemResolver systemResolver;
+    private final SystemResolver dohResolver;
     private final boolean enableDohFallback;
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
     private final Map<String, Long> negativeCache = new ConcurrentHashMap<>();
@@ -60,12 +61,20 @@ public final class FastDns implements Dns {
 
     private FastDns() {
         this.systemResolver = Dns.SYSTEM::lookup;
+        this.dohResolver = FastDns::resolveViaDohFallback;
         this.enableDohFallback = true;
     }
 
     FastDns(SystemResolver systemResolver) {
         this.systemResolver = systemResolver;
+        this.dohResolver = null;
         this.enableDohFallback = false;
+    }
+
+    FastDns(SystemResolver systemResolver, SystemResolver dohResolver) {
+        this.systemResolver = systemResolver;
+        this.dohResolver = dohResolver;
+        this.enableDohFallback = dohResolver != null;
     }
 
     public void attachContext(android.content.Context context) {
@@ -97,6 +106,35 @@ public final class FastDns implements Dns {
         }
     }
 
+    static boolean isLocalHostname(String hostname) {
+        if (hostname == null) return false;
+        String lower = hostname.toLowerCase(java.util.Locale.ROOT);
+        return "localhost".equals(lower)
+                || lower.endsWith(".localhost")
+                || lower.endsWith(".local")
+                || "127.0.0.1".equals(lower)
+                || "::1".equals(lower);
+    }
+
+    static List<InetAddress> filterUsableAddresses(String hostname, List<InetAddress> addresses) {
+        if (addresses == null || addresses.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (isLocalHostname(hostname)) {
+            return addresses;
+        }
+        List<InetAddress> usable = new ArrayList<>(addresses.size());
+        for (InetAddress addr : addresses) {
+            if (addr == null) continue;
+            // Отбрасываем DNS-заглушки провайдеров (0.0.0.0, 127.0.0.1, ::, ::1) для публичных доменов
+            if (addr.isAnyLocalAddress() || addr.isLoopbackAddress()) {
+                continue;
+            }
+            usable.add(addr);
+        }
+        return usable;
+    }
+
     @Override
     public List<InetAddress> lookup(String hostname) throws UnknownHostException {
         if (hostname == null || hostname.isEmpty()) {
@@ -117,13 +155,17 @@ public final class FastDns implements Dns {
         UnknownHostException primaryError = null;
         List<InetAddress> resolved = null;
         try {
-            resolved = systemResolver.resolve(hostname);
+            resolved = filterUsableAddresses(hostname, systemResolver.resolve(hostname));
         } catch (UnknownHostException e) {
             primaryError = e;
         }
 
-        if ((resolved == null || resolved.isEmpty()) && enableDohFallback && isNetworkConnected()) {
-            resolved = resolveViaDohFallback(hostname);
+        if ((resolved == null || resolved.isEmpty()) && enableDohFallback && dohResolver != null && isNetworkConnected()) {
+            try {
+                resolved = filterUsableAddresses(hostname, dohResolver.resolve(hostname));
+            } catch (UnknownHostException ignored) {
+                resolved = Collections.emptyList();
+            }
         }
 
         if (resolved == null || resolved.isEmpty()) {
@@ -151,7 +193,9 @@ public final class FastDns implements Dns {
     private static List<InetAddress> resolveViaDohFallback(String hostname) {
         String[] dohEndpoints = {
                 "https://1.1.1.1/dns-query?name=",
-                "https://8.8.8.8/resolve?name="
+                "https://8.8.8.8/resolve?name=",
+                "https://dns.google/resolve?name=",
+                "https://cloudflare-dns.com/dns-query?name="
         };
         for (String endpointPrefix : dohEndpoints) {
             HttpURLConnection conn = null;
@@ -210,6 +254,12 @@ public final class FastDns implements Dns {
             }
         }
         return list;
+    }
+
+    public void invalidate(String hostname) {
+        if (hostname == null || hostname.isEmpty()) return;
+        cache.remove(hostname);
+        negativeCache.remove(hostname);
     }
 
     public void clearCache() {

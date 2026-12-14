@@ -35,11 +35,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import java.util.concurrent.ConcurrentHashMap;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.ConnectionPool;
+import okhttp3.Cookie;
+import okhttp3.CookieJar;
+import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
@@ -61,9 +66,51 @@ public class ApiClientCore {
             "\"Not)A;Brand\";v=\"8\", \"Chromium\";v=\"138\", \"Android WebView\";v=\"138\"";
 
     private static final ConnectionPool SHARED_API_POOL = new ConnectionPool(10, 3, TimeUnit.MINUTES);
+    private static final ConnectionPool SHARED_SHIKIMORI_POOL = new ConnectionPool(6, 2, TimeUnit.MINUTES);
     private static final Pattern MEDIA_SLUG_PATTERN = Pattern.compile("/anime/([^/\\?#]+)");
-    private static final Pattern SHIKIMORI_ANIME_ID_PATTERN = Pattern.compile("/animes/[zZ]?(\\d+)");
+    private static final Pattern SHIKIMORI_ANIME_ID_PATTERN = Pattern.compile("/animes/[a-zA-Z]*(\\d+)");
     private static final Pattern DIGITS_PATTERN = Pattern.compile("(\\d+)");
+
+    private static final CookieJar SHIKIMORI_COOKIE_JAR = new CookieJar() {
+        private final Map<String, Map<String, Cookie>> store = new ConcurrentHashMap<>();
+
+        @Override
+        public void saveFromResponse(@NonNull HttpUrl url, @NonNull List<Cookie> cookies) {
+            if (cookies.isEmpty()) return;
+            String hostKey = url.host().toLowerCase(Locale.ROOT);
+            Map<String, Cookie> hostCookies = store.computeIfAbsent(hostKey, k -> new ConcurrentHashMap<>());
+            long now = System.currentTimeMillis();
+            for (Cookie cookie : cookies) {
+                if (cookie == null) continue;
+                if (cookie.expiresAt() < now) {
+                    hostCookies.remove(cookie.name());
+                } else {
+                    hostCookies.put(cookie.name(), cookie);
+                }
+            }
+        }
+
+        @NonNull
+        @Override
+        public List<Cookie> loadForRequest(@NonNull HttpUrl url) {
+            String hostKey = url.host().toLowerCase(Locale.ROOT);
+            Map<String, Cookie> hostCookies = store.get(hostKey);
+            if (hostCookies == null || hostCookies.isEmpty()) {
+                return Collections.emptyList();
+            }
+            long now = System.currentTimeMillis();
+            List<Cookie> valid = new ArrayList<>();
+            for (Map.Entry<String, Cookie> entry : hostCookies.entrySet()) {
+                Cookie cookie = entry.getValue();
+                if (cookie == null || cookie.expiresAt() < now) {
+                    hostCookies.remove(entry.getKey());
+                } else if (cookie.matches(url)) {
+                    valid.add(cookie);
+                }
+            }
+            return valid;
+        }
+    };
 
     private static final Map<String, String> KODIK_STREAM_HEADERS_IMMUTABLE;
     static {
@@ -76,6 +123,7 @@ public class ApiClientCore {
 
     private static volatile OkHttpClient sharedHttpClient;
     private static volatile OkHttpClient sharedShikimoriClient;
+    private static volatile OkHttpClient sharedShikimoriHttp1Client;
     private static volatile Gson sharedGson;
     private static volatile ExecutorService sharedKodikExecutor;
     private static volatile ExecutorService sharedApiExecutor;
@@ -148,23 +196,55 @@ public class ApiClientCore {
         return sharedHttpClient;
     }
 
+    public static OkHttpClient getSharedShikimoriClient() {
+        return getOrCreateShikimoriClient();
+    }
+
+    public static OkHttpClient getSharedShikimoriHttp1Client() {
+        return getOrCreateShikimoriHttp1Client();
+    }
+
     private static OkHttpClient getOrCreateShikimoriClient() {
         if (sharedShikimoriClient == null) {
             synchronized (ApiClientCore.class) {
                 if (sharedShikimoriClient == null) {
                     sharedShikimoriClient = new OkHttpClient.Builder()
-                            .connectionPool(SHARED_API_POOL)
+                            .connectionPool(SHARED_SHIKIMORI_POOL)
                             .dns(FastDns.INSTANCE)
-                            .connectTimeout(15, TimeUnit.SECONDS)
-                            .readTimeout(20, TimeUnit.SECONDS)
-                            .followRedirects(true)
-                            .followSslRedirects(true)
+                            .cookieJar(SHIKIMORI_COOKIE_JAR)
+                            .connectTimeout(8, TimeUnit.SECONDS)
+                            .readTimeout(10, TimeUnit.SECONDS)
+                            .callTimeout(15, TimeUnit.SECONDS)
+                            .followRedirects(false)
+                            .followSslRedirects(false)
                             .retryOnConnectionFailure(true)
                             .build();
                 }
             }
         }
         return sharedShikimoriClient;
+    }
+
+    private static OkHttpClient getOrCreateShikimoriHttp1Client() {
+        if (sharedShikimoriHttp1Client == null) {
+            synchronized (ApiClientCore.class) {
+                if (sharedShikimoriHttp1Client == null) {
+                    sharedShikimoriHttp1Client = new OkHttpClient.Builder()
+                            .connectionPool(SHARED_SHIKIMORI_POOL)
+                            .dns(FastDns.INSTANCE)
+                            .cookieJar(SHIKIMORI_COOKIE_JAR)
+                            .protocols(Collections.singletonList(Protocol.HTTP_1_1))
+                            .connectTimeout(8, TimeUnit.SECONDS)
+                            .readTimeout(10, TimeUnit.SECONDS)
+                            .callTimeout(15, TimeUnit.SECONDS)
+                            .followRedirects(false)
+                            .followSslRedirects(false)
+                            .retryOnConnectionFailure(true)
+                            .build();
+                }
+            }
+        }
+        return sharedShikimoriHttp1Client;
     }
 
     private static Gson getOrCreateGson() {
@@ -218,6 +298,10 @@ public class ApiClientCore {
 
     public OkHttpClient getShikimoriHttpClient() {
         return shikimoriHttpClient;
+    }
+
+    public OkHttpClient getShikimoriHttp1Client() {
+        return getOrCreateShikimoriHttp1Client();
     }
 
     public Gson getGson() {

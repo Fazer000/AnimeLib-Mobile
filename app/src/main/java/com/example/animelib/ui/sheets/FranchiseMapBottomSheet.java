@@ -297,9 +297,12 @@ public class FranchiseMapBottomSheet extends FlexibleBottomSheetDialog {
                                 true
                         );
                     } else {
+                        String subtitle = (error != null && !error.trim().isEmpty())
+                                ? error.trim()
+                                : "Проверьте соединение с интернетом";
                         showError(
                                 "Не удалось загрузить карту франшизы",
-                                "Проверьте соединение с интернетом",
+                                subtitle,
                                 true
                         );
                     }

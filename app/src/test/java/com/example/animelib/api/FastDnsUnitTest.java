@@ -45,4 +45,25 @@ public class FastDnsUnitTest {
         assertEquals("185.22.153.10", parsed.get(0).getHostAddress());
         assertEquals("185.22.153.11", parsed.get(1).getHostAddress());
     }
+
+    @Test
+    public void testDiscardsStubLoopbackAddressesAndFallsBackToDoh() throws Exception {
+        InetAddress stubLoopback = InetAddress.getByName("127.0.0.1");
+        InetAddress stubAny = InetAddress.getByName("0.0.0.0");
+        InetAddress realIp = InetAddress.getByName("104.21.10.20");
+        AtomicInteger dohCalls = new AtomicInteger(0);
+
+        FastDns dns = new FastDns(
+                host -> Arrays.asList(stubLoopback, stubAny),
+                host -> {
+                    dohCalls.incrementAndGet();
+                    return Arrays.asList(realIp);
+                }
+        );
+
+        List<InetAddress> resolved = dns.lookup("sakura.shikimori.site");
+        assertEquals(1, resolved.size());
+        assertEquals(realIp, resolved.get(0));
+        assertEquals(1, dohCalls.get());
+    }
 }

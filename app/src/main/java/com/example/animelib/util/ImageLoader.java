@@ -602,6 +602,13 @@ public class ImageLoader {
         return IMAGE_USER_AGENT;
     }
 
+    static List<String> buildCandidateUserAgents(String urlStr) {
+        if (ShikimoriApi.isShikimoriUrl(urlStr)) {
+            return Arrays.asList(ShikimoriApi.SHIKIMORI_USER_AGENT, IMAGE_USER_AGENT);
+        }
+        return Arrays.asList(IMAGE_USER_AGENT);
+    }
+
     static List<String> buildShikimoriTargetUrls(String primaryUrl) {
         List<String> targetUrls = new ArrayList<>(ShikimoriApi.SHIKIMORI_ORIGINS.length);
         if (primaryUrl == null || primaryUrl.isEmpty()) {
@@ -744,10 +751,15 @@ public class ImageLoader {
             if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
             String targetUrl = targetUrls.get(u);
             List<String> referers = resolveCandidateReferers(context, targetUrl);
-            for (int r = 0; r < referers.size(); r++) {
-                if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
-                Bitmap downloaded = fetchViaOkHttp(targetUrl, referers.get(r), diskCacheFile, reqSizePx);
-                if (downloaded != null) return downloaded;
+            List<String> userAgents = buildCandidateUserAgents(targetUrl);
+            for (int uaIdx = 0; uaIdx < userAgents.size(); uaIdx++) {
+                String ua = userAgents.get(uaIdx);
+                boolean useHttp1Fallback = uaIdx > 0 && ShikimoriApi.isShikimoriUrl(targetUrl);
+                for (int r = 0; r < referers.size(); r++) {
+                    if (!hasLiveWaiter(inFlightMap, requestKey)) return null;
+                    Bitmap downloaded = fetchViaOkHttp(targetUrl, referers.get(r), ua, useHttp1Fallback, diskCacheFile, reqSizePx);
+                    if (downloaded != null) return downloaded;
+                }
             }
         }
 
@@ -763,30 +775,52 @@ public class ImageLoader {
         return null;
     }
 
-    private Bitmap fetchViaOkHttp(String urlStr, String referer, File diskCacheFile, int reqSizePx) {
+    private Bitmap fetchViaOkHttp(String urlStr, String referer, String userAgent, boolean useShikimoriHttp1,
+                                  File diskCacheFile, int reqSizePx) {
         try {
-            OkHttpClient client = ApiClientCore.getSharedHttpClient();
-            Request.Builder reqBuilder = new Request.Builder()
-                    .url(urlStr)
-                    .header("User-Agent", resolveUserAgentForUrl(urlStr))
-                    .header("Accept", IMAGE_ACCEPT_HEADER)
-                    .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
-                    .header("Sec-Fetch-Dest", "image")
-                    .header("Sec-Fetch-Mode", "no-cors")
-                    .header("Sec-Fetch-Site", "cross-site");
+            boolean isShikimori = ShikimoriApi.isShikimoriUrl(urlStr);
+            OkHttpClient client = isShikimori
+                    ? (useShikimoriHttp1 ? ApiClientCore.getSharedShikimoriHttp1Client() : ApiClientCore.getSharedShikimoriClient())
+                    : ApiClientCore.getSharedHttpClient();
+            boolean isBrowserUa = IMAGE_USER_AGENT.equals(userAgent);
+            String currentUrl = urlStr;
 
-            if (referer != null && !referer.isEmpty()) {
-                reqBuilder.header("Referer", referer);
-            }
+            for (int redirectCount = 0; redirectCount <= 5; redirectCount++) {
+                Request.Builder reqBuilder = new Request.Builder()
+                        .url(currentUrl)
+                        .header("User-Agent", userAgent)
+                        .header("Accept", IMAGE_ACCEPT_HEADER)
+                        .header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
 
-            try (Response response = client.newCall(reqBuilder.build()).execute()) {
-                if (!response.isSuccessful() || response.body() == null) {
-                    return null;
+                if (isBrowserUa) {
+                    reqBuilder.header("Sec-Fetch-Dest", "image")
+                            .header("Sec-Fetch-Mode", "no-cors")
+                            .header("Sec-Fetch-Site", "cross-site");
                 }
-                try (InputStream input = response.body().byteStream()) {
-                    return decodeFromStreamWithDiskCache(input, diskCacheFile, reqSizePx);
+
+                if (referer != null && !referer.isEmpty()) {
+                    reqBuilder.header("Referer", referer);
+                }
+
+                try (Response response = client.newCall(reqBuilder.build()).execute()) {
+                    int code = response.code();
+                    if (isShikimori && (code == 301 || code == 302 || code == 303 || code == 307 || code == 308)) {
+                        String nextUrl = ShikimoriApi.resolveSafeRedirectUrl(currentUrl, response.header("Location"));
+                        if (nextUrl == null) {
+                            return null;
+                        }
+                        currentUrl = nextUrl;
+                        continue;
+                    }
+                    if (!response.isSuccessful() || response.body() == null) {
+                        return null;
+                    }
+                    try (InputStream input = response.body().byteStream()) {
+                        return decodeFromStreamWithDiskCache(input, diskCacheFile, reqSizePx);
+                    }
                 }
             }
+            return null;
         } catch (Throwable ignored) {
             return null;
         }

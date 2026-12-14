@@ -156,5 +156,38 @@ public class ApiModularArchitectureUnitTest {
         okhttp3.Request tertiaryReq = ShikimoriApi.buildShikimoriRequest(franchiseEndpoints[2]);
         assertNull(tertiaryReq.header("Referer"));
         assertEquals(ShikimoriApi.SHIKIMORI_USER_AGENT, tertiaryReq.header("User-Agent"));
+
+        okhttp3.Request browserFallbackReq = ShikimoriApi.buildShikimoriRequest(
+                franchiseEndpoints[0],
+                ApiClientCore.USER_AGENT_MOBILE
+        );
+        assertNull(browserFallbackReq.header("Referer"));
+        assertEquals(ApiClientCore.USER_AGENT_MOBILE, browserFallbackReq.header("User-Agent"));
+    }
+
+    @Test
+    public void shikimoriApi_resolvesRedirectsSafelyWithoutLeakingToBlockedDomains() {
+        assertEquals(
+                "https://sakura.shikimori.site/api/animes/52991/franchise/",
+                ShikimoriApi.resolveSafeRedirectUrl(
+                        "https://sakura.shikimori.site/api/animes/52991/franchise",
+                        "https://shikimori.one/api/animes/52991/franchise/"
+                )
+        );
+        assertEquals(
+                "https://sakura.shikimori.site/api/animes/52991/franchise?foo=1",
+                ShikimoriApi.resolveSafeRedirectUrl(
+                        "https://sakura.shikimori.site/api/animes/52991/franchise",
+                        "/api/animes/52991/franchise?foo=1"
+                )
+        );
+        assertNull(
+                ShikimoriApi.resolveSafeRedirectUrl(
+                        "https://sakura.shikimori.site/api/animes/52991/franchise",
+                        "https://shikimori.io/api/animes/52991/franchise"
+                )
+        );
+        assertEquals(52991L, ApiService.extractShikimoriId("https://sakura.shikimori.site/animes/y52991-sousou-no-frieren"));
+        assertEquals(52991L, ApiService.extractShikimoriId("https://sakura.shikimori.site/animes/x52991-sousou-no-frieren"));
     }
 }

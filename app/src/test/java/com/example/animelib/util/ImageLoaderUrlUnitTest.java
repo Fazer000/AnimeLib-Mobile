@@ -152,5 +152,13 @@ public class ImageLoaderUrlUnitTest {
         assertEquals(expected, ImageLoader.resolveUserAgentForUrl("https://shikimori.io/system/animes/original/1.jpg"));
         assertEquals(expected, ImageLoader.resolveUserAgentForUrl("https://shikimori.rip/system/animes/original/1.jpg"));
         assertFalse(expected.equals(ImageLoader.resolveUserAgentForUrl("https://cover.imglib.info/uploads/cover/1.jpg")));
+        assertEquals(
+                Arrays.asList(expected, ImageLoader.IMAGE_USER_AGENT),
+                ImageLoader.buildCandidateUserAgents("https://sakura.shikimori.site/system/animes/original/1.jpg")
+        );
+        assertEquals(
+                Arrays.asList(ImageLoader.IMAGE_USER_AGENT),
+                ImageLoader.buildCandidateUserAgents("https://cover.imglib.info/uploads/cover/1.jpg")
+        );
     }
 }
