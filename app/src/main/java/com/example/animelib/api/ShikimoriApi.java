@@ -22,9 +22,9 @@ import okhttp3.Response;
 public class ShikimoriApi {
     private static final String TAG = "ShikimoriApi";
     private static final int MAX_SAFE_REDIRECTS = 5;
-    public static final String SHIKIMORI_PRIMARY_ORIGIN = "https://sakura.shikimori.site";
-    public static final String SHIKIMORI_SECONDARY_ORIGIN = "https://shikimori.io";
-    public static final String SHIKIMORI_TERTIARY_ORIGIN = "https://shikimori.rip";
+    public static final String SHIKIMORI_PRIMARY_ORIGIN = "https://shikimori.co";
+    public static final String SHIKIMORI_SECONDARY_ORIGIN = "sakura.shikimori.site";
+    public static final String SHIKIMORI_TERTIARY_ORIGIN = "https://shikimori.io";
     public static final String[] SHIKIMORI_ORIGINS = new String[]{
             SHIKIMORI_PRIMARY_ORIGIN,
             SHIKIMORI_SECONDARY_ORIGIN,
@@ -66,6 +66,7 @@ public class ShikimoriApi {
         return host.equals("sakura.shikimori.site")
                 || host.equals("shikimori.io")
                 || host.equals("shikimori.rip")
+                || host.equals("shikimori.co")
                 || host.equals("shiki.one")
                 || host.startsWith("shikimori.")
                 || host.contains(".shikimori.");
