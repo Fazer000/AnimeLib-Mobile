@@ -36,6 +36,8 @@ import com.example.animelib.MainActivity;
 import com.example.animelib.R;
 import com.example.animelib.DownloadsActivity;
 import com.example.animelib.controllers.JSInjectionsHandler;
+import com.example.animelib.data.DatabaseManager;
+import com.example.animelib.ui.dialogs.WebViewSwitchUrlDialog;
 import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.CookieSyncManager;
 import com.example.animelib.util.CustomToast;
@@ -43,6 +45,7 @@ import com.example.animelib.util.LatestViewsManager;
 import com.example.animelib.util.ThemeUtils;
 import com.example.animelib.util.TvDeviceUtils;
 import com.example.animelib.util.TvFocusHelper;
+import com.example.animelib.util.WebViewAccessHelper;
 import com.example.animelib.util.WebViewHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
@@ -85,6 +88,8 @@ public class MainWebViewController {
         void onInitialPageLoadFailed(String failingUrl);
         boolean isInitialSplashActive();
         default void onWebUiVisibilityChanged() {}
+        default void onSelectUrlRequested() {}
+        default void onQuickSwitchUrlRequested(String targetBaseUrl, String targetLoadUrl, boolean targetIsOtherRegion) {}
     }
 
     private final AppCompatActivity activity;
@@ -100,6 +105,7 @@ public class MainWebViewController {
     private TextView tvErrorMessage;
     private MaterialButton btnRetryLoad;
     private View btnOpenDownloads;
+    private MaterialButton btnSelectUrl;
 
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -111,6 +117,14 @@ public class MainWebViewController {
     private boolean hasNotifiedInitialPageLoaded = false;
     private long visualStateRequestId = 1L;
     private boolean isDestroyed = false;
+
+    private long loadGeneration = 0L;
+    private long lastSwitchAlertGeneration = -1L;
+    private boolean isPageLoading = false;
+    private boolean hasCommittedVisibleForCurrentLoad = false;
+    private String activeLoadingUrl = null;
+    private Runnable slowLoadWatchdogRunnable;
+    private final WebViewSwitchUrlDialog switchUrlDialog;
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final Runnable hideSpinnerRunnable = this::hideDomainChangeSpinner;
@@ -142,6 +156,7 @@ public class MainWebViewController {
         this.jsInjectionsHandler = jsInjectionsHandler;
         this.callback = callback;
         this.isTvMode = TvDeviceUtils.isTv(activity);
+        this.switchUrlDialog = new WebViewSwitchUrlDialog(activity);
 
         initViews();
         setupWebView();
@@ -154,6 +169,7 @@ public class MainWebViewController {
         tvErrorMessage = activity.findViewById(R.id.tvErrorMessage);
         btnRetryLoad = activity.findViewById(R.id.btnRetryLoad);
         btnOpenDownloads = activity.findViewById(R.id.btnOpenDownloads);
+        btnSelectUrl = activity.findViewById(R.id.btnSelectUrl);
 
         if (btnRetryLoad != null) {
             btnRetryLoad.setOnClickListener(v -> reloadWebView());
@@ -166,15 +182,32 @@ public class MainWebViewController {
             });
         }
 
+        if (btnSelectUrl != null) {
+            btnSelectUrl.setOnClickListener(v -> {
+                cancelSlowLoadWatchdog();
+                if (callback != null) {
+                    callback.onSelectUrlRequested();
+                }
+            });
+        }
+
         if (isTvMode) {
             if (webErrorLayout != null) {
                 webErrorLayout.setFocusable(false);
             }
             TvFocusHelper.applyAccentButtonFocus(btnRetryLoad);
             TvFocusHelper.applyRectFocus(btnOpenDownloads);
+            TvFocusHelper.applyRectFocus(btnSelectUrl);
             if (btnRetryLoad != null && btnOpenDownloads != null) {
                 btnRetryLoad.setNextFocusRightId(R.id.btnOpenDownloads);
                 btnOpenDownloads.setNextFocusLeftId(R.id.btnRetryLoad);
+            }
+            if (btnRetryLoad != null && btnSelectUrl != null) {
+                btnRetryLoad.setNextFocusDownId(R.id.btnSelectUrl);
+                btnSelectUrl.setNextFocusUpId(R.id.btnRetryLoad);
+            }
+            if (btnOpenDownloads != null && btnSelectUrl != null) {
+                btnOpenDownloads.setNextFocusDownId(R.id.btnSelectUrl);
             }
         }
     }
@@ -277,6 +310,9 @@ public class MainWebViewController {
                         });
                     } else if (statusCode >= 500) {
                         showCustomErrorPage(url, "Ошибка сервера HTTP " + statusCode);
+                    } else if (statusCode == 403) {
+                        final long gen = loadGeneration;
+                        uiHandler.postDelayed(() -> inspectForDdosGuard(view, url, gen), 250L);
                     }
                 }
             }
@@ -306,6 +342,9 @@ public class MainWebViewController {
                 }
 
                 lastRequestedUrl = url;
+                if (!isPageLoading || activeLoadingUrl == null || !activeLoadingUrl.equals(url)) {
+                    startSlowLoadWatchdog(url, true);
+                }
                 if (isInitialSplashShowing()) {
                     hasNotifiedInitialPageLoaded = false;
                 }
@@ -366,6 +405,7 @@ public class MainWebViewController {
 
                 // Как только первые пиксели новой страницы отрисованы — сразу убираем блокирующий спиннер
                 // и активируем DOM-слушатели, не дожидаясь загрузки сторонних картинок/скриптов!
+                hasCommittedVisibleForCurrentLoad = true;
                 hideDomainChangeSpinner();
                 if (isFirstLoad) {
                     isFirstLoad = false;
@@ -377,6 +417,7 @@ public class MainWebViewController {
                     jsInjectionsHandler.reinjectDomListeners(view);
                 }
                 injectTvDesktopViewport(view);
+                inspectForDdosGuard(view, url, loadGeneration);
             }
 
             @Override
@@ -385,6 +426,8 @@ public class MainWebViewController {
                     return;
                 }
 
+                isPageLoading = false;
+                cancelSlowLoadWatchdog();
                 hideDomainChangeSpinner();
                 completeTopProgress();
                 isFirstLoad = false;
@@ -406,6 +449,7 @@ public class MainWebViewController {
                     swipeRefreshLayout.setRefreshing(false);
                 }
 
+                inspectForDdosGuard(view, url, loadGeneration);
                 notifyInitialPageLoadedWhenRendered(view, url);
             }
 
@@ -709,6 +753,11 @@ public class MainWebViewController {
             if (isDestroyed || activity.isFinishing() || activity.isDestroyed()) {
                 return;
             }
+            isPageLoading = false;
+            cancelSlowLoadWatchdog();
+            if (switchUrlDialog != null) {
+                switchUrlDialog.dismiss();
+            }
             hideDomainChangeSpinner();
             completeTopProgress();
 
@@ -753,6 +802,9 @@ public class MainWebViewController {
     }
 
     public void reloadWebView() {
+        if (switchUrlDialog != null) {
+            switchUrlDialog.dismiss();
+        }
         if (webErrorLayout != null) {
             webErrorLayout.setVisibility(View.GONE);
         }
@@ -767,6 +819,7 @@ public class MainWebViewController {
                 lastFailedUrl = null;
                 loadUrlInWebView(retryUrl);
             } else if (webView.getUrl() != null && !"about:blank".equals(webView.getUrl())) {
+                startSlowLoadWatchdog(webView.getUrl(), true);
                 webView.reload();
             } else if (lastRequestedUrl != null && !lastRequestedUrl.isEmpty()) {
                 loadUrlInWebView(lastRequestedUrl);
@@ -780,6 +833,19 @@ public class MainWebViewController {
         }
         String cleanUrl = url.trim();
         lastRequestedUrl = cleanUrl;
+        if (switchUrlDialog != null) {
+            switchUrlDialog.dismiss();
+        }
+        if (webErrorLayout != null && webErrorLayout.getVisibility() == View.VISIBLE) {
+            webErrorLayout.setVisibility(View.GONE);
+            if (webView.getVisibility() != View.VISIBLE && customView == null) {
+                webView.setVisibility(View.VISIBLE);
+            }
+            if (callback != null) {
+                callback.onWebUiVisibilityChanged();
+            }
+        }
+        startSlowLoadWatchdog(cleanUrl, true);
         String host = extractDomain(cleanUrl);
         if (host != null) {
             prewarmDnsAsync(host);
@@ -915,6 +981,174 @@ public class MainWebViewController {
         return webErrorLayout != null && webErrorLayout.getVisibility() == View.VISIBLE;
     }
 
+    public boolean isSwitchUrlDialogShowing() {
+        return switchUrlDialog != null && switchUrlDialog.isShowing();
+    }
+
+    private String getConfiguredSiteUrl() {
+        try {
+            return DatabaseManager.getInstance(activity).getCachedSiteUrlOrNull();
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void cancelSlowLoadWatchdog() {
+        if (slowLoadWatchdogRunnable != null) {
+            uiHandler.removeCallbacks(slowLoadWatchdogRunnable);
+            slowLoadWatchdogRunnable = null;
+        }
+    }
+
+    private void startSlowLoadWatchdog(String url, boolean incrementGeneration) {
+        cancelSlowLoadWatchdog();
+        if (incrementGeneration) {
+            loadGeneration++;
+        }
+        isPageLoading = true;
+        hasCommittedVisibleForCurrentLoad = false;
+        activeLoadingUrl = url;
+
+        if (!WebViewAccessHelper.isMonitoredSiteUrl(url, getConfiguredSiteUrl())) {
+            return;
+        }
+
+        final long gen = loadGeneration;
+        final String trackedUrl = url;
+        slowLoadWatchdogRunnable = () -> {
+            if (isDestroyed || activity.isFinishing() || activity.isDestroyed()
+                    || gen != loadGeneration || !isPageLoading
+                    || isErrorPageVisible() || !isNetworkAvailable()
+                    || lastSwitchAlertGeneration == gen
+                    || (switchUrlDialog != null && switchUrlDialog.isShowing())) {
+                return;
+            }
+            if (!hasCommittedVisibleForCurrentLoad || webView == null) {
+                Log.w(TAG, "Slow page load detected (" + WebViewAccessHelper.SLOW_LOAD_THRESHOLD_MS + "ms) for: " + trackedUrl);
+                triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.SLOW_LOAD, trackedUrl, null, gen);
+                return;
+            }
+            try {
+                webView.evaluateJavascript(WebViewAccessHelper.buildSlowLoadContentCheckJs(), value -> {
+                    if (isDestroyed || activity.isFinishing() || activity.isDestroyed()
+                            || gen != loadGeneration || isErrorPageVisible()
+                            || lastSwitchAlertGeneration == gen
+                            || (switchUrlDialog != null && switchUrlDialog.isShowing())) {
+                        return;
+                    }
+                    WebViewAccessHelper.DdosGuardInspectResult ddg = WebViewAccessHelper.parseDdosGuardInspectResult(value);
+                    if (ddg.isGeoblocked) {
+                        Log.w(TAG, "DDoS-Guard geoblock detected during slow-load check for: " + trackedUrl);
+                        triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.DDOS_GUARD_BLOCKED, trackedUrl, ddg.blockedOrigin, gen);
+                    } else if (WebViewAccessHelper.isSlowLoadStillStuck(value)) {
+                        Log.w(TAG, "Page still lacks content after slow-load timeout for: " + trackedUrl);
+                        triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.SLOW_LOAD, trackedUrl, null, gen);
+                    }
+                });
+            } catch (Exception e) {
+                triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.SLOW_LOAD, trackedUrl, null, gen);
+            }
+        };
+        uiHandler.postDelayed(slowLoadWatchdogRunnable, WebViewAccessHelper.SLOW_LOAD_THRESHOLD_MS);
+    }
+
+    private void inspectForDdosGuard(WebView view, String url, long expectedGeneration) {
+        if (isDestroyed || view == null || expectedGeneration != loadGeneration
+                || lastSwitchAlertGeneration == expectedGeneration
+                || isErrorPageVisible()
+                || (switchUrlDialog != null && switchUrlDialog.isShowing())) {
+            return;
+        }
+        String effectiveUrl = (url != null && !url.isEmpty()) ? url : lastRequestedUrl;
+        if (!WebViewAccessHelper.isMonitoredSiteUrl(effectiveUrl, getConfiguredSiteUrl())) {
+            return;
+        }
+        try {
+            view.evaluateJavascript(WebViewAccessHelper.buildDdosGuardInspectJs(), value -> {
+                if (isDestroyed || activity.isFinishing() || activity.isDestroyed()
+                        || expectedGeneration != loadGeneration
+                        || lastSwitchAlertGeneration == expectedGeneration
+                        || isErrorPageVisible()) {
+                    return;
+                }
+                WebViewAccessHelper.DdosGuardInspectResult result =
+                        WebViewAccessHelper.parseDdosGuardInspectResult(value);
+                if (result.isGeoblocked) {
+                    Log.w(TAG, "DDoS-Guard geoblock page detected for URL: " + effectiveUrl
+                            + " (origin=" + result.blockedOrigin + ")");
+                    triggerSwitchUrlAlert(
+                            WebViewAccessHelper.AlertReason.DDOS_GUARD_BLOCKED,
+                            effectiveUrl,
+                            result.blockedOrigin,
+                            expectedGeneration
+                    );
+                }
+            });
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to inspect WebView DOM for DDoS-Guard", e);
+        }
+    }
+
+    private void triggerSwitchUrlAlert(
+            WebViewAccessHelper.AlertReason reason,
+            String url,
+            String detectedOrigin,
+            long gen
+    ) {
+        activity.runOnUiThread(() -> {
+            if (isDestroyed || activity.isFinishing() || activity.isDestroyed()
+                    || lastSwitchAlertGeneration == gen
+                    || isErrorPageVisible()
+                    || (switchUrlDialog != null && switchUrlDialog.isShowing())) {
+                return;
+            }
+            lastSwitchAlertGeneration = gen;
+            cancelSlowLoadWatchdog();
+            hideDomainChangeSpinner();
+            if (isInitialSplashShowing() && callback != null) {
+                hasNotifiedInitialPageLoaded = true;
+                callback.onInitialPageLoadFailed(url);
+            }
+            if (switchUrlDialog == null) {
+                return;
+            }
+            switchUrlDialog.show(reason, url, detectedOrigin, new WebViewSwitchUrlDialog.Listener() {
+                @Override
+                public void onQuickSwitch(WebViewAccessHelper.SwitchSuggestion suggestion) {
+                    if (callback != null) {
+                        callback.onQuickSwitchUrlRequested(
+                                suggestion.targetBaseUrl,
+                                suggestion.targetLoadUrl,
+                                suggestion.targetIsOtherRegion
+                        );
+                    }
+                }
+
+                @Override
+                public void onOpenUrlSelector() {
+                    if (callback != null) {
+                        callback.onSelectUrlRequested();
+                    }
+                }
+
+                @Override
+                public void onRetryCurrent() {
+                    reloadWebView();
+                }
+
+                @Override
+                public void onDismissed() {
+                    if (callback != null) {
+                        callback.onWebUiVisibilityChanged();
+                    }
+                }
+            });
+            if (callback != null) {
+                callback.onWebUiVisibilityChanged();
+            }
+        });
+    }
+
     private void injectTvDesktopViewport(WebView view) {
         if (!isTvMode || view == null) {
             return;
@@ -974,6 +1208,7 @@ public class MainWebViewController {
     }
 
     public void onStop() {
+        cancelSlowLoadWatchdog();
         if (webView != null && !isDestroyed) {
             webView.onPause();
         }
@@ -986,6 +1221,10 @@ public class MainWebViewController {
 
     public void destroy() {
         isDestroyed = true;
+        cancelSlowLoadWatchdog();
+        if (switchUrlDialog != null) {
+            switchUrlDialog.dismiss();
+        }
         uiHandler.removeCallbacksAndMessages(null);
         if (jsInjectionsHandler != null) {
             jsInjectionsHandler.setOnPlayerButtonClickListener(null);

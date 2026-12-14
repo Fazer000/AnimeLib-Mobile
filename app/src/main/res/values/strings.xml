@@ -93,4 +93,16 @@
     <string name="anixart_import_status_auth_required">Для импорта в закладки требуется авторизация</string>
     <string name="tag_downloaded">Скачано</string>
     <string name="opening_analysis_indicator_desc">Анализ и поиск опенинга</string>
+
+    <!-- WebView Access & URL Switch Dialog Strings -->
+    <string name="webview_btn_select_url">Выбрать ссылку</string>
+    <string name="webview_switch_alert_title_blocked">Доступ к сайту ограничен</string>
+    <string name="webview_switch_alert_message_blocked">DDoS-Guard ограничил доступ к текущему адресу из вашей сети. Попробуйте переключиться на другую ссылку AnimeLib.</string>
+    <string name="webview_switch_alert_title_slow">Страница долго загружается</string>
+    <string name="webview_switch_alert_message_slow">Загрузка занимает больше обычного. Возможно, текущий домен недоступен или работает с перебоями — попробуйте сменить ссылку на AnimeLib.</string>
+    <string name="webview_switch_alert_current_domain">Текущий адрес: %1$s</string>
+    <string name="webview_switch_alert_recommended_domain">Другой домен: %1$s</string>
+    <string name="webview_switch_alert_btn_quick">Перейти на %1$s</string>
+    <string name="webview_switch_alert_btn_choose">Выбрать ссылку</string>
+    <string name="webview_switch_alert_btn_retry">Обновить</string>
 </resources>

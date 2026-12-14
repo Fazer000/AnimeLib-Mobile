@@ -37,6 +37,17 @@ import com.example.animelib.util.TvDeviceUtils;
 import com.example.animelib.util.TvFocusHelper;
 import com.example.animelib.util.VideoUrlHelper;
 import com.example.animelib.util.WebViewHelper;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.WebResourceResponse;
+
+import com.example.animelib.UrlInputActivity;
+import com.example.animelib.data.DatabaseManager;
+import com.example.animelib.ui.dialogs.WebViewSwitchUrlDialog;
+import com.example.animelib.util.CustomToast;
+import com.example.animelib.util.SiteUtils;
+import com.example.animelib.util.WebViewAccessHelper;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
@@ -44,7 +55,7 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
     private static final String TAG = "TitleWebViewBS";
 
     private final String titleName;
-    private final String targetUrl;
+    private String targetUrl;
 
     private FrameLayout layoutWebHeader;
     private ImageView btnRefreshWeb;
@@ -53,6 +64,7 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
     private WebView webViewTitle;
     private View layoutWebError;
     private Button btnRetryWeb;
+    private Button btnSelectUrlWeb;
     private JSInjectionsHandler jsInjectionsHandler;
     private TvCursorOverlayView tvCursorOverlayView;
     private TvWebViewCursorController tvCursorController;
@@ -60,6 +72,15 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
     private boolean isNavigatingToPlayer = false;
     private boolean isCheckingHeaderBack = false;
     private boolean bypassHeaderBackCheck = false;
+
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private WebViewSwitchUrlDialog switchUrlDialog;
+    private Runnable slowLoadWatchdogRunnable;
+    private long loadGeneration = 0L;
+    private long lastSwitchAlertGeneration = -1L;
+    private boolean isPageLoading = false;
+    private boolean hasCommittedVisibleForCurrentLoad = false;
+    private String activeLoadingUrl = null;
 
     public TitleWebViewBottomSheet(@NonNull Context context, String titleName, String targetUrl) {
         super(context);
@@ -176,6 +197,11 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
         TvFocusHelper.applyCircleFocus(btnRefreshWeb);
         TvFocusHelper.applyCircleFocus(btnCloseWeb);
         TvFocusHelper.applyRectFocus(btnRetryWeb);
+        TvFocusHelper.applyRectFocus(btnSelectUrlWeb);
+        if (btnRetryWeb != null && btnSelectUrlWeb != null) {
+            btnRetryWeb.setNextFocusDownId(R.id.btnSelectUrlWeb);
+            btnSelectUrlWeb.setNextFocusUpId(R.id.btnRetryWeb);
+        }
         if (btnRefreshWeb != null) {
             btnRefreshWeb.setNextFocusRightId(R.id.btnCloseWeb);
             btnRefreshWeb.setNextFocusDownId(View.NO_ID);
@@ -336,6 +362,16 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
         webViewTitle = root.findViewById(R.id.webViewTitle);
         layoutWebError = root.findViewById(R.id.layoutWebError);
         btnRetryWeb = root.findViewById(R.id.btnRetryWeb);
+        btnSelectUrlWeb = root.findViewById(R.id.btnSelectUrlWeb);
+
+        Activity act = getActivityFromContext(getContext());
+        if (act != null) {
+            switchUrlDialog = new WebViewSwitchUrlDialog(act);
+        }
+
+        if (btnSelectUrlWeb != null) {
+            btnSelectUrlWeb.setOnClickListener(v -> openUrlSelectorFromSheet());
+        }
 
         updateHeaderColor(targetUrl);
 
@@ -347,6 +383,8 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
             btnRefreshWeb.setOnClickListener(v -> {
                 if (webViewTitle != null) {
                     try {
+                        String curUrl = webViewTitle.getUrl();
+                        startSlowLoadWatchdog((curUrl != null && !curUrl.isEmpty()) ? curUrl : targetUrl, true);
                         webViewTitle.reload();
                     } catch (Exception e) {
                         Log.e(TAG, "Error reloading webView: " + e.getMessage());
@@ -495,6 +533,9 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                 @Override
                 public void onPageStarted(WebView view, String url, Bitmap favicon) {
                     super.onPageStarted(view, url, favicon);
+                    if (!isPageLoading || activeLoadingUrl == null || !activeLoadingUrl.equals(url)) {
+                        startSlowLoadWatchdog(url, true);
+                    }
                     updateHeaderColor(url);
                     CookieSyncManager.syncFromUrl(url);
                     CookieSyncManager.injectAuthLocalStorage(view);
@@ -515,8 +556,20 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                 }
 
                 @Override
+                public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+                    super.onReceivedHttpError(view, request, errorResponse);
+                    if (request != null && request.isForMainFrame() && errorResponse != null
+                            && errorResponse.getStatusCode() == 403) {
+                        String errUrl = request.getUrl() != null ? request.getUrl().toString() : targetUrl;
+                        final long gen = loadGeneration;
+                        uiHandler.postDelayed(() -> inspectForDdosGuard(view, errUrl, gen), 250L);
+                    }
+                }
+
+                @Override
                 public void onPageCommitVisible(WebView view, String url) {
                     super.onPageCommitVisible(view, url);
+                    hasCommittedVisibleForCurrentLoad = true;
                     if (progressBarWeb != null) {
                         progressBarWeb.setVisibility(View.GONE);
                     }
@@ -524,11 +577,14 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                         jsInjectionsHandler.reinjectDomListeners(view);
                         jsInjectionsHandler.setupBottomSheetInjections(view);
                     }
+                    inspectForDdosGuard(view, url, loadGeneration);
                 }
 
                 @Override
                 public void onPageFinished(WebView view, String url) {
                     super.onPageFinished(view, url);
+                    isPageLoading = false;
+                    cancelSlowLoadWatchdog();
                     updateHeaderColor(url);
                     CookieSyncManager.syncFromUrl(url);
                     CookieSyncManager.injectAuthLocalStorage(view);
@@ -541,6 +597,7 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                         jsInjectionsHandler.reinjectDomListeners(view);
                         jsInjectionsHandler.setupBottomSheetInjections(view);
                     }
+                    inspectForDdosGuard(view, url, loadGeneration);
                 }
 
                 @Override
@@ -565,6 +622,11 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
                 public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                     super.onReceivedError(view, request, error);
                     if (request != null && request.isForMainFrame()) {
+                        isPageLoading = false;
+                        cancelSlowLoadWatchdog();
+                        if (switchUrlDialog != null) {
+                            switchUrlDialog.dismiss();
+                        }
                         if (progressBarWeb != null) {
                             progressBarWeb.setVisibility(View.GONE);
                         }
@@ -620,11 +682,154 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
         if (webViewTitle != null && targetUrl != null && !targetUrl.isEmpty()) {
             Log.d(TAG, "Loading URL in BottomSheet WebView: " + targetUrl);
             try {
+                if (layoutWebError != null) {
+                    layoutWebError.setVisibility(View.GONE);
+                }
+                startSlowLoadWatchdog(targetUrl, true);
                 CookieSyncManager.syncFromUrl(targetUrl);
                 webViewTitle.loadUrl(targetUrl, getRequestHeaders());
             } catch (Exception e) {
                 Log.e(TAG, "Failed to load URL: " + e.getMessage(), e);
             }
+        }
+    }
+
+    private String getConfiguredSiteUrl() {
+        try {
+            return DatabaseManager.getInstance(getContext()).getCachedSiteUrlOrNull();
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void cancelSlowLoadWatchdog() {
+        if (slowLoadWatchdogRunnable != null) {
+            uiHandler.removeCallbacks(slowLoadWatchdogRunnable);
+            slowLoadWatchdogRunnable = null;
+        }
+    }
+
+    private void startSlowLoadWatchdog(String url, boolean incrementGeneration) {
+        cancelSlowLoadWatchdog();
+        if (incrementGeneration) {
+            loadGeneration++;
+        }
+        isPageLoading = true;
+        hasCommittedVisibleForCurrentLoad = false;
+        activeLoadingUrl = url;
+
+        if (!WebViewAccessHelper.isMonitoredSiteUrl(url, getConfiguredSiteUrl())) {
+            return;
+        }
+
+        final long gen = loadGeneration;
+        final String trackedUrl = url;
+        slowLoadWatchdogRunnable = () -> {
+            if (!isShowing() || gen != loadGeneration || !isPageLoading
+                    || (layoutWebError != null && layoutWebError.getVisibility() == View.VISIBLE)
+                    || lastSwitchAlertGeneration == gen
+                    || (switchUrlDialog != null && switchUrlDialog.isShowing())) {
+                return;
+            }
+            if (!hasCommittedVisibleForCurrentLoad || webViewTitle == null) {
+                triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.SLOW_LOAD, trackedUrl, null, gen);
+                return;
+            }
+            try {
+                webViewTitle.evaluateJavascript(WebViewAccessHelper.buildSlowLoadContentCheckJs(), value -> {
+                    if (!isShowing() || gen != loadGeneration || lastSwitchAlertGeneration == gen) {
+                        return;
+                    }
+                    WebViewAccessHelper.DdosGuardInspectResult ddg = WebViewAccessHelper.parseDdosGuardInspectResult(value);
+                    if (ddg.isGeoblocked) {
+                        triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.DDOS_GUARD_BLOCKED, trackedUrl, ddg.blockedOrigin, gen);
+                    } else if (WebViewAccessHelper.isSlowLoadStillStuck(value)) {
+                        triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.SLOW_LOAD, trackedUrl, null, gen);
+                    }
+                });
+            } catch (Exception e) {
+                triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.SLOW_LOAD, trackedUrl, null, gen);
+            }
+        };
+        uiHandler.postDelayed(slowLoadWatchdogRunnable, WebViewAccessHelper.SLOW_LOAD_THRESHOLD_MS);
+    }
+
+    private void inspectForDdosGuard(WebView view, String url, long expectedGeneration) {
+        if (!isShowing() || view == null || expectedGeneration != loadGeneration
+                || lastSwitchAlertGeneration == expectedGeneration
+                || (layoutWebError != null && layoutWebError.getVisibility() == View.VISIBLE)
+                || (switchUrlDialog != null && switchUrlDialog.isShowing())) {
+            return;
+        }
+        String effectiveUrl = (url != null && !url.isEmpty()) ? url : targetUrl;
+        if (!WebViewAccessHelper.isMonitoredSiteUrl(effectiveUrl, getConfiguredSiteUrl())) {
+            return;
+        }
+        try {
+            view.evaluateJavascript(WebViewAccessHelper.buildDdosGuardInspectJs(), value -> {
+                if (!isShowing() || expectedGeneration != loadGeneration || lastSwitchAlertGeneration == expectedGeneration) {
+                    return;
+                }
+                WebViewAccessHelper.DdosGuardInspectResult result = WebViewAccessHelper.parseDdosGuardInspectResult(value);
+                if (result.isGeoblocked) {
+                    triggerSwitchUrlAlert(WebViewAccessHelper.AlertReason.DDOS_GUARD_BLOCKED, effectiveUrl, result.blockedOrigin, expectedGeneration);
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private void triggerSwitchUrlAlert(
+            WebViewAccessHelper.AlertReason reason,
+            String url,
+            String detectedOrigin,
+            long gen
+    ) {
+        Activity act = getActivityFromContext(getContext());
+        if (act == null || act.isFinishing() || act.isDestroyed() || !isShowing()
+                || lastSwitchAlertGeneration == gen || switchUrlDialog == null || switchUrlDialog.isShowing()) {
+            return;
+        }
+        lastSwitchAlertGeneration = gen;
+        cancelSlowLoadWatchdog();
+        switchUrlDialog.show(reason, url, detectedOrigin, new WebViewSwitchUrlDialog.Listener() {
+            @Override
+            public void onQuickSwitch(WebViewAccessHelper.SwitchSuggestion suggestion) {
+                SiteUtils.setSavedRegionOther(act, suggestion.targetIsOtherRegion);
+                try {
+                    DatabaseManager.getInstance(act).saveSiteUrl(suggestion.targetBaseUrl);
+                } catch (Exception ignored) {}
+                targetUrl = suggestion.targetLoadUrl;
+                CustomToast.showInfo(act, "Переключение на " + suggestion.targetHost);
+                loadUrl();
+            }
+
+            @Override
+            public void onOpenUrlSelector() {
+                openUrlSelectorFromSheet();
+            }
+
+            @Override
+            public void onRetryCurrent() {
+                loadUrl();
+            }
+        });
+    }
+
+    private void openUrlSelectorFromSheet() {
+        Activity act = getActivityFromContext(getContext());
+        if (act == null || act.isFinishing() || act.isDestroyed()) {
+            return;
+        }
+        dismiss();
+        if (act instanceof MainActivity) {
+            ((MainActivity) act).openUrlSelectionScreen();
+        } else {
+            Intent intent = new Intent(act, UrlInputActivity.class);
+            String currentUrl = getConfiguredSiteUrl();
+            if (currentUrl != null && !currentUrl.isEmpty()) {
+                intent.putExtra("current_url", currentUrl);
+            }
+            act.startActivity(intent);
         }
     }
 
@@ -648,6 +853,12 @@ public class TitleWebViewBottomSheet extends FlexibleBottomSheetDialog {
 
     @Override
     public void dismiss() {
+        cancelSlowLoadWatchdog();
+        uiHandler.removeCallbacksAndMessages(null);
+        if (switchUrlDialog != null) {
+            switchUrlDialog.dismiss();
+            switchUrlDialog = null;
+        }
         if (tvCursorController != null) {
             tvCursorController.destroy();
             tvCursorController = null;

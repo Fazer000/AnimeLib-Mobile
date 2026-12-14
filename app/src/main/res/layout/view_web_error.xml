@@ -97,4 +97,26 @@
 
     </LinearLayout>
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSelectUrl"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginTop="12dp"
+        android:paddingHorizontal="18dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:text="@string/webview_btn_select_url"
+        android:textColor="?attr/dsTextPrimary"
+        android:textSize="@dimen/ds_text_body"
+        android:fontFamily="@font/open_sans_semibold"
+        app:backgroundTint="?attr/dsSurfaceElevated"
+        app:cornerRadius="@dimen/ds_radius_md_plus"
+        app:strokeWidth="@dimen/ds_stroke_none"
+        app:icon="@drawable/ic_link"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconSize="18dp"
+        app:iconTint="?attr/dsTextPrimary"
+        android:contentDescription="@string/webview_btn_select_url" />
+
 </LinearLayout>

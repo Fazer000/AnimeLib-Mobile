@@ -123,6 +123,22 @@
                 app:strokeColor="@color/ds_accent"
                 app:strokeWidth="@dimen/ds_stroke_thin"
                 app:cornerRadius="@dimen/ds_radius_md" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSelectUrlWeb"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/webview_btn_select_url"
+                android:textColor="@color/ds_text_primary"
+                android:textSize="@dimen/ds_text_body_sm"
+                app:icon="@drawable/ic_link"
+                app:iconSize="18dp"
+                app:iconTint="@color/ds_text_primary"
+                app:strokeColor="@color/ds_border_default"
+                app:strokeWidth="@dimen/ds_stroke_thin"
+                app:cornerRadius="@dimen/ds_radius_md" />
         </LinearLayout>
     </FrameLayout>
 

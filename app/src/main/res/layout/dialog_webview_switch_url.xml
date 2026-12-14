@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_ignore_dialog"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <!-- Header: Icon badge + Title + Close button -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/switchUrlIconBadge"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_btn_ignore_danger">
+
+            <ImageView
+                android:id="@+id/switchUrlHeaderIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_exclamation_mark"
+                app:tint="@color/ds_status_danger_fg" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvSwitchUrlTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="@font/open_sans_bold"
+            android:text="@string/webview_switch_alert_title_blocked"
+            android:textColor="@color/ds_text_strong"
+            android:textSize="@dimen/ds_text_title"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnCloseSwitchUrl"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/btn_close"
+            android:padding="8dp"
+            android:src="@drawable/ic_close"
+            app:tint="@color/ds_icon_secondary" />
+    </LinearLayout>
+
+    <!-- Description -->
+    <TextView
+        android:id="@+id/tvSwitchUrlMessage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:fontFamily="@font/open_sans"
+        android:lineSpacingExtra="2dp"
+        android:text="@string/webview_switch_alert_message_blocked"
+        android:textColor="@color/ds_text_body_dialog"
+        android:textSize="@dimen/ds_text_body" />
+
+    <!-- Current & Suggested domain details card -->
+    <LinearLayout
+        android:id="@+id/switchUrlDomainCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_ignore_info_card"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/tvSwitchUrlCurrentHost"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/open_sans"
+            android:maxLines="1"
+            android:text="Текущий адрес: v5.animelib.org"
+            android:textColor="@color/ds_text_muted"
+            android:textSize="@dimen/ds_text_body_sm" />
+
+        <TextView
+            android:id="@+id/tvSwitchUrlTargetHost"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/open_sans_semibold"
+            android:maxLines="1"
+            android:text="Другой домен: animelib.org"
+            android:textColor="@color/ds_accent"
+            android:textSize="@dimen/ds_text_body_sm" />
+    </LinearLayout>
+
+    <!-- Primary CTA: Quick switch to alternate AnimeLib domain -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSwitchQuickUrl"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="16dp"
+        android:ellipsize="end"
+        android:fontFamily="@font/open_sans_bold"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:maxLines="1"
+        android:text="Перейти на animelib.org"
+        android:textColor="@color/ds_text_on_accent"
+        android:textSize="@dimen/ds_text_body"
+        app:backgroundTint="@color/ds_accent"
+        app:cornerRadius="@dimen/ds_radius_sm_plus"
+        app:icon="@drawable/ic_link"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconSize="18dp"
+        app:iconTint="@color/ds_icon_on_accent"
+        app:strokeWidth="@dimen/ds_stroke_none" />
+
+    <!-- Secondary actions: Choose link + Refresh -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnChooseOtherUrl"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="@font/open_sans_semibold"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
+            android:text="@string/webview_switch_alert_btn_choose"
+            android:textColor="@color/ds_text_strong"
+            android:textSize="@dimen/ds_text_body_sm"
+            app:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:strokeWidth="@dimen/ds_stroke_none" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRetryCurrentUrl"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/webview_switch_alert_btn_retry"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:padding="0dp"
+            app:backgroundTint="@color/ds_bg_surface_pressed"
+            app:cornerRadius="@dimen/ds_radius_sm_plus"
+            app:icon="@drawable/ic_refresh"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:iconTint="@color/ds_text_strong"
+            app:strokeWidth="@dimen/ds_stroke_none" />
+    </LinearLayout>
+
+</LinearLayout>

@@ -266,6 +266,36 @@ public class MainActivity extends AppCompatActivity {
                     public void onWebUiVisibilityChanged() {
                         notifyTvCursorUiStateChanged(true);
                     }
+
+                    @Override
+                    public void onSelectUrlRequested() {
+                        runOnUiThread(() -> showUrlInputActivity());
+                    }
+
+                    @Override
+                    public void onQuickSwitchUrlRequested(String targetBaseUrl, String targetLoadUrl, boolean targetIsOtherRegion) {
+                        runOnUiThread(() -> {
+                            hasInitialUrlLoaded = true;
+                            com.example.animelib.util.SiteUtils.setSavedRegionOther(MainActivity.this, targetIsOtherRegion);
+                            try {
+                                if (databaseManager != null && targetBaseUrl != null && !targetBaseUrl.isEmpty()) {
+                                    databaseManager.saveSiteUrl(targetBaseUrl);
+                                }
+                            } catch (Exception e) {
+                                Log.e("MainActivity", "Failed to save switched domain", e);
+                            }
+                            if (bannerController != null) {
+                                bannerController.hideUrlTopBannerAnimated();
+                            }
+                            String urlToOpen = (targetLoadUrl != null && !targetLoadUrl.isEmpty())
+                                    ? targetLoadUrl
+                                    : targetBaseUrl;
+                            showSiteSplashOverlay(urlToOpen);
+                            loadUrl(urlToOpen, false);
+                            CustomToast.showInfo(MainActivity.this,
+                                    "Переключение на " + com.example.animelib.util.SiteUtils.getDomainHost(targetBaseUrl));
+                        });
+                    }
                 }
         );
 
@@ -367,7 +397,9 @@ public class MainActivity extends AppCompatActivity {
         if (isFinishing() || isDestroyed() || isUrlInputShowing || isInitialWebSplashActive()) {
             return false;
         }
-        if (webViewController != null && (webViewController.isCustomViewShowing() || webViewController.isErrorPageVisible())) {
+        if (webViewController != null && (webViewController.isCustomViewShowing()
+                || webViewController.isErrorPageVisible()
+                || webViewController.isSwitchUrlDialogShowing())) {
             return false;
         }
         if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
@@ -717,6 +749,10 @@ public class MainActivity extends AppCompatActivity {
                 bannerController.showUrlTopBannerAnimated(targetUrl);
             }
         }
+    }
+
+    public void openUrlSelectionScreen() {
+        showUrlInputActivity();
     }
 
     private void showUrlInputActivity() {
