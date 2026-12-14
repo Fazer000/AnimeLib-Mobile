@@ -214,4 +214,40 @@ public class AssParserUnitTest {
         assertEquals(0f, zeroScale.segments.get(0).style.scaleX, 0.01f);
         assertEquals(50f, zeroScale.segments.get(0).style.scaleY, 0.01f);
     }
+
+    @Test
+    public void blurAndBlurEdges_matchLibassSpecAndSkiaCalibration() {
+        String ass = "[Script Info]\nPlayResX: 1280\nPlayResY: 720\n"
+                + "[Events]\n"
+                + "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+                + "Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\\bord2\\blur2\\be0}О моём перерождении\n"
+                + "Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\\bord0\\be1}Тонкий край\n";
+
+        AssScript script = AssParser.parse(ass);
+        assertEquals(2, script.events.size());
+
+        // \be0 must NOT wipe out \blur2
+        AssScript.SegmentStyle outlinedStyle = script.events.get(0).segments.get(0).style;
+        assertEquals(2f, outlinedStyle.blur, 0.01f);
+        assertEquals(0f, outlinedStyle.blurEdges, 0.01f);
+        assertFalse(com.example.animelib.ui.views.AssSubtitleOverlayView.shouldBlurPrimaryFill(
+                outlinedStyle.borderStyle, outlinedStyle.borderX, outlinedStyle.borderY));
+
+        // \bord0 allows fill blur
+        AssScript.SegmentStyle borderlessStyle = script.events.get(1).segments.get(0).style;
+        assertEquals(0f, borderlessStyle.blur, 0.01f);
+        assertEquals(1f, borderlessStyle.blurEdges, 0.01f);
+        assertTrue(com.example.animelib.ui.views.AssSubtitleOverlayView.shouldBlurPrimaryFill(
+                borderlessStyle.borderStyle, borderlessStyle.borderX, borderlessStyle.borderY));
+        assertTrue(com.example.animelib.ui.views.AssSubtitleOverlayView.shouldBlurPrimaryFill(
+                AssScript.BORDER_STYLE_OPAQUE_BOX, 2f, 2f));
+
+        // Subtle anti-aliasing blur (\blur0.8 at 1x, \be1 at 1x) must not trigger Skia's +0.5px fog floor
+        assertEquals(0f, com.example.animelib.ui.views.AssSubtitleOverlayView.computeSkiaBlurRadiusPx(0.8f, 0f, 1.0f, 20f), 0.001f);
+        assertEquals(0f, com.example.animelib.ui.views.AssSubtitleOverlayView.computeSkiaBlurRadiusPx(0f, 1f, 1.0f, 20f), 0.001f);
+
+        // Intentional stronger blur (\blur5 at 1x -> libass sigma ~2.12px -> Skia radius ~2.81px)
+        float radius5 = com.example.animelib.ui.views.AssSubtitleOverlayView.computeSkiaBlurRadiusPx(5f, 0f, 1.0f, 20f);
+        assertEquals(2.81f, radius5, 0.1f);
+    }
 }

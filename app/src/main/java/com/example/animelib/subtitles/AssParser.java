@@ -700,12 +700,7 @@ public final class AssParser {
             return;
         }
         if (lower.startsWith("be")) {
-            float edgeBlur = Math.max(0f, parseFloatOrDefault(tag.substring(2), 0f));
-            if (edgeBlur > 0f) {
-                style.blur = Math.max(style.blur, edgeBlur * 0.65f);
-            } else {
-                style.blur = 0f;
-            }
+            style.blurEdges = Math.max(0f, parseFloatOrDefault(tag.substring(2), 0f));
             return;
         }
         if (lower.startsWith("1c")) {
@@ -971,6 +966,7 @@ public final class AssParser {
         Float shadowX = null;
         Float shadowY = null;
         Float blur = null;
+        Float blurEdges = null;
         Float spacing = null;
 
         List<String> innerTags = splitOverrideTags(mods);
@@ -1023,6 +1019,8 @@ public final class AssParser {
                 shadowY = sh;
             } else if (tl.startsWith("blur")) {
                 blur = parseFloatBoxed(t.substring(4));
+            } else if (tl.startsWith("be")) {
+                blurEdges = parseFloatBoxed(t.substring(2));
             }
         }
 
@@ -1030,7 +1028,7 @@ public final class AssParser {
                 && allAlpha == null && primaryAlpha == null && outlineAlpha == null && backAlpha == null
                 && fontSize == null && scaleX == null && scaleY == null && frz == null
                 && borderX == null && borderY == null && shadowX == null && shadowY == null
-                && blur == null && spacing == null) {
+                && blur == null && blurEdges == null && spacing == null) {
             return null;
         }
 
@@ -1040,7 +1038,7 @@ public final class AssParser {
                 allAlpha, primaryAlpha, outlineAlpha, backAlpha,
                 fontSize, scaleX, scaleY, frz,
                 borderX, borderY, shadowX, shadowY,
-                blur, spacing
+                blur, blurEdges, spacing
         );
     }
 

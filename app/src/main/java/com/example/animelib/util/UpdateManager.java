@@ -85,7 +85,8 @@ public class UpdateManager {
                 Log.e(TAG, "Error reading package info", e);
             }
         }
-        return "1.8.9-beta";
+        String fallback = com.example.animelib.BuildConfig.VERSION_NAME;
+        return (fallback != null && !fallback.isEmpty()) ? fallback : "2.0.0";
     }
 
     public static boolean isVersionBeta(String version) {

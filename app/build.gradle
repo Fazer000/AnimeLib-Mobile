@@ -8,9 +8,11 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
-def baseVersionName = "1.8.9"
-def isStable = project.hasProperty("stable") ||
-               (project.hasProperty("beta") && project.property("beta") == "false") ||
+def baseVersionName = "2.0.0"
+def isBeta = (project.hasProperty("beta") && project.property("beta").toString().toLowerCase() != "false") ||
+             gradle.startParameter.taskNames.any { it.toLowerCase().contains("beta") }
+def isStable = !isBeta ||
+               project.hasProperty("stable") ||
                gradle.startParameter.taskNames.any { it.toLowerCase().contains("stable") }
 def appVersionName = isStable ? baseVersionName : "${baseVersionName}-beta"
 
@@ -49,7 +51,7 @@ android {
         applicationId "com.aistudio.animelib.mgyxza"
         minSdk 28
         targetSdk 35
-        versionCode 25
+        versionCode 26
         versionName appVersionName
 
         buildConfigField "boolean", "IS_BETA", (!isStable).toString()

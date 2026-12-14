@@ -41,6 +41,11 @@ public class AssSubtitleOverlayView extends View {
 
     // Fallback ratio between ASS/GDI Fontsize (WinAscent+WinDescent) and Android em-size if metrics are unavailable
     private static final float FALLBACK_ASS_FONT_SIZE_RATIO = 0.86f;
+    // libass converts \blur<r> into Gaussian sigma = r / sqrt(ln(256)) ≈ 0.42466 * r
+    private static final float LIBASS_BLUR_TO_SIGMA = (float) (1.0 / Math.sqrt(Math.log(256.0)));
+    // Android Skia BlurMaskFilter converts radius -> sigma via sigma = 0.57735 * radius + 0.5
+    private static final float SKIA_BLUR_SIGMA_SLOPE = 0.57735f;
+    private static final float SKIA_BLUR_SIGMA_BIAS = 0.5f;
 
     @Nullable private AssScript script;
     @Nullable private ExoPlayer player;
@@ -562,9 +567,43 @@ public class AssSubtitleOverlayView extends View {
         }
     }
 
+    /**
+     * Converts ASS \blur and \be values into an Android Skia BlurMaskFilter radius whose
+     * resulting Gaussian sigma matches libass while avoiding Skia's +0.5px sigma floor
+     * that otherwise smears subtle anti-aliasing tags (\blur0.5..0.8, \be1).
+     */
+    public static float computeSkiaBlurRadiusPx(float assBlur, float assEdgeBlur, float blurScale, float maxRadiusPx) {
+        float safeScale = Math.max(0.1f, blurScale);
+        float sigmaBlur = assBlur > 0.01f ? (assBlur * safeScale * LIBASS_BLUR_TO_SIGMA) : 0f;
+        float sigmaBe = assEdgeBlur > 0.01f
+                ? ((float) Math.sqrt(assEdgeBlur * 0.5f) * Math.min(safeScale, 1.5f) * 0.55f)
+                : 0f;
+        float targetSigma = (float) Math.hypot(sigmaBlur, sigmaBe);
+        if (targetSigma <= SKIA_BLUR_SIGMA_BIAS + 0.08f) {
+            return 0f;
+        }
+        float skiaRadius = (targetSigma - SKIA_BLUR_SIGMA_BIAS) / SKIA_BLUR_SIGMA_SLOPE;
+        if (skiaRadius <= 0.15f) {
+            return 0f;
+        }
+        return Math.min(maxRadiusPx, skiaRadius);
+    }
+
+    /**
+     * Per libass / VSFilter spec: when a border/outline exists (BorderStyle == 1 and bord > 0),
+     * \blur and \be apply ONLY to the border and shadow; the primary glyph fill remains sharp.
+     * Primary fill is blurred only when there is no outline (bord == 0 or BorderStyle == 3).
+     */
+    public static boolean shouldBlurPrimaryFill(int borderStyle, float borderX, float borderY) {
+        if (borderStyle != AssScript.BORDER_STYLE_OUTLINE) {
+            return true;
+        }
+        return borderX <= 0.01f && borderY <= 0.01f;
+    }
+
     @Nullable
     private BlurMaskFilter getCachedBlurMaskFilter(float blurPx) {
-        if (blurPx <= 0.2f) return null;
+        if (blurPx <= 0.15f) return null;
         int quantizedKey = Math.max(2, Math.round(blurPx * 10f));
         BlurMaskFilter cached = blurFilterCache.get(quantizedKey);
         if (cached == null) {
@@ -581,9 +620,12 @@ public class AssSubtitleOverlayView extends View {
                                            float borderScaleX,
                                            float borderScaleY) {
         float avgBorder = (st.borderX + st.borderY) * 0.5f;
-        float strokeWidthPx = avgBorder * ((borderScaleX + borderScaleY) * 0.5f) * 2f;
-        float blurPx = st.blur > 0.1f ? Math.min(24f, st.blur * ((borderScaleX + borderScaleY) * 0.5f)) : 0f;
+        float borderAvgScale = (borderScaleX + borderScaleY) * 0.5f;
+        float strokeWidthPx = avgBorder * borderAvgScale * 2f;
+        float blurPx = computeSkiaBlurRadiusPx(st.blur, st.blurEdges, borderAvgScale, 24f);
         BlurMaskFilter blurFilter = getCachedBlurMaskFilter(blurPx);
+        BlurMaskFilter fillBlurFilter = shouldBlurPrimaryFill(st.borderStyle, st.borderX, st.borderY)
+                ? blurFilter : null;
 
         int fillColor = AssScript.multiplyAlpha(st.primaryColor, fadeFactor);
         int outlineColor = AssScript.multiplyAlpha(st.outlineColor, fadeFactor);
@@ -613,10 +655,10 @@ public class AssSubtitleOverlayView extends View {
             canvas.drawPath(transformedPath, vectorStrokePaint);
         }
 
-        // 3. Primary Fill (drawn ON TOP)
+        // 3. Primary Fill (drawn ON TOP; crisp when border > 0 per libass spec)
         if (Color.alpha(fillColor) > 0) {
             vectorFillPaint.setColor(fillColor);
-            vectorFillPaint.setMaskFilter(blurFilter);
+            vectorFillPaint.setMaskFilter(fillBlurFilter);
             canvas.drawPath(transformedPath, vectorFillPaint);
         }
 
@@ -1024,6 +1066,7 @@ public class AssSubtitleOverlayView extends View {
         paint.setLetterSpacing(textSizePx > 0.1f ? (spacingPx / textSizePx) : 0f);
         paint.setUnderlineText(underline);
         paint.setStrikeThruText(strikeOut);
+        paint.setMaskFilter(null);
     }
 
     private void computeUnpositionedBox(AssScript.AssEvent ev,
@@ -1264,8 +1307,10 @@ public class AssSubtitleOverlayView extends View {
 
                     float avgBorder = (st.borderX + st.borderY) * 0.5f;
                     float strokeWidthPx = avgBorder * borderAvgScale * 2f;
-                    float blurPx = st.blur > 0.1f ? Math.min(24f, st.blur * borderAvgScale) : 0f;
+                    float blurPx = computeSkiaBlurRadiusPx(st.blur, st.blurEdges, borderAvgScale, 24f);
                     BlurMaskFilter blurFilter = getCachedBlurMaskFilter(blurPx);
+                    BlurMaskFilter fillBlurFilter = shouldBlurPrimaryFill(st.borderStyle, st.borderX, st.borderY)
+                            ? blurFilter : null;
 
                     if (pass == PASS_SHADOW) {
                         int shadowColor = AssScript.multiplyAlpha(st.backColor, fadeFactor);
@@ -1295,7 +1340,7 @@ public class AssSubtitleOverlayView extends View {
                         int fillColor = AssScript.multiplyAlpha(st.primaryColor, fadeFactor);
                         if (Color.alpha(fillColor) > 0) {
                             vectorFillPaint.setColor(fillColor);
-                            vectorFillPaint.setMaskFilter(blurFilter);
+                            vectorFillPaint.setMaskFilter(fillBlurFilter);
                             canvas.drawPath(tempPath, vectorFillPaint);
                         }
                     }
@@ -1310,8 +1355,10 @@ public class AssSubtitleOverlayView extends View {
 
                 float avgBorder = (st.borderX + st.borderY) * 0.5f;
                 float strokeWidthPx = avgBorder * borderAvgScale * 2f;
-                float blurPx = st.blur > 0.1f ? Math.min(20f, st.blur * borderAvgScale) : 0f;
+                float blurPx = computeSkiaBlurRadiusPx(st.blur, st.blurEdges, borderAvgScale, 20f);
                 BlurMaskFilter blurFilter = getCachedBlurMaskFilter(blurPx);
+                BlurMaskFilter fillBlurFilter = shouldBlurPrimaryFill(st.borderStyle, st.borderX, st.borderY)
+                        ? blurFilter : null;
 
                 boolean hasScaleY = Math.abs(run.scaleYRatio - 1f) > 0.01f;
                 int runSave = hasScaleY ? canvas.save() : -1;
@@ -1359,7 +1406,7 @@ public class AssSubtitleOverlayView extends View {
                     if (Color.alpha(fillColor) > 0) {
                         textPaint.setStyle(Paint.Style.FILL);
                         textPaint.setColor(fillColor);
-                        textPaint.setMaskFilter(blurFilter);
+                        textPaint.setMaskFilter(fillBlurFilter);
                         canvas.drawText(run.text, cursorX, baselineY, textPaint);
                     }
                 }

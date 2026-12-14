@@ -279,6 +279,7 @@ public final class AssScript {
         public float shadowX;
         public float shadowY;
         public float blur;
+        public float blurEdges;
         public int pLevel;         // 0 = text, 1..9 = drawing scale
         public float pbo;          // baseline offset for drawings
 
@@ -309,6 +310,7 @@ public final class AssScript {
             this.shadowX = other.shadowX;
             this.shadowY = other.shadowY;
             this.blur = other.blur;
+            this.blurEdges = other.blurEdges;
             this.pLevel = other.pLevel;
             this.pbo = other.pbo;
         }
@@ -336,6 +338,7 @@ public final class AssScript {
             this.shadowX = base.shadow;
             this.shadowY = base.shadow;
             this.blur = 0f;
+            this.blurEdges = 0f;
             this.pLevel = 0;
             this.pbo = 0f;
         }
@@ -368,6 +371,7 @@ public final class AssScript {
         @Nullable public final Float shadowX;
         @Nullable public final Float shadowY;
         @Nullable public final Float blur;
+        @Nullable public final Float blurEdges;
         @Nullable public final Float spacing;
 
         public AssTransform(long t1Ms,
@@ -389,6 +393,7 @@ public final class AssScript {
                             @Nullable Float shadowX,
                             @Nullable Float shadowY,
                             @Nullable Float blur,
+                            @Nullable Float blurEdges,
                             @Nullable Float spacing) {
             this.t1Ms = t1Ms;
             this.t2Ms = t2Ms;
@@ -409,6 +414,7 @@ public final class AssScript {
             this.shadowX = shadowX;
             this.shadowY = shadowY;
             this.blur = blur;
+            this.blurEdges = blurEdges;
             this.spacing = spacing;
         }
 
@@ -474,6 +480,9 @@ public final class AssScript {
             }
             if (blur != null) {
                 target.blur = lerp(target.blur, blur, p);
+            }
+            if (blurEdges != null) {
+                target.blurEdges = lerp(target.blurEdges, blurEdges, p);
             }
             if (spacing != null) {
                 target.spacing = lerp(target.spacing, spacing, p);

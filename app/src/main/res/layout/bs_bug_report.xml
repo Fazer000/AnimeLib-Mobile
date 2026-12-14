@@ -175,7 +175,7 @@
                 android:textColor="@color/ds_text_secondary"
                 android:textSize="@dimen/ds_text_caption"
                 android:lineSpacingExtra="3dp"
-                android:text="Приложение: v1.8.9\nУстройство: -\nОС: Android -"
+                android:text="Приложение: v2.0.0\nУстройство: -\nОС: Android -"
                 android:layout_marginBottom="18dp" />
 
             <!-- Action Buttons -->
