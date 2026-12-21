@@ -891,7 +891,7 @@
                 android:paddingBottom="8dp"
                 android:textColor="@color/ds_text_secondary"
                 android:textSize="@dimen/ds_text_body_sm"
-                android:text="Версия v2.0.0" />
+                android:text="Версия v2.0.1" />
 
         </LinearLayout>
     </LinearLayout>

@@ -328,7 +328,7 @@ public class MainActivity extends AppCompatActivity {
                 rootContainer,
                 webView,
                 tvCursorOverlay,
-                this::shouldInterceptWebViewDpad
+                this::shouldInterceptWebViewCursor
         );
         tvCursorController.setOverlayClickDelegate(new TvWebViewCursorController.OverlayClickDelegate() {
             @Override
@@ -344,18 +344,54 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+        if (bannerController != null) {
+            bannerController.setVisibilityListener(visible -> onOverlayAlertVisibilityChanged());
+        }
+        CustomToast.setUpdateAlertVisibilityListener(visible -> onOverlayAlertVisibilityChanged());
         getSupportFragmentManager().addOnBackStackChangedListener(() -> {
             notifyTvCursorUiStateChanged(getSupportFragmentManager().getBackStackEntryCount() == 0);
         });
+    }
+
+    private boolean isOverlayAlertVisible() {
+        return (bannerController != null && bannerController.isVisible())
+                || CustomToast.isUpdateAlertShowing();
+    }
+
+    private boolean shouldInterceptWebViewCursor() {
+        return shouldInterceptWebViewDpad() && !isOverlayAlertVisible();
+    }
+
+    private void onOverlayAlertVisibilityChanged() {
+        if (isFinishing() || isDestroyed() || tvCursorController == null) {
+            return;
+        }
+        if (!shouldInterceptWebViewDpad()) {
+            tvCursorController.onHostUiStateChanged();
+            return;
+        }
+        if (bannerController != null && bannerController.isVisible()) {
+            tvCursorController.onHostUiStateChanged();
+            bannerController.requestInitialTvFocus();
+            return;
+        }
+        if (CustomToast.isUpdateAlertShowing()) {
+            tvCursorController.onHostUiStateChanged();
+            CustomToast.requestUpdateAlertFocus();
+            return;
+        }
+        tvCursorController.onHostUiStateChanged();
+        tvCursorController.showInitialCursor();
     }
 
     private void notifyTvCursorUiStateChanged(boolean showIfActive) {
         if (tvCursorController == null) {
             return;
         }
-        tvCursorController.onHostUiStateChanged();
-        if (showIfActive && shouldInterceptWebViewDpad()) {
-            tvCursorController.showInitialCursor();
+        if (showIfActive) {
+            onOverlayAlertVisibilityChanged();
+        } else {
+            tvCursorController.onHostUiStateChanged();
         }
     }
 
@@ -423,12 +459,22 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (tvCursorController != null) {
-            if (event.getKeyCode() == KeyEvent.KEYCODE_SEARCH && shouldInterceptWebViewDpad()) {
-                if (event.getAction() == KeyEvent.ACTION_UP) {
-                    tvCursorController.cancelActiveInput();
-                    showSearchFragment();
+            if (shouldInterceptWebViewDpad()) {
+                if (bannerController != null && bannerController.isVisible()
+                        && bannerController.dispatchTvKeyEvent(event)) {
+                    return true;
                 }
-                return true;
+                if (CustomToast.isUpdateAlertShowing()
+                        && CustomToast.dispatchUpdateAlertKeyEvent(event)) {
+                    return true;
+                }
+                if (event.getKeyCode() == KeyEvent.KEYCODE_SEARCH) {
+                    if (event.getAction() == KeyEvent.ACTION_UP) {
+                        tvCursorController.cancelActiveInput();
+                        showSearchFragment();
+                    }
+                    return true;
+                }
             }
             if (tvCursorController.dispatchKeyEvent(event)) {
                 return true;
@@ -1202,6 +1248,7 @@ public class MainActivity extends AppCompatActivity {
             anixartImportBottomSheet = null;
         }
         if (tvCursorController != null) {
+            CustomToast.setUpdateAlertVisibilityListener(null);
             tvCursorController.destroy();
             tvCursorController = null;
         }

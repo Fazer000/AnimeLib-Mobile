@@ -91,6 +91,16 @@ public final class AudioFingerprintEngine {
         public boolean isValid() {
             return frameCount >= 40 && data.length >= frameCount * NUM_BANDS;
         }
+
+        /**
+         * Проверяет, был ли шаблон обрезан при извлечении (например, старым таймаутом декодера):
+         * фактическая длина ядра существенно короче запомненного пользователем пропуска.
+         */
+        public boolean isCoreTruncated() {
+            int coreLenFrames = coreEndFrame - coreStartFrame + 1;
+            int coreLenSec = Math.round(coreLenFrames * (HOP_MS / 1000f));
+            return coreLenSec < skipDurationSec - 6;
+        }
     }
 
     /**
@@ -796,7 +806,11 @@ public final class AudioFingerprintEngine {
             int lag = probeStartFrame - qOff;
             int estFromSec = Math.max(0, Math.round((lag + template.coreStartFrame) * (HOP_MS / 1000f)));
             int alignedEndSec = Math.round((lag + template.coreEndFrame + 1) * (HOP_MS / 1000f));
-            int minEstTo = estFromSec + Math.max(25, template.skipDurationSec - 15);
+            // Если сохранённый шаблон короче реальной длительности пропуска (напр. старая обрезка при таймауте),
+            // опираемся на skipDurationSec, чтобы не урезать найденный сегмент на 15–20 секунд.
+            int minEstTo = template.isCoreTruncated()
+                    ? (estFromSec + template.skipDurationSec)
+                    : (estFromSec + Math.max(25, template.skipDurationSec - 12));
             int maxEstTo = estFromSec + 150;
             int estToSec = Math.max(minEstTo, Math.min(maxEstTo, alignedEndSec));
 
@@ -831,9 +845,11 @@ public final class AudioFingerprintEngine {
         int refinedTo = fallbackToSec;
         final int qFrames = template.frameCount;
         final boolean[] qActive = buildActiveMask(template.data, qFrames);
+        final int edgeSmoothHalfWin = 3; // ±0.75с
+        final boolean truncatedTemplate = template.isCoreTruncated();
 
         // 1. Уточнение левой границы (начала опенинга)
-        if (startData != null && startFrames >= 16 && startData.length >= startFrames * NUM_BANDS) {
+        if (startData != null && startFrames >= 32 && startData.length >= startFrames * NUM_BANDS) {
             boolean[] sActive = buildActiveMask(startData, startFrames);
             int qLimit = Math.min(qFrames - 1, template.coreStartFrame + 96);
             int bestLag = refineMicroLag(template.data, qActive, 0, qLimit,
@@ -848,44 +864,32 @@ public final class AudioFingerprintEngine {
                     valid[q] = true;
                 }
             }
-            float[] smooth = smoothArray(raw, valid, 3);
-            float peak = 0f;
-            int anchorQ = -1;
-            for (int q = qLimit; q >= 0; q--) {
-                if (smooth[q] > peak) {
-                    peak = smooth[q];
-                }
-                if (anchorQ < 0 && smooth[q] >= 0.50f) {
-                    anchorQ = q;
-                }
-            }
-            if (peak >= 0.54f && anchorQ >= 0) {
-                float thresh = Math.max(0.36f, peak * 0.52f);
-                // Идём влево от внутренней части опенинга к самому началу
-                int startQ = anchorQ;
-                int gap = 0;
-                for (int q = anchorQ; q >= 0; q--) {
-                    if (smooth[q] >= thresh) {
-                        startQ = q;
-                        gap = 0;
-                    } else {
-                        gap++;
-                        if (gap > 12) break;
-                    }
-                }
-                float edgeThresh = Math.max(0.32f, thresh * 0.90f);
-                while (startQ < anchorQ && (!valid[startQ] || raw[startQ] < edgeThresh)) startQ++;
+            float[] smooth = smoothArray(raw, valid, edgeSmoothHalfWin);
+            int[] edgeSpan = findBestEdgeSpan(smooth, raw, valid, qLimit);
+            if (edgeSpan != null) {
+                float peak = edgeSpan[2] / 1000f;
+                float thresh = Math.max(0.35f, Math.min(0.46f, peak * 0.45f));
+                float edgeThresh = Math.max(0.30f, thresh * 0.85f);
+
+                int startQ = edgeSpan[0];
+                int minTrimQ = Math.min(edgeSpan[1], startQ + edgeSmoothHalfWin + 1);
+                while (startQ < minTrimQ && (!valid[startQ] || raw[startQ] < edgeThresh)) startQ++;
                 while (startQ > 0 && valid[startQ - 1] && raw[startQ - 1] >= edgeThresh) startQ--;
 
+                int localStartIdx = (bestLag + startQ) - startOriginFrame;
+                boolean hitUnreliableLeftBoundary = startOriginFrame > 0 && localStartIdx <= 2;
                 int candidateFrom = Math.max(0, Math.round((bestLag + startQ) * (HOP_MS / 1000f)));
-                if (Math.abs(candidateFrom - fallbackFromSec) <= 18) {
+                boolean validShrink = !hitUnreliableLeftBoundary || candidateFrom <= fallbackFromSec;
+                if (validShrink && Math.abs(candidateFrom - fallbackFromSec) <= 18) {
                     refinedFrom = candidateFrom;
                 }
             }
         }
 
         // 2. Уточнение правой границы (конца опенинга)
-        if (endData != null && endFrames >= 16 && endData.length >= endFrames * NUM_BANDS) {
+        int endWinEndFrame = endOriginFrame + endFrames;
+        boolean endWinCoversTarget = endWinEndFrame >= (fallbackToSec - 1) * FRAMES_PER_SECOND;
+        if (endData != null && endFrames >= 32 && endWinCoversTarget && endData.length >= endFrames * NUM_BANDS) {
             boolean[] eActive = buildActiveMask(endData, endFrames);
             int qMin = Math.max(0, template.coreEndFrame - 96);
             int bestLag = refineMicroLag(template.data, qActive, qMin, qFrames - 1,
@@ -902,48 +906,27 @@ public final class AudioFingerprintEngine {
                     valid[i] = true;
                 }
             }
-            float[] smooth = smoothArray(raw, valid, 3);
-            float peak = 0f;
-            int anchorIdx = -1;
-            for (int i = 0; i < len; i++) {
-                if (smooth[i] > peak) {
-                    peak = smooth[i];
-                }
-                if (anchorIdx < 0 && smooth[i] >= 0.50f) {
-                    anchorIdx = i;
-                }
-            }
-            if (peak >= 0.54f && anchorIdx >= 0) {
-                float thresh = Math.max(0.36f, peak * 0.52f);
-                // Идём вправо от внутренней части опенинга до конца
-                int endIdx = anchorIdx;
-                int gap = 0;
-                int recoveryRun = 0;
-                for (int i = anchorIdx; i < len; i++) {
-                    if (smooth[i] >= thresh) {
-                        if (gap == 0) {
-                            endIdx = i;
-                        } else {
-                            recoveryRun++;
-                            if (recoveryRun >= 8) {
-                                // Устойчивое продолжение (>= 2с) после короткого провала (<= 3с)
-                                endIdx = i;
-                                gap = 0;
-                                recoveryRun = 0;
-                            }
-                        }
-                    } else {
-                        recoveryRun = 0;
-                        gap++;
-                        if (gap > 12) break;
-                    }
-                }
-                float edgeThresh = Math.max(0.32f, thresh * 0.90f);
-                while (endIdx > anchorIdx && (!valid[endIdx] || raw[endIdx] < edgeThresh)) endIdx--;
+            float[] smooth = smoothArray(raw, valid, edgeSmoothHalfWin);
+            int[] edgeSpan = findBestEdgeSpan(smooth, raw, valid, len - 1);
+            if (edgeSpan != null) {
+                float peak = edgeSpan[2] / 1000f;
+                float thresh = Math.max(0.35f, Math.min(0.46f, peak * 0.45f));
+                float edgeThresh = Math.max(0.30f, thresh * 0.85f);
+
+                int endIdx = edgeSpan[1];
+                int minTrimIdx = Math.max(edgeSpan[0], endIdx - edgeSmoothHalfWin - 1);
+                while (endIdx > minTrimIdx && (!valid[endIdx] || raw[endIdx] < edgeThresh)) endIdx--;
                 while (endIdx < len - 1 && valid[endIdx + 1] && raw[endIdx + 1] >= edgeThresh) endIdx++;
 
+                int localEndIdx = (bestLag + qMin + endIdx) - endOriginFrame;
+                boolean hitUnreliableRightBoundary = localEndIdx >= endFrames - 3;
                 int candidateTo = Math.round((bestLag + qMin + endIdx + 1) * (HOP_MS / 1000f));
-                if (Math.abs(candidateTo - fallbackToSec) <= 20) {
+                boolean allowCandidate = !hitUnreliableRightBoundary || candidateTo >= fallbackToSec;
+                // Если сам шаблон в БД обрезан (нет аудиоданных хвоста), не позволяем урезать fallbackToSec вниз.
+                if (truncatedTemplate && candidateTo < fallbackToSec) {
+                    allowCandidate = false;
+                }
+                if (allowCandidate && Math.abs(candidateTo - fallbackToSec) <= 20) {
                     refinedTo = candidateTo;
                 }
             }
@@ -953,6 +936,112 @@ public final class AudioFingerprintEngine {
             return new int[]{fallbackFromSec, fallbackToSec};
         }
         return new int[]{refinedFrom, refinedTo};
+    }
+
+    /**
+     * Выделяет основной связный участок совпадения в краевом окне:
+     * - тихую паузу / бридж внутри опенинга объединяет до 5.0с;
+     * - короткий посторонний звук (SFX / фраза поверх музыки) объединяет до 2.75с;
+     * - длительный активный несовпадающий участок (диалог после конца опенинга) НЕ перепрыгивает.
+     * Возвращает {startIdx, endIdx, peakMilli} или null.
+     */
+    @Nullable
+    private static int[] findBestEdgeSpan(@NonNull float[] smooth,
+                                          @NonNull float[] raw,
+                                          @NonNull boolean[] valid,
+                                          int toIdx) {
+        float peak = 0f;
+        int peakIdx = -1;
+        for (int i = 0; i <= toIdx; i++) {
+            if (smooth[i] > peak) {
+                peak = smooth[i];
+                peakIdx = i;
+            }
+        }
+        if (peak < 0.50f) {
+            return null;
+        }
+
+        float thresh = Math.max(0.35f, Math.min(0.46f, peak * 0.45f));
+        List<int[]> spans = new ArrayList<>();
+        int curStart = -1;
+        for (int i = 0; i <= toIdx; i++) {
+            if (smooth[i] >= thresh) {
+                if (curStart < 0) curStart = i;
+            } else if (curStart >= 0) {
+                spans.add(new int[]{curStart, i - 1});
+                curStart = -1;
+            }
+        }
+        if (curStart >= 0) {
+            spans.add(new int[]{curStart, toIdx});
+        }
+        if (spans.isEmpty()) {
+            return null;
+        }
+
+        final int maxActiveGapFrames = 11; // 2.75 сек (SFX / реплика поверх музыки)
+        final int maxSilentGapFrames = 20; // 5.0 сек (тихий бридж / пауза внутри опенинга)
+        final int minBridgeableSpanFrames = 8; // 2.0 сек
+        List<int[]> merged = new ArrayList<>();
+        int[] current = spans.get(0);
+        for (int s = 1; s < spans.size(); s++) {
+            int[] next = spans.get(s);
+            int curLen = current[1] - current[0] + 1;
+            int nextLen = next[1] - next[0] + 1;
+            int gapStart = current[1] + 1;
+            int gapEnd = next[0] - 1;
+            int gap = gapEnd - gapStart + 1;
+
+            boolean canBridge = false;
+            if (curLen >= minBridgeableSpanFrames && nextLen >= minBridgeableSpanFrames) {
+                if (gap <= maxActiveGapFrames) {
+                    canBridge = true;
+                } else if (gap <= maxSilentGapFrames) {
+                    int activeMismatchCount = 0;
+                    int silentCount = 0;
+                    for (int g = gapStart; g <= gapEnd; g++) {
+                        if (!valid[g]) {
+                            silentCount++;
+                        } else if (raw[g] < 0.25f) {
+                            activeMismatchCount++;
+                        }
+                    }
+                    // Перепрыгиваем длинный провал (2.75–5с), только если это в основном тишина/пауза, а не чужой диалог
+                    if (silentCount >= Math.max(1, (int) Math.ceil(gap * 0.55)) && activeMismatchCount <= 4) {
+                        canBridge = true;
+                    }
+                }
+            }
+
+            if (canBridge) {
+                current[1] = next[1];
+            } else {
+                merged.add(current);
+                current = next;
+            }
+        }
+        merged.add(current);
+
+        // Предпочитаем самый длинный спан, который содержит пик (или имеет наибольшее число валидных совпавших кадров)
+        int[] best = null;
+        int bestActiveLen = -1;
+        for (int[] sp : merged) {
+            boolean containsPeak = peakIdx >= sp[0] && peakIdx <= sp[1];
+            int activeCount = 0;
+            for (int i = sp[0]; i <= sp[1]; i++) {
+                if (valid[i] && smooth[i] >= thresh) activeCount++;
+            }
+            int score = activeCount + (containsPeak ? 1000 : 0);
+            if (score > bestActiveLen) {
+                bestActiveLen = score;
+                best = sp;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        return new int[]{best[0], best[1], Math.round(peak * 1000f)};
     }
 
     private static int refineMicroLag(@NonNull byte[] qData,

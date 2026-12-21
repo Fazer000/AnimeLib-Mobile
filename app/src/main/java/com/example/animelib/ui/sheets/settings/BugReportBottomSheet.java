@@ -64,7 +64,7 @@ public class BugReportBottomSheet extends FlexibleBottomSheetDialog {
         MaterialButton btnOpenGithub = view.findViewById(R.id.btnOpenGithub);
         MaterialButton btnCopyReport = view.findViewById(R.id.btnCopyReport);
 
-        String appVersion = "2.0.0";
+        String appVersion = "2.0.1";
         try {
             PackageInfo pInfo = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
             appVersion = pInfo.versionName;

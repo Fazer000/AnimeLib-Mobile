@@ -86,7 +86,7 @@ public class UpdateManager {
             }
         }
         String fallback = com.example.animelib.BuildConfig.VERSION_NAME;
-        return (fallback != null && !fallback.isEmpty()) ? fallback : "2.0.0";
+        return (fallback != null && !fallback.isEmpty()) ? fallback : "2.0.1";
     }
 
     public static boolean isVersionBeta(String version) {

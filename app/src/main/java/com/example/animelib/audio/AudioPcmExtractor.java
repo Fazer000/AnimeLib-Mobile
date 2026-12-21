@@ -57,8 +57,10 @@ public final class AudioPcmExtractor {
 
     private static final String TAG = "AudioPcmExtractor";
     private static final long CODEC_IDLE_WAIT_US = 2_000L;
-    private static final int MAX_CODEC_IDLE_LOOPS = 250;
+    private static final int MAX_CODEC_IDLE_LOOPS = 400;       // ~800ms для короткого зонда
+    private static final int MAX_LEARN_CODEC_IDLE_LOOPS = 600; // ~1.2s для длинного окна обучения
     private static final long MAX_WINDOW_DECODE_MS = 12_000L;
+    private static final long MAX_LEARN_WINDOW_DECODE_MS = 32_000L;
     private static final long MAX_HLS_SEGMENT_WAIT_MS = 11_000L;
     private static final int HLS_PARALLEL_THREADS = 2;
 
@@ -411,17 +413,32 @@ public final class AudioPcmExtractor {
          */
         @Nullable
         public ExtractedFingerprint extractWindow(double startSec, double endSec) {
+            return extractWindow(startSec, endSec, false, MAX_WINDOW_DECODE_MS, MAX_CODEC_IDLE_LOOPS);
+        }
+
+        /**
+         * Извлекает аудио-отпечаток для окна [startSec .. endSec] с настраиваемой строгостью полноты
+         * и бюджетом декодирования (для обучения шаблона нельзя допускать пропуски сегментов или обрез по таймауту).
+         */
+        @Nullable
+        public ExtractedFingerprint extractWindow(double startSec,
+                                                  double endSec,
+                                                  boolean requireComplete,
+                                                  long maxDecodeMs,
+                                                  int maxIdleLoops) {
             if (cancelSignal.isCancelled() || endSec <= startSec) return null;
             double safeStart = Math.max(0.0, startSec);
             try {
                 if (isHls) {
                     if (hlsPlaylist == null || hlsKeyCache == null) return null;
                     return extractHlsWindowFromPlaylist(hlsPlaylist, hlsInitBytes, hlsKeyCache,
-                            safeStart, endSec, okHttpClient, cacheDir, cancelSignal);
+                            safeStart, endSec, requireComplete, maxDecodeMs, maxIdleLoops,
+                            okHttpClient, cacheDir, cancelSignal);
                 } else {
                     if (sharedExtractor == null || audioFormat == null || audioMime == null) return null;
                     return decodeFromOpenExtractor(sharedExtractor, audioFormat, audioMime,
-                            sampleRate, channelCount, safeStart, endSec, false, cancelSignal);
+                            sampleRate, channelCount, safeStart, endSec, false,
+                            maxDecodeMs, maxIdleLoops, cancelSignal);
                 }
             } catch (Exception e) {
                 if (!cancelSignal.isCancelled()) {
@@ -485,7 +502,7 @@ public final class AudioPcmExtractor {
 
         try (AudioProbeSession session = AudioProbeSession.open(sourceUrl, okHttpClient, cacheDir, cancelSignal)) {
             if (session == null || cancelSignal.isCancelled()) return null;
-            return session.extractWindow(startSec, endSec);
+            return session.extractWindow(startSec, endSec, true, MAX_LEARN_WINDOW_DECODE_MS, MAX_LEARN_CODEC_IDLE_LOOPS);
         } catch (Exception e) {
             if (!cancelSignal.isCancelled()) {
                 Log.w(TAG, "extractRangeFingerprint failed for " + sourceUrl + ": " + e.getMessage());
@@ -501,6 +518,9 @@ public final class AudioPcmExtractor {
                                                                      @NonNull Map<String, byte[]> keyCache,
                                                                      double startSec,
                                                                      double endSec,
+                                                                     boolean requireAllSegments,
+                                                                     long maxDecodeMs,
+                                                                     int maxIdleLoops,
                                                                      @NonNull OkHttpClient okHttpClient,
                                                                      @NonNull File cacheDir,
                                                                      @NonNull CancelSignal cancelSignal) throws Exception {
@@ -527,13 +547,13 @@ public final class AudioPcmExtractor {
             return null;
         }
 
-        File tempFile = writeHlsBatchToTempFile(selected, initBytes, keyCache, okHttpClient, cacheDir, cancelSignal);
+        File tempFile = writeHlsBatchToTempFile(selected, initBytes, keyCache, okHttpClient, cacheDir, requireAllSegments, cancelSignal);
         if (tempFile == null) return null;
 
         try {
             double relStart = Math.max(0.0, startSec - firstSegStartSec);
             double relEnd = Math.max(relStart + 1.0, endSec - firstSegStartSec);
-            ExtractedFingerprint fp = decodeTempFileRelative(tempFile.getAbsolutePath(), relStart, relEnd, cancelSignal);
+            ExtractedFingerprint fp = decodeTempFileRelative(tempFile.getAbsolutePath(), relStart, relEnd, maxDecodeMs, maxIdleLoops, cancelSignal);
             if (fp == null) return null;
             double actualStart = firstSegStartSec + relStart;
             return new ExtractedFingerprint(fp.data, fp.frameCount, actualStart);
@@ -546,6 +566,8 @@ public final class AudioPcmExtractor {
     private static ExtractedFingerprint decodeTempFileRelative(@NonNull String localPath,
                                                                double relStartSec,
                                                                double relEndSec,
+                                                               long maxDecodeMs,
+                                                               int maxIdleLoops,
                                                                @NonNull CancelSignal cancelSignal) throws IOException {
         MediaExtractor extractor = new MediaExtractor();
         try {
@@ -567,7 +589,7 @@ public final class AudioPcmExtractor {
             int channelCount = format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)
                     ? format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : 2;
             return decodeFromOpenExtractor(extractor, format, mime, sampleRate, channelCount,
-                    relStartSec, relEndSec, true, cancelSignal);
+                    relStartSec, relEndSec, true, maxDecodeMs, maxIdleLoops, cancelSignal);
         } finally {
             try {
                 extractor.release();
@@ -578,7 +600,8 @@ public final class AudioPcmExtractor {
 
     /**
      * Декодирует аудио-окно из открытого MediaExtractor через неблокирующую прокачку MediaCodec.
-     * Имеет жёсткую защиту от зависания декодера (totalIdleLoops + MAX_WINDOW_DECODE_MS + cancelSignal).
+     * Имеет жёсткую защиту от зависания декодера (totalIdleLoops + maxDecodeMs + cancelSignal).
+     * При таймауте или зависании возвращает null вместо обрезанного отпечатка.
      */
     @Nullable
     private static ExtractedFingerprint decodeFromOpenExtractor(@NonNull MediaExtractor extractor,
@@ -589,6 +612,8 @@ public final class AudioPcmExtractor {
                                                                 double startSec,
                                                                 double endSec,
                                                                 boolean relativeToFirstSample,
+                                                                long maxDecodeMs,
+                                                                int maxIdleLoops,
                                                                 @NonNull CancelSignal cancelSignal) throws IOException {
         if (cancelSignal.isCancelled() || endSec <= startSec) return null;
 
@@ -626,13 +651,15 @@ public final class AudioPcmExtractor {
             byte[] transferBuf = new byte[16384];
             boolean inputDone = false;
             boolean outputDone = false;
+            boolean truncated = false;
             int totalIdleLoops = 0;
             long firstEmittedPtsUs = -1L;
 
             while (!outputDone && !cancelSignal.isCancelled()) {
-                if (SystemClock.elapsedRealtime() - decodeStartMs > MAX_WINDOW_DECODE_MS) {
-                    Log.w(TAG, "MediaCodec decode window timed out after " + MAX_WINDOW_DECODE_MS + "ms");
+                if (SystemClock.elapsedRealtime() - decodeStartMs > maxDecodeMs) {
+                    Log.w(TAG, "MediaCodec decode window timed out after " + maxDecodeMs + "ms");
                     cancelSignal.recordFailure(FailureReason.TIMEOUT);
+                    truncated = true;
                     break;
                 }
 
@@ -749,8 +776,10 @@ public final class AudioPcmExtractor {
                         }
                     } else {
                         totalIdleLoops++;
-                        if (totalIdleLoops > MAX_CODEC_IDLE_LOOPS) {
+                        if (totalIdleLoops > maxIdleLoops) {
                             Log.w(TAG, "MediaCodec stalled (idleLoops=" + totalIdleLoops + ", inputDone=" + inputDone + ")");
+                            cancelSignal.recordFailure(FailureReason.DECODE);
+                            truncated = true;
                             outputDone = true;
                         }
                     }
@@ -759,7 +788,7 @@ public final class AudioPcmExtractor {
                 }
             }
 
-            if (cancelSignal.isCancelled()) {
+            if (cancelSignal.isCancelled() || truncated) {
                 return null;
             }
             int frames = builder.getFrameCount();
@@ -825,6 +854,7 @@ public final class AudioPcmExtractor {
                                                 @NonNull Map<String, byte[]> keyCache,
                                                 @NonNull OkHttpClient client,
                                                 @NonNull File cacheDir,
+                                                boolean requireAllSegments,
                                                 @NonNull CancelSignal cancelSignal) throws Exception {
         if (segments.isEmpty() || cancelSignal.isCancelled()) return null;
 
@@ -920,9 +950,13 @@ public final class AudioPcmExtractor {
 
         if (cancelSignal.isCancelled()) return null;
 
-        // Если загружено меньше половины сегментов (или 0) — не кормим битый обрывок декодеру
-        int minRequired = count <= 2 ? count : Math.max(2, (int) Math.ceil(count * 0.6));
+        // Для обучения (requireAllSegments) нельзя терять ни одного сегмента — иначе шаблон сожмётся/сдвинется!
+        int minRequired = requireAllSegments
+                ? count
+                : (count <= 2 ? count : Math.max(2, (int) Math.ceil(count * 0.6)));
         if (succeededCount < minRequired) {
+            Log.w(TAG, "HLS batch incomplete: downloaded " + succeededCount + "/" + count
+                    + " (requireAll=" + requireAllSegments + ")");
             cancelSignal.recordFailure(FailureReason.NETWORK);
             return null;
         }

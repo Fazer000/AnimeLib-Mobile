@@ -4,12 +4,15 @@ import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.example.animelib.R;
@@ -21,9 +24,16 @@ import com.google.android.material.card.MaterialCardView;
 
 public class MainBannerController {
 
+    private static final long AUTO_HIDE_DELAY_MS = 5000L;
+    private static final long SELECTED_HIDE_DELAY_MS = 1200L;
+
     public interface BannerCallback {
         void onChangeUrlRequested();
         void onDomainSelected(String targetUrl);
+    }
+
+    public interface VisibilityListener {
+        void onVisibilityChanged(boolean visible);
     }
 
     private View urlTopBanner;
@@ -40,13 +50,112 @@ public class MainBannerController {
     private final Activity activity;
     private Runnable urlBannerRunnable;
     private final BannerCallback callback;
+    private VisibilityListener visibilityListener;
 
     private String lastUrl = null;
+    private boolean isBannerVisible = false;
+    private boolean isSelectKeyDown = false;
 
     public MainBannerController(Activity activity, BannerCallback callback) {
         this.activity = activity;
         this.callback = callback;
         initViews(activity);
+    }
+
+    public void setVisibilityListener(@Nullable VisibilityListener visibilityListener) {
+        this.visibilityListener = visibilityListener;
+    }
+
+    public boolean isVisible() {
+        return isBannerVisible && urlTopBanner != null && urlTopBanner.getVisibility() == View.VISIBLE;
+    }
+
+    public void requestInitialTvFocus() {
+        if (!TvDeviceUtils.isTv(activity) || !isVisible()) {
+            return;
+        }
+        urlTopBanner.post(() -> {
+            if (!isVisible()) {
+                return;
+            }
+            boolean isOther = SiteUtils.isOtherRegion(lastUrl, activity);
+            MaterialCardView preferred = isOther ? btnBannerSelectOther : btnBannerSelectCis;
+            MaterialCardView fallback = isOther ? btnBannerSelectCis : btnBannerSelectOther;
+            if (preferred != null && preferred.getVisibility() == View.VISIBLE && preferred.isEnabled()) {
+                preferred.requestFocus();
+            } else if (fallback != null && fallback.getVisibility() == View.VISIBLE && fallback.isEnabled()) {
+                fallback.requestFocus();
+            }
+        });
+    }
+
+    /**
+     * Перехватывает D-pad на TV пока открыт верхний баннер смены домена.
+     * UP скрывает баннер, LEFT/RIGHT переключают сегменты, OK выбирает домен, DOWN удерживает фокус внутри баннера.
+     */
+    public boolean dispatchTvKeyEvent(@NonNull KeyEvent event) {
+        if (!TvDeviceUtils.isTv(activity) || !isVisible()) {
+            return false;
+        }
+        int keyCode = event.getKeyCode();
+        int action = event.getAction();
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    hideUrlTopBannerAnimated();
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (action == KeyEvent.ACTION_DOWN && btnBannerSelectCis != null) {
+                    btnBannerSelectCis.requestFocus();
+                    scheduleAutoHide(AUTO_HIDE_DELAY_MS);
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (action == KeyEvent.ACTION_DOWN && btnBannerSelectOther != null) {
+                    btnBannerSelectOther.requestFocus();
+                    scheduleAutoHide(AUTO_HIDE_DELAY_MS);
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_BUTTON_A:
+                if (action == KeyEvent.ACTION_DOWN) {
+                    if (event.getRepeatCount() == 0) {
+                        isSelectKeyDown = true;
+                    }
+                    return true;
+                }
+                if (action == KeyEvent.ACTION_UP) {
+                    if (!isSelectKeyDown) {
+                        return true;
+                    }
+                    isSelectKeyDown = false;
+                    View target = getFocusedOrSelectedButton();
+                    if (target != null) {
+                        target.performClick();
+                    }
+                    return true;
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    @Nullable
+    private View getFocusedOrSelectedButton() {
+        if (btnBannerSelectCis != null && btnBannerSelectCis.hasFocus()) {
+            return btnBannerSelectCis;
+        }
+        if (btnBannerSelectOther != null && btnBannerSelectOther.hasFocus()) {
+            return btnBannerSelectOther;
+        }
+        boolean isOther = SiteUtils.isOtherRegion(lastUrl, activity);
+        return isOther ? btnBannerSelectOther : btnBannerSelectCis;
     }
 
     private void initViews(Activity activity) {
@@ -83,7 +192,21 @@ public class MainBannerController {
         if (TvDeviceUtils.isTv(activity)) {
             TvFocusHelper.applyCardFocus(btnBannerSelectCis, 1.02f);
             TvFocusHelper.applyCardFocus(btnBannerSelectOther, 1.02f);
+            if (btnBannerSelectCis != null && btnBannerSelectOther != null) {
+                btnBannerSelectCis.setNextFocusRightId(R.id.btnBannerSelectOther);
+                btnBannerSelectOther.setNextFocusLeftId(R.id.btnBannerSelectCis);
+                btnBannerSelectCis.setNextFocusLeftId(R.id.btnBannerSelectCis);
+                btnBannerSelectOther.setNextFocusRightId(R.id.btnBannerSelectOther);
+            }
         }
+    }
+
+    private void scheduleAutoHide(long delayMs) {
+        if (urlBannerRunnable != null) {
+            urlBannerHandler.removeCallbacks(urlBannerRunnable);
+        }
+        urlBannerRunnable = this::hideUrlTopBannerAnimated;
+        urlBannerHandler.postDelayed(urlBannerRunnable, delayMs);
     }
 
     private void selectDomainFromBanner(String targetUrl) {
@@ -93,12 +216,7 @@ public class MainBannerController {
         }
 
         updateBannerSelectionUI(targetUrl);
-
-        if (urlBannerRunnable != null) {
-            urlBannerHandler.removeCallbacks(urlBannerRunnable);
-        }
-        urlBannerRunnable = this::hideUrlTopBannerAnimated;
-        urlBannerHandler.postDelayed(urlBannerRunnable, 1200);
+        scheduleAutoHide(SELECTED_HIDE_DELAY_MS);
     }
 
     public void updateBannerSelectionUI(String currentUrl) {
@@ -175,54 +293,87 @@ public class MainBannerController {
 
         updateBannerSelectionUI(url);
 
-        if (urlBannerRunnable != null) {
-            urlBannerHandler.removeCallbacks(urlBannerRunnable);
+        boolean wasVisible = isBannerVisible;
+        isBannerVisible = true;
+        isSelectKeyDown = false;
+
+        urlTopBanner.animate().cancel();
+        urlTopBanner.setVisibility(View.VISIBLE);
+        if (!wasVisible) {
+            urlTopBanner.setAlpha(0f);
+            urlTopBanner.post(() -> {
+                if (!isBannerVisible) {
+                    return;
+                }
+                int height = urlTopBanner.getHeight();
+                if (height <= 0) {
+                    height = (int) (64 * urlTopBanner.getResources().getDisplayMetrics().density);
+                }
+                urlTopBanner.setTranslationY(-height - 50f);
+                urlTopBanner.animate()
+                        .translationY(0f)
+                        .alpha(1.0f)
+                        .setDuration(400)
+                        .setInterpolator(new DecelerateInterpolator(1.5f))
+                        .start();
+            });
+        } else {
+            urlTopBanner.setTranslationY(0f);
+            urlTopBanner.setAlpha(1.0f);
         }
 
-        urlTopBanner.setVisibility(View.VISIBLE);
-        urlTopBanner.setAlpha(0f);
+        scheduleAutoHide(AUTO_HIDE_DELAY_MS);
 
-        urlTopBanner.post(() -> {
-            int height = urlTopBanner.getHeight();
-            if (height <= 0) {
-                height = (int) (64 * urlTopBanner.getResources().getDisplayMetrics().density);
-            }
-            urlTopBanner.setTranslationY(-height - 50f);
-            urlTopBanner.animate()
-                    .translationY(0f)
-                    .alpha(1.0f)
-                    .setDuration(400)
-                    .setInterpolator(new DecelerateInterpolator(1.5f))
-                    .start();
-        });
-
-        urlBannerRunnable = this::hideUrlTopBannerAnimated;
-        urlBannerHandler.postDelayed(urlBannerRunnable, 5000);
+        if (!wasVisible && visibilityListener != null) {
+            visibilityListener.onVisibilityChanged(true);
+        } else if (TvDeviceUtils.isTv(activity)) {
+            requestInitialTvFocus();
+        }
     }
 
     public void hideUrlTopBannerAnimated() {
         if (urlBannerRunnable != null) {
             urlBannerHandler.removeCallbacks(urlBannerRunnable);
+            urlBannerRunnable = null;
         }
+
+        boolean wasVisible = isBannerVisible;
+        isBannerVisible = false;
+        isSelectKeyDown = false;
+
+        if (btnBannerSelectCis != null) btnBannerSelectCis.clearFocus();
+        if (btnBannerSelectOther != null) btnBannerSelectOther.clearFocus();
 
         if (urlTopBanner != null && urlTopBanner.getVisibility() == View.VISIBLE) {
             int height = urlTopBanner.getHeight();
             if (height <= 0) {
                 height = (int) (72 * urlTopBanner.getResources().getDisplayMetrics().density);
             }
+            urlTopBanner.animate().cancel();
             urlTopBanner.animate()
                     .translationY(-height - 100f)
                     .alpha(0f)
                     .setDuration(350)
                     .setInterpolator(new AccelerateInterpolator(1.5f))
-                    .withEndAction(() -> urlTopBanner.setVisibility(View.GONE))
+                    .withEndAction(() -> {
+                        if (!isBannerVisible && urlTopBanner != null) {
+                            urlTopBanner.setVisibility(View.GONE);
+                        }
+                    })
                     .start();
+        }
+
+        if (wasVisible && visibilityListener != null) {
+            visibilityListener.onVisibilityChanged(false);
         }
     }
 
     public void destroy() {
-        if (urlBannerHandler != null && urlBannerRunnable != null) {
+        if (urlBannerRunnable != null) {
             urlBannerHandler.removeCallbacks(urlBannerRunnable);
+            urlBannerRunnable = null;
         }
+        isBannerVisible = false;
+        visibilityListener = null;
     }
 }

@@ -21,9 +21,6 @@
     <color name="ds_bg_overlay_loading">@color/palette_dark_900_alpha_90</color>
     <color name="ds_bg_close_btn">@color/palette_white_alpha_13</color>
     <color name="ds_bg_placeholder">@color/palette_dark_800</color>
-    <color name="ds_bg_badge_neutral">@color/palette_dark_550</color>
-    <color name="ds_progress_track">@color/palette_dark_580</color>
-    <color name="ds_elevation_shadow">@color/palette_black_alpha_25</color>
 
     <!-- Text & Icons -->
     <color name="ds_text_primary">@color/palette_dark_text_primary</color>
@@ -41,7 +38,6 @@
     <color name="ds_border_default">@color/palette_dark_600</color>
     <color name="ds_border_subtle">@color/palette_dark_620</color>
     <color name="ds_border_strong">@color/palette_dark_500</color>
-    <color name="ds_border_alpha">@color/palette_dark_450_alpha_44</color>
     <color name="ds_divider">@color/palette_dark_650</color>
 
     <!-- Brand Accent & Interactive States -->
@@ -72,7 +68,6 @@
     <color name="ds_tag_age_stroke">@color/palette_red_750</color>
     <color name="ds_tag_age_fg">@color/palette_red_700</color>
 
-    <color name="ds_status_info">@color/palette_blue_550</color>
     <color name="ds_rating_star">@color/palette_amber_400</color>
 
     <!-- Comment Votes (Dark Mode) -->

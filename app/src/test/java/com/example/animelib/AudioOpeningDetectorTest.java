@@ -353,4 +353,106 @@ public class AudioOpeningDetectorTest {
                 masterNoRes, "https://example.com/hls/master.m3u8");
         assertEquals("https://example.com/hls/360/index.m3u8", lowest);
     }
+
+    @Test
+    public void testTruncatedTemplateKeepsFullSkipDuration() {
+        // Опенинг 85 секунд
+        float[] opening = synthesizeMusicalTrack(85, 9101L, 0.8f);
+
+        // Эпизод 1: пользователь перемотал 0..85с, но старый таймаут обрезал шаблон до 70с (1:10)!
+        float[] ep1 = buildEpisodeAudio(160, 0, opening, 9102L, 1.0f, 0.01f);
+        byte[] truncatedData = fingerprintRange(ep1, 0, 70);
+        int truncatedFrames = truncatedData.length / AudioFingerprintEngine.NUM_BANDS;
+        AudioFingerprintEngine.Template truncatedTpl = new AudioFingerprintEngine.Template(
+                20L, truncatedData, truncatedFrames,
+                0,
+                truncatedFrames - 1,
+                85
+        );
+        assertTrue("Template 70s with skipDuration=85s must be flagged as truncated",
+                truncatedTpl.isCoreTruncated());
+
+        // Эпизод 2: тот же опенинг 0..85с
+        float[] ep2 = buildEpisodeAudio(160, 0, opening, 9103L, 0.7f, 0.04f);
+        byte[] probe0 = fingerprintRange(ep2, 0, 18);
+        AudioFingerprintEngine.MatchResult hit = AudioFingerprintEngine.findProbeMatch(
+                truncatedTpl, probe0, probe0.length / AudioFingerprintEngine.NUM_BANDS, 0.0);
+        assertNotNull("Truncated template should still match opening at 0:00", hit);
+        assertTrue("Estimated end must preserve full skipDuration 85s (not truncated 70s), got " + hit.toSec,
+                hit.toSec >= 84 && hit.toSec <= 87);
+
+        // refineEdgesAtLag не должен урезать 85с обратно до 70с из-за отсутствия хвоста в шаблоне
+        byte[] endWin = fingerprintRange(ep2, 69, 103);
+        int[] refined = AudioFingerprintEngine.refineEdgesAtLag(
+                truncatedTpl, hit.bestLagFrames, hit.fromSec, hit.toSec,
+                probe0, 0, probe0.length / AudioFingerprintEngine.NUM_BANDS,
+                endWin, 69 * AudioFingerprintEngine.FRAMES_PER_SECOND, endWin.length / AudioFingerprintEngine.NUM_BANDS
+        );
+        assertTrue("Refined end must NOT shrink truncated template below 85s, got " + refined[1],
+                refined[1] >= 84 && refined[1] <= 87);
+    }
+
+    @Test
+    public void testRefineEdgesPreservesFullLengthWithOutroBridgeDip() {
+        // Опенинг 85 секунд
+        float[] opening = synthesizeMusicalTrack(85, 8201L, 0.8f);
+
+        // Эпизод 1: полный шаблон 0..95с (ядро 0..85с + 10с padding)
+        float[] ep1 = buildEpisodeAudio(180, 0, opening, 8202L, 1.0f, 0.01f);
+        byte[] tplData = fingerprintRange(ep1, 0, 95);
+        int tplFrames = tplData.length / AudioFingerprintEngine.NUM_BANDS;
+        AudioFingerprintEngine.Template template = new AudioFingerprintEngine.Template(
+                21L, tplData, tplFrames,
+                0,
+                85 * AudioFingerprintEngine.FRAMES_PER_SECOND,
+                85
+        );
+
+        // Эпизод 2: в конце опенинга на 70..73.5с — 3.5с провал (тишина/SFX/название серии),
+        // затем с 73.5 до 85с музыка продолжается с чуть меньшей громкостью и шумом!
+        float[] ep2 = buildEpisodeAudio(180, 0, opening, 8203L, 0.75f, 0.03f);
+        Random rng = new Random(8204L);
+        for (int i = 70 * SRC_RATE; i < (int) (73.5 * SRC_RATE); i++) {
+            ep2[i] = (float) ((rng.nextDouble() * 2.0 - 1.0) * 0.001); // тишина
+        }
+        for (int i = (int) (73.5 * SRC_RATE); i < 85 * SRC_RATE; i++) {
+            ep2[i] = ep2[i] * 0.5f + (float) ((rng.nextDouble() * 2.0 - 1.0) * 0.05);
+        }
+
+        byte[] probe0 = fingerprintRange(ep2, 0, 18);
+        byte[] endWin = fingerprintRange(ep2, 69, 103);
+        int[] refined = AudioFingerprintEngine.refineEdgesAtLag(
+                template, 0, 0, 85,
+                probe0, 0, probe0.length / AudioFingerprintEngine.NUM_BANDS,
+                endWin, 69 * AudioFingerprintEngine.FRAMES_PER_SECOND, endWin.length / AudioFingerprintEngine.NUM_BANDS
+        );
+        assertTrue("Refined start expected near 0s, got " + refined[0], refined[0] <= 2);
+        assertTrue("Refined end must bridge 3.5s dip and reach ~85s, got " + refined[1],
+                Math.abs(refined[1] - 85) <= 2);
+    }
+
+    @Test
+    public void testRefineEdgesIgnoresTruncatedEndWindow() {
+        float[] opening = synthesizeMusicalTrack(85, 7301L, 0.8f);
+        float[] ep1 = buildEpisodeAudio(180, 0, opening, 7302L, 1.0f, 0.01f);
+        byte[] tplData = fingerprintRange(ep1, 0, 95);
+        int tplFrames = tplData.length / AudioFingerprintEngine.NUM_BANDS;
+        AudioFingerprintEngine.Template template = new AudioFingerprintEngine.Template(
+                22L, tplData, tplFrames,
+                0,
+                85 * AudioFingerprintEngine.FRAMES_PER_SECOND,
+                85
+        );
+
+        float[] ep2 = buildEpisodeAudio(180, 0, opening, 7303L, 0.7f, 0.03f);
+        byte[] probe0 = fingerprintRange(ep2, 0, 18);
+        // Обрезанное endWin: декодировалось только 69..79с вместо 69..103с!
+        byte[] shortEndWin = fingerprintRange(ep2, 69, 79);
+        int[] refined = AudioFingerprintEngine.refineEdgesAtLag(
+                template, 0, 0, 85,
+                probe0, 0, probe0.length / AudioFingerprintEngine.NUM_BANDS,
+                shortEndWin, 69 * AudioFingerprintEngine.FRAMES_PER_SECOND, shortEndWin.length / AudioFingerprintEngine.NUM_BANDS
+        );
+        assertEquals("Truncated end window must NOT shrink fallback end 85s", 85, refined[1]);
+    }
 }

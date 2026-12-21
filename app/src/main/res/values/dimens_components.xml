@@ -8,7 +8,6 @@
     <dimen name="ds_stroke_none">0dp</dimen>
     <dimen name="ds_stroke_hairline">0.5dp</dimen>
     <dimen name="ds_stroke_thin">1dp</dimen>
-    <dimen name="ds_stroke_medium">1.5dp</dimen>
     <dimen name="ds_stroke_thick">2dp</dimen>
     <dimen name="ds_stroke_heavy">3dp</dimen>
     <dimen name="ds_divider_thickness">@dimen/ds_stroke_hairline</dimen>
@@ -21,16 +20,11 @@
     <dimen name="ds_icon_sm">16dp</dimen>
     <dimen name="ds_icon_sm_plus">18dp</dimen>
     <dimen name="ds_icon_md">20dp</dimen>
-    <dimen name="ds_icon_lg">24dp</dimen>
-    <dimen name="ds_icon_xl">32dp</dimen>
-    <dimen name="ds_icon_xxl">48dp</dimen>
 
     <!-- Control & Touch Target Sizes -->
-    <dimen name="ds_touch_target_min">48dp</dimen>
     <dimen name="ds_button_height_sm">36dp</dimen>
     <dimen name="ds_button_height_md">48dp</dimen>
     <dimen name="ds_button_height_lg">52dp</dimen>
-    <dimen name="ds_player_btn_size">36dp</dimen>
     <dimen name="ds_progress_size_sm">20dp</dimen>
     <dimen name="ds_progress_size_lg">48dp</dimen>
     <dimen name="ds_progress_thickness">4dp</dimen>
@@ -45,8 +39,5 @@
     <dimen name="ds_scrubber_size_pressed">20dp</dimen>
 
     <!-- Elevation -->
-    <dimen name="ds_elevation_none">0dp</dimen>
-    <dimen name="ds_elevation_sm">2dp</dimen>
     <dimen name="ds_elevation_md">4dp</dimen>
-    <dimen name="ds_elevation_lg">8dp</dimen>
 </resources>

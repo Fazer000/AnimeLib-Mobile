@@ -66,7 +66,7 @@ jobs:
       run: |
         CURRENT_VERSION=$(grep -E '(baseVersionName\s*=\s*"[^"]+"|versionName\s+"[^"]+")' app/build.gradle | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
         if [ -z "$CURRENT_VERSION" ]; then
-          CURRENT_VERSION="2.0.0"
+          CURRENT_VERSION="2.0.1"
         fi
         echo "Current app base version in build.gradle: $CURRENT_VERSION"
 

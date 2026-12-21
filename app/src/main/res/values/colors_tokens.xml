@@ -23,10 +23,7 @@
     <color name="ds_bg_placeholder">@color/palette_gray_200</color>
     <color name="ds_bg_preview_frame">@color/palette_slate_700</color>
     <color name="ds_bg_preview_bar">@color/palette_preview_bar</color>
-    <color name="ds_bg_badge_neutral">@color/palette_purple_500</color>
-    <color name="ds_progress_track">@color/palette_gray_200</color>
     <color name="ds_shadow_start">@color/palette_black_alpha_10</color>
-    <color name="ds_elevation_shadow">@color/palette_black_alpha_06</color>
 
     <!-- Text & Icons -->
     <color name="ds_text_primary">@color/palette_ink_900</color>
@@ -47,7 +44,6 @@
     <color name="ds_border_default">@color/palette_gray_200</color>
     <color name="ds_border_subtle">@color/palette_gray_250</color>
     <color name="ds_border_strong">@color/palette_gray_200</color>
-    <color name="ds_border_alpha">@color/palette_gray_200_alpha_20</color>
     <color name="ds_divider">@color/palette_gray_200</color>
 
     <!-- Brand Accent & Interactive States -->
@@ -92,7 +88,6 @@
     <color name="ds_tag_age_stroke">@color/palette_red_350</color>
     <color name="ds_tag_age_fg">@color/palette_red_650</color>
 
-    <color name="ds_status_info">@color/palette_blue_700</color>
     <color name="ds_tag_3d_end">@color/palette_blue_600</color>
     <color name="ds_rating_star">@color/palette_amber_600</color>
     <color name="ds_bookmark_accent">@color/palette_orange_400</color>

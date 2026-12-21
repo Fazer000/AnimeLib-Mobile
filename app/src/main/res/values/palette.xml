@@ -24,7 +24,6 @@
     <color name="palette_white">#FFFFFF</color>
     <color name="palette_black">#000000</color>
 
-    <color name="palette_white_alpha_10">#1AFFFFFF</color>
     <color name="palette_white_alpha_11">#1CFFFFFF</color>
     <color name="palette_white_alpha_13">#22FFFFFF</color>
     <color name="palette_white_alpha_18">#2EFFFFFF</color>
@@ -38,12 +37,10 @@
     <color name="palette_white_alpha_63">#A0FFFFFF</color>
     <color name="palette_white_alpha_90">#E6FFFFFF</color>
 
-    <color name="palette_black_alpha_06">#10000000</color>
     <color name="palette_black_alpha_07">#12000000</color>
     <color name="palette_black_alpha_10">#1A000000</color>
     <color name="palette_black_alpha_19">#30000000</color>
     <color name="palette_black_alpha_24">#3D000000</color>
-    <color name="palette_black_alpha_25">#40000000</color>
     <color name="palette_black_alpha_49">#7D000000</color>
     <color name="palette_black_alpha_50">#80000000</color>
     <color name="palette_black_alpha_55">#8C000000</color>
@@ -53,7 +50,6 @@
     <color name="palette_gray_50">#F9FAFB</color>
     <color name="palette_gray_100">#F3F4F6</color>
     <color name="palette_gray_200">#E5E7EB</color>
-    <color name="palette_gray_200_alpha_20">#33E5E7EB</color>
     <color name="palette_gray_250">#E2E4E9</color>
     <color name="palette_gray_300">#D8D8D8</color>
     <color name="palette_gray_350">#D1D5DB</color>
@@ -73,21 +69,16 @@
     <color name="palette_preview_bar">#161B22</color>
 
     <!-- Dark Neutrals -->
-    <color name="palette_dark_950">#09090B</color>
     <color name="palette_dark_900">#131316</color>
     <color name="palette_dark_900_alpha_90">#E6131316</color>
     <color name="palette_dark_850">#17171A</color>
     <color name="palette_dark_800">#1C1C1E</color>
-    <color name="palette_dark_750">#252830</color>
     <color name="palette_dark_700">#2A2D37</color>
     <color name="palette_dark_650">#2D2D36</color>
     <color name="palette_dark_620">#303036</color>
     <color name="palette_dark_600">#33333C</color>
-    <color name="palette_dark_580">#38363F</color>
-    <color name="palette_dark_550">#36363C</color>
     <color name="palette_dark_520">#3E3E4E</color>
     <color name="palette_dark_500">#464649</color>
-    <color name="palette_dark_450_alpha_44">#70545458</color>
     <color name="palette_dark_text_secondary">#8A8A8E</color>
     <color name="palette_dark_text_primary">#BFBFBF</color>
 
@@ -148,7 +139,6 @@
     <color name="palette_blue_500">#3B82F6</color>
     <color name="palette_blue_550">#2196F3</color>
     <color name="palette_blue_600">#2563EB</color>
-    <color name="palette_blue_700">#1976D2</color>
     <color name="palette_blue_800">#1D4ED8</color>
     <color name="palette_cyan_500">#06B6D4</color>
     <color name="palette_pink_400">#FF69B4</color>

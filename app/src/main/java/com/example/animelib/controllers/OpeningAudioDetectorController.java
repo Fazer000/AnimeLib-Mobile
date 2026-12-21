@@ -68,7 +68,7 @@ public class OpeningAudioDetectorController {
     private static final double PROBE_DURATION_SEC = 18.0;
 
     // Жёсткие лимиты для защиты от бесконечной загрузки при плохом интернете
-    private static final long LEARN_HARD_TIMEOUT_MS = 28_000L;
+    private static final long LEARN_HARD_TIMEOUT_MS = 38_000L;
     private static final long SCAN_HARD_TIMEOUT_MS = 25_000L;
     private static final long REFINE_HARD_TIMEOUT_MS = 10_000L;
     private static final long POST_FIRST_FRAME_SCAN_DELAY_MS = 1_500L;
@@ -397,8 +397,6 @@ public class OpeningAudioDetectorController {
 
         final double extractStartSec = Math.max(0.0, fromSec - REFERENCE_PADDING_SEC);
         final double extractEndSec = Math.min(durationSec, toSec + REFERENCE_PADDING_SEC);
-        final int coreStartFrame = (int) Math.round((fromSec - extractStartSec) * AudioFingerprintEngine.FRAMES_PER_SECOND);
-        final int coreEndFrame = (int) Math.round((toSec - extractStartSec) * AudioFingerprintEngine.FRAMES_PER_SECOND);
 
         Log.d(TAG, "Learning opening fingerprint for anime=" + animeId
                 + " ep=" + sourceEpisodeId + " skip=[" + fromSec + "s.." + toSec + "s]"
@@ -428,12 +426,14 @@ public class OpeningAudioDetectorController {
                     OkHttpClient analysisClient = createAnalysisHttpClient(baseClient);
                     AudioPcmExtractor.ExtractedFingerprint fp = AudioPcmExtractor.extractRangeFingerprint(
                             candidateUrl, extractStartSec, extractEndSec, analysisClient, cacheDir, cancelSignal);
-                    if (fp != null && fp.frameCount >= 48) {
+                    if (isExtractedFingerprintComplete(fp, extractStartSec, fromSec, toSec, actualSpanSec)) {
                         extracted = fp;
                         break;
                     }
-                    Log.w(TAG, "Learn candidate failed or too short (frames="
-                            + (fp != null ? fp.frameCount : 0) + "), trying fallback: " + candidateUrl);
+                    double gotSec = fp != null ? (fp.frameCount / (double) AudioFingerprintEngine.FRAMES_PER_SECOND) : 0.0;
+                    Log.w(TAG, "Learn candidate failed or incomplete (frames="
+                            + (fp != null ? fp.frameCount : 0) + ", got=" + String.format(Locale.US, "%.1f", gotSec)
+                            + "s, expectedSpan=" + actualSpanSec + "s), trying fallback: " + candidateUrl);
                 }
 
                 if (isCleanedUp || myLearnGen != learnGeneration.get() || cancelSignal.isUserOrSystemCancelled()) {
@@ -445,8 +445,8 @@ public class OpeningAudioDetectorController {
                     return;
                 }
 
-                if (extracted == null || extracted.frameCount < 48) {
-                    Log.w(TAG, "Failed to extract opening audio fingerprint from all candidates");
+                if (extracted == null) {
+                    Log.w(TAG, "Failed to extract complete opening audio fingerprint from all candidates");
                     AudioPcmExtractor.FailureReason reason = cancelSignal.getLastFailureReason();
                     if (reason == AudioPcmExtractor.FailureReason.TIMEOUT) {
                         showErrorToast("Не удалось запомнить опенинг: превышено время ожидания сети");
@@ -458,8 +458,13 @@ public class OpeningAudioDetectorController {
                     return;
                 }
 
-                int clampedCoreStart = Math.max(0, Math.min(coreStartFrame, extracted.frameCount - 1));
-                int clampedCoreEnd = Math.max(clampedCoreStart, Math.min(coreEndFrame, extracted.frameCount - 1));
+                double resolvedStartSec = resolveExtractedStartSec(extracted, extractStartSec);
+                int resolvedCoreStartFrame = (int) Math.round(
+                        (fromSec - resolvedStartSec) * AudioFingerprintEngine.FRAMES_PER_SECOND);
+                int resolvedCoreEndFrame = (int) Math.round(
+                        (toSec - resolvedStartSec) * AudioFingerprintEngine.FRAMES_PER_SECOND);
+                int clampedCoreStart = Math.max(0, Math.min(resolvedCoreStartFrame, extracted.frameCount - 1));
+                int clampedCoreEnd = Math.max(clampedCoreStart, Math.min(resolvedCoreEndFrame, extracted.frameCount - 1));
 
                 AudioFingerprintEngine.Template newTemplate = new AudioFingerprintEngine.Template(
                         0L, extracted.data, extracted.frameCount, clampedCoreStart, clampedCoreEnd, actualSpanSec);
@@ -1051,16 +1056,16 @@ public class OpeningAudioDetectorController {
         if (estFromSec <= 3 && probe0Window != null && probe0Window.frameCount >= 40) {
             startWin = probe0Window;
         } else {
-            double sFrom = Math.max(0.0, estFromSec - 12.0);
-            double sTo = estFromSec + 12.0;
+            double sFrom = Math.max(0.0, estFromSec - 14.0);
+            double sTo = estFromSec + 14.0;
             startWin = session.extractWindow(sFrom, sTo);
         }
 
         if (isCleanedUp || gen != scanGeneration.get() || parentSignal.isCancelled()) return;
         if (SystemClock.elapsedRealtime() - refineStartMs > REFINE_HARD_TIMEOUT_MS) return;
 
-        double eFrom = Math.max(0.0, estToSec - 14.0);
-        double eTo = episodeDurationSec > 0 ? Math.min(episodeDurationSec, estToSec + 14.0) : (estToSec + 14.0);
+        double eFrom = Math.max(0.0, estToSec - 16.0);
+        double eTo = episodeDurationSec > 0 ? Math.min(episodeDurationSec, estToSec + 18.0) : (estToSec + 18.0);
         AudioPcmExtractor.ExtractedFingerprint endWin = (eTo - eFrom >= 8.0)
                 ? session.extractWindow(eFrom, eTo) : null;
 
@@ -1221,6 +1226,37 @@ public class OpeningAudioDetectorController {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static double resolveExtractedStartSec(@NonNull AudioPcmExtractor.ExtractedFingerprint fp,
+                                                   double requestedStartSec) {
+        if (fp.actualStartSec >= 0.0 && Math.abs(fp.actualStartSec - requestedStartSec) <= 5.0) {
+            return fp.actualStartSec;
+        }
+        return requestedStartSec;
+    }
+
+    /**
+     * Проверяет, что извлечённый при обучении отпечаток покрывает весь пропущенный пользователем интервал
+     * (не обрезался по таймауту декодера или из-за выпавших сегментов).
+     */
+    private static boolean isExtractedFingerprintComplete(@Nullable AudioPcmExtractor.ExtractedFingerprint fp,
+                                                          double requestedStartSec,
+                                                          int coreFromSec,
+                                                          int coreToSec,
+                                                          int actualSpanSec) {
+        if (fp == null || fp.frameCount < 48) {
+            return false;
+        }
+        double actualStart = resolveExtractedStartSec(fp, requestedStartSec);
+        double actualDurationSec = fp.frameCount / (double) AudioFingerprintEngine.FRAMES_PER_SECOND;
+        double actualEnd = actualStart + actualDurationSec;
+        double minExpectedEnd = coreToSec - 2.0;
+        double maxAllowedStart = coreFromSec + 2.0;
+        int minCoreFrames = (int) Math.floor(Math.max(10.0, actualSpanSec - 2.0) * AudioFingerprintEngine.FRAMES_PER_SECOND);
+        return actualStart <= maxAllowedStart
+                && actualEnd >= minExpectedEnd
+                && fp.frameCount >= minCoreFrames;
     }
 
     @Nullable

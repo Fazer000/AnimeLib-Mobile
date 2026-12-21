@@ -6,6 +6,7 @@ import android.content.ContextWrapper;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +15,9 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.example.animelib.R;
 import com.example.animelib.models.UpdateInfo;
@@ -25,10 +29,105 @@ public class CustomToast {
     public static final int TYPE_SUCCESS = 1;
     public static final int TYPE_INFO = 2;
 
+    public interface UpdateAlertVisibilityListener {
+        void onUpdateAlertVisibilityChanged(boolean visible);
+    }
+
     private static final String TAG_CUSTOM_TOAST = "CUSTOM_TOAST_VIEW_TAG";
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static Runnable currentDismissRunnable = null;
     private static java.lang.ref.WeakReference<View> lastToastViewRef = null;
+    private static java.lang.ref.WeakReference<View> activeUpdateAlertRef = null;
+    private static java.lang.ref.WeakReference<ViewGroup> activeUpdateAlertRootRef = null;
+    private static UpdateAlertVisibilityListener updateAlertVisibilityListener = null;
+    private static boolean isUpdateAlertSelectDown = false;
+
+    public static void setUpdateAlertVisibilityListener(@Nullable UpdateAlertVisibilityListener listener) {
+        updateAlertVisibilityListener = listener;
+    }
+
+    public static boolean isUpdateAlertShowing() {
+        View alert = activeUpdateAlertRef != null ? activeUpdateAlertRef.get() : null;
+        return alert != null && alert.isAttachedToWindow() && alert.getVisibility() == View.VISIBLE;
+    }
+
+    public static void requestUpdateAlertFocus() {
+        View alert = activeUpdateAlertRef != null ? activeUpdateAlertRef.get() : null;
+        if (alert == null || !alert.isAttachedToWindow() || alert.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        alert.post(() -> {
+            View current = activeUpdateAlertRef != null ? activeUpdateAlertRef.get() : null;
+            if (current == alert && current.isAttachedToWindow() && current.getVisibility() == View.VISIBLE) {
+                current.requestFocus();
+            }
+        });
+    }
+
+    public static void dismissActiveUpdateAlert() {
+        View alert = activeUpdateAlertRef != null ? activeUpdateAlertRef.get() : null;
+        ViewGroup root = activeUpdateAlertRootRef != null ? activeUpdateAlertRootRef.get() : null;
+        if (alert != null) {
+            dismissToast(root, alert);
+        } else {
+            clearActiveUpdateAlertAndNotify();
+        }
+    }
+
+    /**
+     * Перехватывает D-pad на TV пока открыт нижний алерт обновления.
+     * DOWN скрывает алерт, OK открывает обновление, остальные направления удерживают фокус на алерте.
+     */
+    public static boolean dispatchUpdateAlertKeyEvent(@NonNull KeyEvent event) {
+        View alert = activeUpdateAlertRef != null ? activeUpdateAlertRef.get() : null;
+        if (alert == null || !alert.isAttachedToWindow() || alert.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        int keyCode = event.getKeyCode();
+        int action = event.getAction();
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    dismissActiveUpdateAlert();
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_BUTTON_A:
+                if (action == KeyEvent.ACTION_DOWN) {
+                    if (event.getRepeatCount() == 0) {
+                        isUpdateAlertSelectDown = true;
+                    }
+                    return true;
+                }
+                if (action == KeyEvent.ACTION_UP) {
+                    if (!isUpdateAlertSelectDown) {
+                        return true;
+                    }
+                    isUpdateAlertSelectDown = false;
+                    alert.performClick();
+                    return true;
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static void clearActiveUpdateAlertAndNotify() {
+        boolean wasActive = activeUpdateAlertRef != null && activeUpdateAlertRef.get() != null;
+        activeUpdateAlertRef = null;
+        activeUpdateAlertRootRef = null;
+        isUpdateAlertSelectDown = false;
+        if (wasActive && updateAlertVisibilityListener != null) {
+            updateAlertVisibilityListener.onUpdateAlertVisibilityChanged(false);
+        }
+    }
 
     /**
      * Показывает красивое всплывающее уведомление снизу экрана.
@@ -81,6 +180,7 @@ public class CustomToast {
             }
             lastToastViewRef = null;
         }
+        clearActiveUpdateAlertAndNotify();
 
         if (currentDismissRunnable != null) {
             mainHandler.removeCallbacks(currentDismissRunnable);
@@ -214,9 +314,21 @@ public class CustomToast {
 
         scheduleDismiss(rootRef, toastRef, 10000);
 
+        if (TvDeviceUtils.isTv(activity)) {
+            TvFocusHelper.applyCardFocus(toastView, 1.03f);
+        }
+
         try {
             rootView.addView(toastView);
             lastToastViewRef = new java.lang.ref.WeakReference<>(toastView);
+            activeUpdateAlertRef = new java.lang.ref.WeakReference<>(toastView);
+            activeUpdateAlertRootRef = new java.lang.ref.WeakReference<>(rootView);
+            isUpdateAlertSelectDown = false;
+            if (updateAlertVisibilityListener != null) {
+                updateAlertVisibilityListener.onUpdateAlertVisibilityChanged(true);
+            } else if (TvDeviceUtils.isTv(activity)) {
+                toastView.post(CustomToast::requestUpdateAlertFocus);
+            }
         } catch (Exception e) {
             cancelScheduledDismiss();
             Log.e("CustomToast", "Failed to add update alert to rootView", e);
@@ -255,6 +367,7 @@ public class CustomToast {
             }
             lastToastViewRef = null;
         }
+        clearActiveUpdateAlertAndNotify();
 
         // Отменяем предыдущие запланированные скрытия
         if (currentDismissRunnable != null) {
@@ -687,6 +800,9 @@ public class CustomToast {
 
         if (lastToastViewRef != null && lastToastViewRef.get() == toastView) {
             lastToastViewRef = null;
+        }
+        if (activeUpdateAlertRef != null && activeUpdateAlertRef.get() == toastView) {
+            clearActiveUpdateAlertAndNotify();
         }
 
         if (!toastView.isAttachedToWindow()) {
